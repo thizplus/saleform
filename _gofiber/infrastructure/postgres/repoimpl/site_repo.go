@@ -58,7 +58,8 @@ func (r *siteRepository) List(ctx context.Context, filter repositories.SiteFilte
 	// Tab filters
 	switch filter.Tab {
 	case "due_today":
-		db = db.Where("next_follow_up_date >= ? AND next_follow_up_date < ? AND status = 'following'", today, today.Add(24*time.Hour))
+		// รวมงานวันนี้ + งานเลยกำหนด (ค้างจนกว่าจะอัปเดต)
+		db = db.Where("next_follow_up_date < ? AND status = 'following'", today.Add(24*time.Hour))
 	case "overdue":
 		db = db.Where("next_follow_up_date < ? AND status = 'following'", today)
 	case "following":
@@ -73,6 +74,9 @@ func (r *siteRepository) List(ctx context.Context, filter repositories.SiteFilte
 	}
 	if filter.Amphoe != "" {
 		db = db.Where("amphoe = ?", filter.Amphoe)
+	}
+	if filter.Stage != "" {
+		db = db.Where("stage = ?", filter.Stage)
 	}
 	if filter.Search != "" {
 		search := "%" + filter.Search + "%"
@@ -169,6 +173,42 @@ func (r *siteRepository) CountOverdue(ctx context.Context, repID uuid.UUID) (int
 	err := postgres.GetDB(ctx, r.db).
 		Model(&models.Site{}).
 		Where("owner_rep_id = ? AND status = 'following' AND next_follow_up_date < ?", repID, today).
+		Count(&count).Error
+	return int(count), err
+}
+
+func (r *siteRepository) CountByStatusAll(ctx context.Context, repID *uuid.UUID) (map[string]int, error) {
+	type row struct {
+		Status string
+		Count  int
+	}
+	var rows []row
+	db := postgres.GetDB(ctx, r.db).Model(&models.Site{})
+	if repID != nil {
+		db = db.Where("owner_rep_id = ?", *repID)
+	}
+	err := db.Select("status, count(*) as count").Group("status").Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[string]int)
+	total := 0
+	for _, r := range rows {
+		result[r.Status] = r.Count
+		total += r.Count
+	}
+	result["all"] = total
+	return result, nil
+}
+
+func (r *siteRepository) CountTodayReports(ctx context.Context, repID uuid.UUID) (int, error) {
+	loc, _ := time.LoadLocation("Asia/Bangkok")
+	now := time.Now().In(loc)
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	var count int64
+	err := postgres.GetDB(ctx, r.db).
+		Table("site_reports").
+		Where("rep_id = ? AND report_date >= ?", repID, todayStart).
 		Count(&count).Error
 	return int(count), err
 }

@@ -244,5 +244,9 @@ func (s *authServiceImpl) countSites(ctx context.Context, repID uuid.UUID) dto.R
 	_, allTotal, _ := s.siteRepo.List(ctx, repositories.SiteFilter{Tab: "all", RepID: &repID, Limit: 1})
 	counts.Total = int(allTotal)
 
+	// จำนวนรายงานวันนี้
+	todayReports, _ := s.siteRepo.CountTodayReports(ctx, repID)
+	counts.TodayReports = todayReports
+
 	return counts
 }

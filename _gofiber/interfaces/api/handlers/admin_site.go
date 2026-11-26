@@ -62,3 +62,40 @@ func (h *AdminSiteHandler) UpdateSite(c *fiber.Ctx) error {
 
 	return utils.SuccessResponse(c, fiber.Map{"updated": true})
 }
+
+func (h *AdminSiteHandler) AddNote(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+	code := c.Params("code")
+
+	var req dto.AdminAddNoteRequest
+	if err := c.BodyParser(&req); err != nil {
+		return utils.BadRequestResponse(c, "Invalid request body")
+	}
+	if err := utils.ValidateStruct(&req); err != nil {
+		return utils.ValidationErrorResponse(c, utils.GetValidationErrors(err))
+	}
+
+	if err := h.siteService.AdminAddNote(ctx, code, &req); err != nil {
+		logger.ErrorContext(ctx, "Failed to add admin note", "error", err, "code", code)
+		return utils.BadRequestResponse(c, err.Error())
+	}
+
+	return utils.CreatedResponse(c, fiber.Map{"created": true})
+}
+
+func (h *AdminSiteHandler) UpdateReport(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+	reportID := c.Params("reportId")
+
+	var req dto.AdminUpdateReportRequest
+	if err := c.BodyParser(&req); err != nil {
+		return utils.BadRequestResponse(c, "Invalid request body")
+	}
+
+	if err := h.siteService.AdminUpdateReport(ctx, reportID, &req); err != nil {
+		logger.ErrorContext(ctx, "Failed to update report", "error", err, "report_id", reportID)
+		return utils.BadRequestResponse(c, err.Error())
+	}
+
+	return utils.SuccessResponse(c, fiber.Map{"updated": true})
+}

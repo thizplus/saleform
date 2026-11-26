@@ -8,7 +8,7 @@ const PAGE_TITLES: Record<string, string> = {
   '': 'ภาพรวม',
   performance: 'ผลงานเซลล์',
   areas: 'พื้นที่',
-  lost: 'สาเหตุจบที่อื่น',
+  lost: 'เหตุผลปิดงานไม่สำเร็จ',
   sites: 'หน้างาน',
   'follow-ups': 'ต้องติดตาม',
   reps: 'เซลล์',

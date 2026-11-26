@@ -11,6 +11,7 @@ import (
 
 type SiteReportRepository interface {
 	Create(ctx context.Context, report *models.SiteReport) error
+	Update(ctx context.Context, report *models.SiteReport) error
 	GetByID(ctx context.Context, id uuid.UUID) (*models.SiteReport, error)
 	GetBySiteID(ctx context.Context, siteID uuid.UUID) ([]models.SiteReport, error)
 	GetByIdempotencyKey(ctx context.Context, key string) (*models.SiteReport, error)

@@ -19,12 +19,13 @@ func NewOptionsService(configRepo repositories.AppConfigRepository) *optionsServ
 var defaultOptions = dto.OptionsResponse{
 	CustomerTypes:  []string{"ใหม่", "เก่า"},
 	Stages:         []string{"เริ่มก่อสร้าง", "กำลังสร้าง", "ใกล้เสร็จ", "รอตัดสินใจ", "เสนอราคาแล้ว", "อื่นๆ"},
-	LostReasons:    []string{"ราคาสูง", "ส่งช้า", "ใช้คู่แข่ง", "เปลี่ยนใจ", "อื่นๆ"},
+	LostReasons:    []string{},
 	Competitors:    []string{},
 	Amphoes:        []string{},
 	VehiclePlates:  []string{},
 	JobTypes:       []string{"สำรวจหน้างาน", "เสนอราคา", "วัดหน้างาน", "ส่งของ", "เก็บเงิน", "อื่นๆ"},
 	CloseReasons:   []string{"มาช้าไปสั่งแผ่นไปแล้ว", "ราคาสู้คู่แข่งไม่ได้", "ไม่พบผู้มีอำนาจตัดสินใจ", "ใช้เจ้าเดิม/เจ้าประจำ", "คิวผลิต/ขนส่งไม่ทัน", "ใช้แผ่นเก่า/กระเบื้อง/อื่นๆ", "อื่นๆ"},
+	Products:       []string{"เหล็กเส้น", "เหล็กกล่อง", "H-beam", "เหล็กตัวซี", "ไวร์เมช", "เมทัลชีท"},
 }
 
 func (s *optionsServiceImpl) GetOptions(ctx context.Context) (*dto.OptionsResponse, error) {
@@ -56,6 +57,9 @@ func (s *optionsServiceImpl) GetOptions(ctx context.Context) (*dto.OptionsRespon
 			}
 			if len(dbOpts.CloseReasons) > 0 {
 				resp.CloseReasons = dbOpts.CloseReasons
+			}
+			if len(dbOpts.Products) > 0 {
+				resp.Products = dbOpts.Products
 			}
 		}
 	}

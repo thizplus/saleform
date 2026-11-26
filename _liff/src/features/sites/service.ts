@@ -25,4 +25,15 @@ export const siteService = {
     const res = await apiClient.get<{ data: MyStatsData }>(AUTH_ROUTES.ME_STATS, { params: { period } })
     return res.data.data
   },
+
+  async updateSite(code: string, data: {
+    customerName?: string
+    contractorName?: string
+    amphoe?: string
+    stage?: string
+    nextFollowUpDate?: string | null
+    contacts?: { name: string; phone: string; contactType: string; authority: string; role: string }[]
+  }): Promise<void> {
+    await apiClient.patch(LIFF_ROUTES.SITE_BY_CODE(code), data)
+  },
 }

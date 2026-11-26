@@ -10,6 +10,7 @@ import {
   Calendar,
   Clock,
   Image as ImageIcon,
+  Pencil,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/shared'
@@ -30,7 +31,7 @@ export function SiteDetailPage() {
     return (
       <div className="min-h-dvh bg-background flex flex-col">
         <header className="sticky top-0 z-10 bg-background border-b px-4 py-3 flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="p-1" aria-label="กลับ">
+          <button onClick={() => window.history.length > 1 ? navigate(-1) : navigate('/')} className="p-1" aria-label="กลับ">
             <ArrowLeft className="size-5" />
           </button>
           <div className="h-5 bg-muted rounded w-32 animate-pulse" />
@@ -73,7 +74,7 @@ export function SiteDetailPage() {
       {/* Header */}
       <header className="sticky top-0 z-10 bg-background border-b px-4 py-3">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="p-1" aria-label="กลับ">
+          <button onClick={() => window.history.length > 1 ? navigate(-1) : navigate('/')} className="p-1" aria-label="กลับ">
             <ArrowLeft className="size-5" />
           </button>
           <div className="flex-1 min-w-0">
@@ -267,16 +268,29 @@ export function SiteDetailPage() {
         onClose={() => setLightboxOpen(false)}
       />
 
-      {/* Sticky update button */}
-      {site.canEdit && site.status === 'following' && (
+      {/* Sticky buttons */}
+      {site.canEdit && (
         <div className="fixed bottom-0 inset-x-0 bg-background border-t px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-          <Button
-            onClick={() => navigate(`/sites/${site.siteCode}/update`)}
-            size="xl"
-            className="w-full"
-          >
-            อัปเดตงานนี้
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={() => navigate(`/sites/${site.siteCode}/edit`)}
+              size="xl"
+              className="flex-1"
+            >
+              <Pencil className="size-4 mr-1.5" />
+              แก้ไขข้อมูล
+            </Button>
+            {site.status === 'following' && (
+              <Button
+                onClick={() => navigate(`/sites/${site.siteCode}/update`)}
+                size="xl"
+                className="flex-1"
+              >
+                อัปเดตงานนี้
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </div>

@@ -21,12 +21,15 @@ type SiteRepository interface {
 	CountByRepAndStatus(ctx context.Context, repID uuid.UUID, since time.Time) (map[string]int, error)
 	CountByStatus(ctx context.Context, since time.Time) (map[string]int, error)
 	CountOverdue(ctx context.Context, repID uuid.UUID) (int, error)
+	CountByStatusAll(ctx context.Context, repID *uuid.UUID) (map[string]int, error)
+	CountTodayReports(ctx context.Context, repID uuid.UUID) (int, error)
 }
 
 type SiteFilter struct {
 	Status    string
 	RepID     *uuid.UUID
 	Amphoe    string
+	Stage     string
 	Search    string // search by name, phone, code
 	Tab       string // due_today, overdue, following, all
 	Page      int

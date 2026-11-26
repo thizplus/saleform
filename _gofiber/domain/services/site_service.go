@@ -15,6 +15,10 @@ type SiteService interface {
 	CheckDuplicate(ctx context.Context, phone string, lat, lng *float64, customerName string, callerRepID *uuid.UUID) (*dto.DuplicateCheckResponse, error)
 	AddFollowUp(ctx context.Context, repID uuid.UUID, code string, req *dto.CreateFollowUpRequest) (*dto.CreateFollowUpResponse, error)
 	GetMyStats(ctx context.Context, repID uuid.UUID, period string) (*dto.MyStatsResponse, error)
+	// LIFF — แก้ไขข้อมูลงาน (ไม่สร้าง report)
+	LIFFUpdate(ctx context.Context, repID uuid.UUID, code string, req *dto.LIFFUpdateSiteRequest) error
 	// Admin
 	Update(ctx context.Context, code string, req *dto.UpdateSiteRequest) error
+	AdminAddNote(ctx context.Context, code string, req *dto.AdminAddNoteRequest) error
+	AdminUpdateReport(ctx context.Context, reportID string, req *dto.AdminUpdateReportRequest) error
 }

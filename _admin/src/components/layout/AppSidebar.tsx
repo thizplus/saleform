@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
-  BarChart3, Building2, CalendarCheck, CalendarClock, LayoutDashboard, MapPinned, MessageSquare, Moon, SearchX, Settings, Sun, UserCog, Users,
+  BarChart3, Building2, CalendarCheck, CalendarClock, LayoutDashboard, MapPinned, MessageSquare, SearchX, Settings, UserCog, Users,
   LogOut, ChevronsUpDown,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
@@ -16,7 +16,6 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Button } from '@/components/ui/button'
 
 const NAV = [
   {
@@ -25,7 +24,7 @@ const NAV = [
       { to: '/', icon: LayoutDashboard, label: 'ภาพรวม' },
       { to: '/performance', icon: BarChart3, label: 'ผลงานเซลล์' },
       { to: '/areas', icon: MapPinned, label: 'พื้นที่' },
-      { to: '/lost', icon: SearchX, label: 'สาเหตุจบที่อื่น' },
+      { to: '/lost', icon: SearchX, label: 'เหตุผลปิดงานไม่สำเร็จ' },
     ],
   },
   {
@@ -71,19 +70,6 @@ function useSidebarBadges() {
   return { overdue: overdueData ?? 0, pendingReps: repsData ?? 0 }
 }
 
-function ThemeToggle() {
-  const [dark, setDark] = React.useState(() => document.documentElement.classList.contains('dark'))
-  React.useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark)
-    try { localStorage.setItem('theme', dark ? 'dark' : 'light') } catch { /* */ }
-  }, [dark])
-  return (
-    <Button variant="ghost" size="icon" className="size-7 shrink-0" onClick={() => setDark((d) => !d)} aria-label="สลับธีม">
-      {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-    </Button>
-  )
-}
-
 export function AppSidebar() {
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -102,14 +88,11 @@ export function AppSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={<NavLink to="/" />}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <span className="text-xs font-black">UP</span>
-              </div>
+              <img src="/logo-upsteel.jpg" alt="UP Steel" className="size-8 rounded-lg object-cover" />
               <div className="grid flex-1 text-left leading-tight">
-                <span className="truncate text-sm font-bold">UP Steel</span>
-                <span className="truncate text-xs text-muted-foreground">ระบบรายงานหน้างาน</span>
+                <span className="truncate text-sm font-bold text-sidebar-foreground">UP STEEL SALES TEAM</span>
+                <span className="truncate text-xs text-sidebar-foreground/60">ระบบรายงานหน้างาน</span>
               </div>
-              <ThemeToggle />
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -118,27 +101,25 @@ export function AppSidebar() {
       <SidebarContent>
         {NAV.map((g) => (
           <SidebarGroup key={g.label}>
-            <SidebarGroupLabel>{g.label}</SidebarGroupLabel>
+            <SidebarGroupLabel className="text-sidebar-foreground/50">{g.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {g.items.map((item) => {
                   const badgeCount = 'badgeKey' in item ? badges[item.badgeKey as keyof typeof badges] : undefined
+                  const active = isActive(item.to)
                   return (
                     <SidebarMenuItem key={item.to}>
                       <SidebarMenuButton
-                        isActive={isActive(item.to)}
+                        isActive={active}
                         tooltip={item.label}
                         render={<NavLink to={item.to} />}
+                        className={active ? 'bg-sidebar-accent text-sidebar-accent-foreground font-bold hover:bg-sidebar-accent/90' : ''}
                       >
                         <item.icon />
                         <span>{item.label}</span>
                       </SidebarMenuButton>
                       {badgeCount != null && badgeCount > 0 && (
-                        <SidebarMenuBadge className={
-                          'badgeKey' in item && item.badgeKey === 'overdue'
-                            ? 'bg-warning-soft text-warning-ink'
-                            : 'bg-muted'
-                        }>
+                        <SidebarMenuBadge className="bg-sidebar-accent text-sidebar-accent-foreground">
                           <span className="num">{badgeCount}</span>
                         </SidebarMenuBadge>
                       )}
@@ -163,14 +144,14 @@ export function AppSidebar() {
                   />
                 }
               >
-                <Avatar className="size-8 rounded-lg">
-                  <AvatarFallback className="rounded-lg text-xs">{initials}</AvatarFallback>
+                <Avatar className="size-8 rounded-lg bg-sidebar-foreground/20">
+                  <AvatarFallback className="rounded-lg text-xs bg-sidebar-foreground/20 text-sidebar-foreground">{initials}</AvatarFallback>
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">{user?.displayName}</span>
-                  <span className="truncate text-xs text-muted-foreground">{user?.role}</span>
+                  <span className="truncate font-semibold text-sidebar-foreground">{user?.displayName}</span>
+                  <span className="truncate text-xs text-sidebar-foreground/60">{user?.role}</span>
                 </div>
-                <ChevronsUpDown className="ml-auto size-4" />
+                <ChevronsUpDown className="ml-auto size-4 text-sidebar-foreground/40" />
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 className="min-w-56 rounded-lg"

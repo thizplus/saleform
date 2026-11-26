@@ -24,6 +24,10 @@ func (r *siteReportRepository) Create(ctx context.Context, report *models.SiteRe
 	return postgres.GetDB(ctx, r.db).Create(report).Error
 }
 
+func (r *siteReportRepository) Update(ctx context.Context, report *models.SiteReport) error {
+	return postgres.GetDB(ctx, r.db).Save(report).Error
+}
+
 func (r *siteReportRepository) GetByID(ctx context.Context, id uuid.UUID) (*models.SiteReport, error) {
 	var report models.SiteReport
 	err := postgres.GetDB(ctx, r.db).Preload("Photos").First(&report, id).Error

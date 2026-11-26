@@ -98,6 +98,7 @@ export function NewReportPage() {
   const [kbOpen, setKbOpen] = useState(false)
   const [gpsDups, setGpsDups] = useState<DuplicateMatch[]>([])
   const [gpsDupsDismissed, setGpsDupsDismissed] = useState(false)
+  const [showGpsDups, setShowGpsDups] = useState(false)
   const idempotencyKeyRef = useRef(crypto.randomUUID())
 
   // ซ่อน bottom bar เมื่อแป้นพิมพ์เปิด
@@ -237,7 +238,7 @@ export function NewReportPage() {
         detail: isCloseFailed ? '' : form.detail,
         jobDetail: form.jobDetail,
         closeStatus: form.closeStatus,
-        closeAmount: isCloseSuccess ? parseInt(form.closeAmount || '0', 10) : 0,
+        closeAmount: isCloseSuccess ? parseFloat(form.closeAmount || '0') : 0,
         closeReason: isCloseFailed ? form.closeReason : '',
         closeReasonOther: isCloseFailed && form.closeReason === 'อื่นๆ' ? form.closeReasonOther : '',
         lat: form.lat,
@@ -288,6 +289,7 @@ export function NewReportPage() {
 
   const stages = options?.stages || ['เริ่มก่อสร้าง', 'กำลังสร้าง', 'ใกล้เสร็จ', 'รอตัดสินใจ', 'เสนอราคาแล้ว', 'อื่นๆ']
   const jobTypes = options?.jobTypes || ['สำรวจหน้างาน', 'เสนอราคา', 'วัดหน้างาน', 'ส่งของ', 'เก็บเงิน', 'อื่นๆ']
+  const products = options?.products || QUICK_PRODUCTS
   const closeReasons = options?.closeReasons || ['มาช้าไปสั่งแผ่นไปแล้ว', 'ราคาสู้คู่แข่งไม่ได้', 'ไม่พบผู้มีอำนาจตัดสินใจ', 'ใช้เจ้าเดิม/เจ้าประจำ', 'คิวผลิต/ขนส่งไม่ทัน', 'ใช้แผ่นเก่า/กระเบื้อง/อื่นๆ', 'อื่นๆ']
   const contactTypes = ['เจ้าของ', 'ช่าง', 'ผู้รับเหมา']
 
@@ -327,12 +329,11 @@ export function NewReportPage() {
             address={form.tambon || form.amphoe ? { tambon: form.tambon, amphoe: form.amphoe, province: form.province, postcode: form.postcode } : null}
           />
 
-          {/* Inline GPS duplicate warning */}
+          {/* GPS duplicate warning — เปิด bottom sheet แสดงทั้งหมด */}
           {gpsDups.length > 0 && !gpsDupsDismissed && (
-            <GpsDuplicateCard
-              matches={gpsDups}
-              pendingNote={form.detail}
-              pendingPhotos={form.photos}
+            <GpsDuplicateBanner
+              count={gpsDups.length}
+              onView={() => setShowGpsDups(true)}
               onDismiss={() => setGpsDupsDismissed(true)}
             />
           )}
@@ -408,10 +409,10 @@ export function NewReportPage() {
               <Label className="text-xs text-muted-foreground">ยอดเปิดบิล (บาท) *</Label>
               <Input
                 type="text"
-                inputMode="numeric"
+                inputMode="decimal"
                 value={form.closeAmount}
-                onChange={(e) => update('closeAmount', e.target.value.replace(/\D/g, ''))}
-                placeholder="เช่น 50000"
+                onChange={(e) => update('closeAmount', e.target.value.replace(/[^\d.]/g, ''))}
+                placeholder="เช่น 50000.50"
                 className="h-10 text-base num"
               />
             </div>
@@ -485,7 +486,7 @@ export function NewReportPage() {
             <div className="space-y-1">
               <Label htmlFor="detail" className="text-xs text-muted-foreground">สินค้าที่สนใจ</Label>
               <div className="flex flex-wrap gap-1.5">
-                {QUICK_PRODUCTS.map((p) => (
+                {products.map((p) => (
                   <button key={p} type="button" onClick={() => update('detail', form.detail ? `${form.detail.trimEnd()} ${p}` : `สนใจ${p}`)}
                     className="h-7 px-2.5 rounded-full bg-muted text-xs active:bg-muted-foreground/20">+ {p}</button>
                 ))}
@@ -554,6 +555,17 @@ export function NewReportPage() {
         </Button>
       </div>
 
+      {/* GPS Duplicate Bottom Sheet — แสดงทั้งหมด */}
+      <DuplicateDialog
+        open={showGpsDups}
+        matches={gpsDups}
+        pendingNote={form.detail}
+        pendingPhotos={form.photos}
+        onForceNew={() => { setShowGpsDups(false); setGpsDupsDismissed(true) }}
+        onClose={() => setShowGpsDups(false)}
+      />
+
+      {/* Submit Duplicate Bottom Sheet */}
       <DuplicateDialog
         open={showDuplicate}
         matches={duplicateMatches}
@@ -594,51 +606,30 @@ function ChipRow({ options, value, onChange }: { options: string[]; value: strin
 }
 
 /** Inline warning card — แสดงทันทีเมื่อ GPS พบงานใกล้เคียง */
-function GpsDuplicateCard({ matches, pendingNote, pendingPhotos, onDismiss }: {
-  matches: DuplicateMatch[]
-  pendingNote?: string
-  pendingPhotos?: { file: File; preview: string }[]
+function GpsDuplicateBanner({ count, onView, onDismiss }: {
+  count: number
+  onView: () => void
   onDismiss: () => void
 }) {
-  const navigate = useNavigate()
   return (
-    <div className="rounded-2xl border border-warning/40 bg-warning-soft/60 p-3 space-y-2.5">
+    <div className="rounded-2xl border border-warning/40 bg-warning-soft/60 p-3 space-y-2">
       <div className="flex items-start gap-2 text-sm">
         <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning-ink" />
         <div>
           <b>อาจเป็นหน้างานเดิม</b>{' '}
           <span className="text-muted-foreground">
-            พบงานที่ยังตามอยู่{matches.length > 1 ? ` ${matches.length} งาน` : ''}ใกล้ตรงนี้
+            พบ <span className="num font-bold">{count}</span> งานใกล้ตรงนี้
           </span>
         </div>
       </div>
-      {matches.slice(0, 3).map((m) => (
-        <div key={m.siteCode} className="rounded-xl bg-background p-2.5 space-y-2">
-          <div className="min-w-0">
-            <p className="text-sm font-bold truncate">{m.customerName || 'ไม่มีชื่อ'}</p>
-            <p className="text-xs text-muted-foreground">
-              <span className="num">#{m.siteCode}</span>
-              {m.reason === 'nearby' && m.distanceM != null && ` · ห่าง ${m.distanceM} ม.`}
-              {m.reason === 'phone' && ' · เบอร์เดียวกัน'}
-              {' · '}{m.isMine ? 'งานของฉัน' : `งานของ${m.ownerName}`}
-            </p>
-          </div>
-          {m.isMine ? (
-            <Button size="sm" className="w-full" onClick={() => navigate(`/sites/${m.siteCode}/update`, {
-              state: { prefillNote: pendingNote || '', prefillPhotos: pendingPhotos || [], fromDuplicate: true },
-            })}>
-              อัปเดตงานนี้แทน
-            </Button>
-          ) : (
-            <Button variant="outline" size="sm" className="w-full" onClick={() => navigate(`/sites/${m.siteCode}`)}>
-              ดูงานของ {m.ownerName}
-            </Button>
-          )}
-        </div>
-      ))}
-      <button type="button" onClick={onDismiss} className="w-full py-1 text-center text-sm font-bold underline underline-offset-4">
-        ไม่ใช่ — เป็นหน้างานใหม่
-      </button>
+      <div className="flex gap-2">
+        <Button size="sm" className="flex-1" onClick={onView}>
+          ดูงานทั้งหมด ({count})
+        </Button>
+        <Button variant="outline" size="sm" className="flex-1" onClick={onDismiss}>
+          ไม่ใช่ — งานใหม่
+        </Button>
+      </div>
     </div>
   )
 }

@@ -32,48 +32,91 @@ export function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="w-full max-w-sm border rounded-lg p-6 bg-card space-y-6">
-        <div className="text-center">
-          <h1 className="text-xl font-semibold">Admin Dashboard</h1>
-          <p className="text-sm text-muted-foreground mt-1">UP Steel Sales Report</p>
+    <div className="min-h-screen flex">
+      {/* ซ้าย — กรมท่า + โลโก้ + เส้น grid */}
+      <div
+        className="hidden lg:flex lg:w-1/2 bg-primary flex-col justify-between p-12 text-primary-foreground relative overflow-hidden"
+        style={{
+          backgroundImage: `repeating-linear-gradient(90deg, rgba(255,255,255,.04) 0px, rgba(255,255,255,.04) 1px, transparent 1px, transparent 60px)`,
+          backgroundSize: '60px 100%',
+        }}
+      >
+        <div className="flex items-center gap-3">
+          <img src="/logo-upsteel.jpg" alt="UP Steel" className="size-10 rounded-lg object-cover" />
+          <span className="text-sm font-bold tracking-wide">UP STEEL SALES TEAM</span>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="text-sm font-medium" htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-              placeholder="admin@puekk.com"
-            />
-          </div>
-          <div>
-            <label className="text-sm font-medium" htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            />
+        <div>
+          <h1 className="text-4xl font-bold leading-tight">
+            UP STEEL<br />
+            <span className="text-[#EA580C]">SALES TEAM</span>
+          </h1>
+          <p className="mt-4 text-primary-foreground/70 leading-relaxed max-w-md">
+            ติดตามทุกหน้างาน ผลงานเซลล์ และการวิ่งงานรายวัน จากรายงานที่เซลล์ส่งผ่าน LINE
+          </p>
+        </div>
+
+        <p className="text-sm text-primary-foreground/40">
+          สำหรับเจ้าหน้าที่สำนักงานเท่านั้น
+        </p>
+      </div>
+
+      {/* ขวา — ฟอร์ม */}
+      <div className="flex-1 flex items-center justify-center p-8 bg-background">
+        <div className="w-full max-w-md space-y-8">
+          {/* Mobile logo */}
+          <div className="lg:hidden flex items-center gap-3 mb-8">
+            <img src="/logo-upsteel.jpg" alt="UP Steel" className="size-10 rounded-lg object-cover" />
+            <span className="text-sm font-bold">UP STEEL SALES TEAM</span>
           </div>
 
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          <div>
+            <h2 className="text-2xl font-bold">เข้าสู่ระบบ</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              ใช้อีเมลและรหัสผ่านที่แอดมินสร้างให้
+            </p>
+          </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:opacity-90 disabled:opacity-50"
-          >
-            {loading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
-          </button>
-        </form>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium" htmlFor="email">อีเมล</label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                className="w-full h-11 rounded-lg border border-input bg-background px-3 text-sm"
+                placeholder="name@upsteel.co.th"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium" htmlFor="password">รหัสผ่าน</label>
+                <span className="text-xs text-muted-foreground">ลืมรหัส? ติดต่อแอดมิน</span>
+              </div>
+              <input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="w-full h-11 rounded-lg border border-input bg-background px-3 text-sm"
+                placeholder="อย่างน้อย 6 ตัวอักษร"
+              />
+            </div>
+
+            {error && <p className="text-sm text-destructive">{error}</p>}
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full h-11 rounded-lg bg-primary text-primary-foreground text-sm font-bold hover:opacity-90 disabled:opacity-50 transition-opacity"
+            >
+              {loading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
+            </button>
+          </form>
+        </div>
       </div>
     </div>
   )

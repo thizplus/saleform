@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Gauge, Phone, Receipt, Banknote } from 'lucide-react'
+import { ArrowLeft, Car, Gauge, Phone, Receipt, Banknote } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -53,6 +53,15 @@ export function EveningSummaryPage() {
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+        {/* ทะเบียนรถที่ใช้วันนี้ */}
+        {status?.today?.licensePlate && (
+          <div className="flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2.5">
+            <Car className="size-4 text-muted-foreground" />
+            <span className="text-sm text-muted-foreground">ทะเบียนรถวันนี้:</span>
+            <span className="text-sm font-bold">{status.today.licensePlate}</span>
+          </div>
+        )}
+
         {/* เลขไมล์ */}
         <div className="space-y-1.5">
           <Label className="flex items-center gap-1.5">

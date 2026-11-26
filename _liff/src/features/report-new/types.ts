@@ -43,6 +43,7 @@ export interface OptionsData {
   vehiclePlates: string[]
   jobTypes: string[]
   closeReasons: string[]
+  products: string[]
 }
 
 export interface DuplicateMatch {

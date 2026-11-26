@@ -52,6 +52,7 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	liff.Get("/sites/check-duplicate", h.LIFFSite.CheckDuplicate)
 	liff.Get("/sites/:code", h.LIFFSite.GetSite)
 	liff.Post("/sites", h.LIFFSite.CreateSite)
+	liff.Patch("/sites/:code", h.LIFFSite.UpdateSite)
 	liff.Post("/sites/:code/follow-ups", h.LIFFSite.CreateFollowUp)
 	if h.LIFFUpload != nil {
 		liff.Post("/uploads", h.LIFFUpload.Upload)
@@ -68,6 +69,8 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	admin.Get("/sites", h.AdminSite.ListSites)
 	admin.Get("/sites/:code", h.AdminSite.GetSite)
 	admin.Patch("/sites/:code", h.AdminSite.UpdateSite)
+	admin.Post("/sites/:code/notes", h.AdminSite.AddNote)
+	admin.Patch("/sites/:code/reports/:reportId", h.AdminSite.UpdateReport)
 	admin.Get("/reps", h.AdminRep.ListReps)
 	admin.Patch("/reps/:id", h.AdminRep.UpdateRep)
 	admin.Get("/groups", h.AdminRep.ListGroups)

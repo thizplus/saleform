@@ -76,7 +76,7 @@ func BuildNewSiteMessages(site *models.Site, report *models.SiteReport, repName 
 	// ปิดงาน
 	if report.CloseStatus == "success" {
 		lines = append(lines, "")
-		lines = append(lines, fmt.Sprintf("✅ ปิดงาน: สำเร็จ — ยอดเปิดบิล %s บาท", formatNumber(int(report.CloseAmount))))
+		lines = append(lines, fmt.Sprintf("✅ ปิดงาน: สำเร็จ — ยอดเปิดบิล %s บาท", formatMoney(report.CloseAmount)))
 	} else if report.CloseStatus == "failed" {
 		reason := report.CloseReason
 		if reason == "อื่นๆ" && report.CloseReasonOther != "" {
@@ -139,10 +139,10 @@ func BuildFollowUpMessages(site *models.Site, report *models.SiteReport, repName
 	switch report.Status {
 	case "won":
 		statusEmoji = "✅"
-		statusText = "จบได้"
+		statusText = "ปิดงาน-สำเร็จ"
 	case "lost":
 		statusEmoji = "❌"
-		statusText = "จบที่อื่น"
+		statusText = "ปิดงาน-ไม่สำเร็จ"
 	case "cancelled":
 		statusEmoji = "🚫"
 		statusText = "ยกเลิก"
@@ -162,12 +162,20 @@ func BuildFollowUpMessages(site *models.Site, report *models.SiteReport, repName
 		lines = append(lines, report.Note)
 	}
 
+	// ข้อมูลปิดงาน
+	if report.Status == "won" && report.CloseAmount > 0 {
+		lines = append(lines, fmt.Sprintf("💰 ยอดเปิดบิล: %s บาท", formatMoney(report.CloseAmount)))
+	}
 	if report.Status == "lost" {
-		if report.LostReason != "" {
-			lines = append(lines, fmt.Sprintf("💬 สาเหตุ: %s", report.LostReason))
+		reason := report.CloseReason
+		if reason == "" {
+			reason = report.LostReason
+		}
+		if reason != "" {
+			lines = append(lines, fmt.Sprintf("💬 เหตุผล: %s", reason))
 		}
 		if report.Competitor != "" {
-			lines = append(lines, fmt.Sprintf("🏪 ร้านที่ได้: %s", report.Competitor))
+			lines = append(lines, fmt.Sprintf("🏪 คู่แข่ง: %s", report.Competitor))
 		}
 	}
 
@@ -284,6 +292,16 @@ func formatNumber(n int) string {
 		result = append(result, byte(c))
 	}
 	return string(result)
+}
+
+// formatMoney แสดงจำนวนเงิน เช่น 26,258.50 หรือ 10,000 (ไม่แสดง .00 ถ้าเป็นจำนวนเต็ม)
+func formatMoney(amount float64) string {
+	if amount == float64(int64(amount)) {
+		return formatNumber(int(amount))
+	}
+	intPart := int(amount)
+	frac := amount - float64(intPart)
+	return fmt.Sprintf("%s.%02d", formatNumber(intPart), int(frac*100+0.5))
 }
 
 // composeAddress สร้างที่อยู่จาก tambon/amphoe/province

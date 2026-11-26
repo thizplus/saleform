@@ -104,7 +104,7 @@ export function RepTable({ rows, checkInMap }: Props) {
               </TableCell>
               <TableCell className="pr-4 text-right">
                 {r.overdue > 0
-                  ? <span className="num font-bold text-warning-ink">{r.overdue}</span>
+                  ? <span className="num font-bold text-destructive">{r.overdue}</span>
                   : <span className="text-muted-foreground">-</span>}
               </TableCell>
             </TableRow>

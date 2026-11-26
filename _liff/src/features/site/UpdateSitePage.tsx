@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { ArrowLeft, CircleCheck, CircleX, CalendarClock, Ban } from 'lucide-react'
+import { ArrowLeft, CircleCheck, CircleX, CalendarClock } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,12 +20,12 @@ type FollowUpStatus = 'following' | 'won' | 'lost' | 'cancelled'
 
 const STATUS_OPTIONS: { value: FollowUpStatus; label: string; icon: typeof CircleCheck; activeClass: string }[] = [
   { value: 'following', label: 'ตามต่อ', icon: CalendarClock, activeClass: 'bg-primary text-primary-foreground border-primary' },
-  { value: 'won', label: 'จบได้', icon: CircleCheck, activeClass: 'bg-success text-white border-success' },
-  { value: 'lost', label: 'จบที่อื่น', icon: CircleX, activeClass: 'bg-danger text-white border-danger' },
-  { value: 'cancelled', label: 'ยกเลิก', icon: Ban, activeClass: 'bg-muted-foreground text-white border-muted-foreground' },
+  { value: 'won', label: 'ปิดงาน-สำเร็จ', icon: CircleCheck, activeClass: 'bg-success text-white border-success' },
+  { value: 'lost', label: 'ปิดงาน-ไม่สำเร็จ', icon: CircleX, activeClass: 'bg-danger text-white border-danger' },
 ]
 
 const QUICK_NOTES = ['โทรตามแล้ว', 'เข้าหน้างาน', 'ส่งใบเสนอราคาแล้ว', 'ลูกค้ายังเทียบราคา', 'ช่างไม่อยู่', 'รอเจ้าของตัดสินใจ']
+const QUICK_PRODUCTS = ['เหล็กเส้น', 'เหล็กกล่อง', 'H-beam', 'เหล็กตัวซี', 'ไวร์เมช', 'เมทัลชีท']
 
 /** L9 — อัปเดตงาน (Follow-up) — หน้าเต็ม */
 export function UpdateSitePage() {
@@ -44,6 +44,10 @@ export function UpdateSitePage() {
   const [photos, setPhotos] = useState<{ file: File; preview: string }[]>(prefill.prefillPhotos || [])
   const [nextFollowUpDate, setNextFollowUpDate] = useState(addDays(7))
   const [stage, setStage] = useState('')
+  const [jobType, setJobType] = useState('')
+  const [jobTypeOther, setJobTypeOther] = useState('')
+  const [jobDetail, setJobDetail] = useState('')
+  const [productInterest, setProductInterest] = useState('')
   const [wonValue, setWonValue] = useState('')
   const [lostReason, setLostReason] = useState('')
   const [competitor, setCompetitor] = useState('')
@@ -71,14 +75,17 @@ export function UpdateSitePage() {
         phone: c.phone || '',
         contactType: c.contactType || '',
         authority: c.authority || '',
+        role: c.role || '',
       }))
-      setContacts(mapped.length > 0 ? mapped : [{ name: '', phone: '', contactType: '', authority: '' }])
+      setContacts(mapped.length > 0 ? mapped : [{ name: '', phone: '', contactType: '', authority: '', role: '' }])
       setContactsLoaded(true)
     }
   }, [site, contactsLoaded])
 
   const stages = options?.stages || ['เริ่มก่อสร้าง', 'กำลังสร้าง', 'ใกล้เสร็จ', 'รอตัดสินใจ', 'เสนอราคาแล้ว', 'อื่นๆ']
-  const lostReasons = options?.lostReasons || ['ราคา', 'ช่างมีร้านประจำ', 'ส่งช้า', 'ของไม่พร้อม', 'อื่นๆ']
+  const jobTypes = options?.jobTypes || ['สำรวจหน้างาน', 'เสนอราคา', 'วัดหน้างาน', 'ส่งของ', 'เก็บเงิน', 'อื่นๆ']
+  const products = options?.products || QUICK_PRODUCTS
+  const lostReasons = options?.closeReasons || ['มาช้าไปสั่งแผ่นไปแล้ว', 'ราคาสู้คู่แข่งไม่ได้', 'ไม่พบผู้มีอำนาจตัดสินใจ', 'อื่นๆ']
   const competitors = options?.competitors || ['กระทิง', 'เหล็กสยาม', 'อื่นๆ']
 
   const canSubmit = note.trim().length > 0
@@ -104,13 +111,22 @@ export function UpdateSitePage() {
       // กรอง contacts ที่มีข้อมูลจริง
       const validContacts = contacts.filter((c) => c.name.trim() || c.phone.trim())
 
+      // รวม note + สินค้าที่สนใจ
+      const fullNote = [note, productInterest ? `สินค้าที่สนใจ: ${productInterest}` : ''].filter(Boolean).join('\n')
+
       const result = await followUpService.createFollowUp(code, {
-        note,
+        note: fullNote,
         status,
         nextFollowUpDate: status === 'following' ? nextFollowUpDate : undefined,
         lostReason: status === 'lost' ? lostReason : '',
         competitor: status === 'lost' ? competitor : '',
         stage,
+        jobType: jobType || undefined,
+        jobTypeOther: jobType === 'อื่นๆ' ? jobTypeOther : undefined,
+        jobDetail: jobDetail || undefined,
+        closeStatus: status === 'won' ? 'success' : status === 'lost' ? 'failed' : undefined,
+        closeAmount: status === 'won' && wonValue ? parseFloat(wonValue) : undefined,
+        closeReason: status === 'lost' ? lostReason : undefined,
         photoIds,
         groupId,
         contacts: validContacts.length > 0 ? validContacts : undefined,
@@ -135,7 +151,7 @@ export function UpdateSitePage() {
       {/* Header */}
       <header className="sticky top-0 z-10 bg-background border-b px-4 py-3">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="p-1" aria-label="กลับ">
+          <button onClick={() => window.history.length > 1 ? navigate(-1) : navigate('/')} className="p-1" aria-label="กลับ">
             <ArrowLeft className="size-5" />
           </button>
           <div>
@@ -149,7 +165,7 @@ export function UpdateSitePage() {
         {/* Segmented status */}
         <section className="space-y-2">
           <Label className="text-sm font-bold">ผลการติดตาม *</Label>
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-muted">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-muted">
             {STATUS_OPTIONS.map((opt) => {
               const Icon = opt.icon
               const isActive = status === opt.value
@@ -189,11 +205,77 @@ export function UpdateSitePage() {
           />
         </section>
 
+        {/* สินค้าที่สนใจ — ซ่อนเมื่อปิดงานไม่สำเร็จ */}
+        {status !== 'lost' && (
+        <section className="space-y-2">
+          <Label className="text-sm font-bold">สินค้าที่สนใจ</Label>
+          <div className="flex flex-wrap gap-1.5">
+            {products.map((p) => (
+              <button key={p} type="button"
+                onClick={() => setProductInterest((v) => v ? `${v.trimEnd()} ${p}` : `สนใจ${p}`)}
+                className="h-7 px-2.5 rounded-full bg-muted text-xs active:bg-muted-foreground/20">+ {p}</button>
+            ))}
+          </div>
+          <Textarea
+            value={productInterest}
+            onChange={(e) => setProductInterest(e.target.value)}
+            placeholder="สินค้าที่ลูกค้าสนใจ..."
+            rows={2}
+            className="text-base"
+          />
+        </section>
+        )}
+
         {/* ผู้ติดต่อ — แสดง/แก้ไขได้ */}
         <section className="space-y-2">
           <Label className="text-sm font-bold">ผู้ติดต่อ</Label>
           <ContactListEditor contacts={contacts} onChange={setContacts} />
         </section>
+
+        {/* ตัวเลือกงานอื่นๆ — ซ่อนเมื่อปิดงานไม่สำเร็จ */}
+        {status !== 'lost' && (
+        <section className="space-y-2">
+          <Label className="text-sm font-bold">ตัวเลือกงานอื่นๆ</Label>
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+            {jobTypes.map((j) => (
+              <button
+                key={j}
+                type="button"
+                onClick={() => { setJobType(jobType === j ? '' : j); if (j !== 'อื่นๆ') setJobTypeOther('') }}
+                className={`shrink-0 h-10 px-4 rounded-full text-sm font-bold border transition-colors ${
+                  jobType === j
+                    ? 'bg-primary text-primary-foreground border-primary'
+                    : 'bg-background text-foreground border-input hover:bg-muted'
+                }`}
+              >
+                {j}
+              </button>
+            ))}
+          </div>
+          {jobType === 'อื่นๆ' && (
+            <Input
+              value={jobTypeOther}
+              onChange={(e) => setJobTypeOther(e.target.value)}
+              placeholder="ระบุงานอื่นๆ..."
+              className="h-10 text-base mt-1.5"
+            />
+          )}
+        </section>
+        )}
+
+        {/* รายละเอียดหน้างาน — ซ่อนเมื่อปิดงานไม่สำเร็จ */}
+        {status !== 'lost' && (
+        <section className="space-y-2">
+          <Label className="text-sm font-bold">รายละเอียดหน้างาน</Label>
+          <Textarea
+            value={jobDetail}
+            onChange={(e) => setJobDetail(e.target.value)}
+            placeholder="รายละเอียดสิ่งที่พบ / คุยกับลูกค้า..."
+            rows={3}
+            className="text-base"
+          />
+        </section>
+        )}
 
         {/* รูปเพิ่มเติม */}
         <section className="space-y-2">
@@ -240,10 +322,10 @@ export function UpdateSitePage() {
             <input
               id="wonValue"
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               value={wonValue}
-              onChange={(e) => setWonValue(e.target.value)}
-              placeholder="เช่น 50000"
+              onChange={(e) => setWonValue(e.target.value.replace(/[^\d.]/g, ''))}
+              placeholder="เช่น 50000.50"
               className="w-full h-12 rounded-lg border border-input bg-background px-3 text-base num"
             />
           </section>
@@ -253,7 +335,7 @@ export function UpdateSitePage() {
         {status === 'lost' && (
           <>
             <section className="space-y-2">
-              <Label className="text-sm font-bold">สาเหตุ *</Label>
+              <Label className="text-sm font-bold">เหตุผลปิดงานไม่สำเร็จ *</Label>
               <div className="flex gap-2 flex-wrap">
                 {lostReasons.map((r) => (
                   <button

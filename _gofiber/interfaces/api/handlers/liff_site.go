@@ -142,6 +142,27 @@ func (h *LIFFSiteHandler) CreateFollowUp(c *fiber.Ctx) error {
 	return utils.CreatedResponse(c, resp)
 }
 
+func (h *LIFFSiteHandler) UpdateSite(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+	code := c.Params("code")
+	repID := getRepID(c)
+	if repID == nil {
+		return utils.UnauthorizedResponse(c, "Invalid user")
+	}
+
+	var req dto.LIFFUpdateSiteRequest
+	if err := c.BodyParser(&req); err != nil {
+		return utils.BadRequestResponse(c, "Invalid request body")
+	}
+
+	if err := h.siteService.LIFFUpdate(ctx, *repID, code, &req); err != nil {
+		logger.WarnContext(ctx, "Failed to LIFF update site", "error", err, "site_code", code)
+		return utils.BadRequestResponse(c, err.Error())
+	}
+
+	return utils.SuccessResponse(c, fiber.Map{"updated": true})
+}
+
 func (h *LIFFSiteHandler) GetMyStats(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 	repID := getRepID(c)

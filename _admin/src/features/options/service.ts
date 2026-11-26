@@ -10,6 +10,7 @@ export interface DropdownOptions {
   vehiclePlates: string[]
   jobTypes: string[]
   closeReasons: string[]
+  products: string[]
 }
 
 export const optionsService = {

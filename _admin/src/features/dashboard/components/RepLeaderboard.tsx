@@ -54,7 +54,7 @@ export function RepLeaderboard({ rows, checkInMap }: Props) {
               {checkInMap?.get(r.repId)?.totalKm ? `${n(checkInMap.get(r.repId)!.totalKm)}` : <span className="text-muted-foreground">-</span>}
             </TableCell>
             <TableCell className="pr-4 text-right">
-              {r.overdue > 0 ? <span className="num font-bold text-warning-ink">{r.overdue}</span> : <span className="text-muted-foreground">–</span>}
+              {r.overdue > 0 ? <span className="num font-bold text-destructive">{r.overdue}</span> : <span className="text-muted-foreground">–</span>}
             </TableCell>
           </TableRow>
         ))}

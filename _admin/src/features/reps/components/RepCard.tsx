@@ -83,7 +83,7 @@ export function RepCard({ rep, index, analytics }: Props) {
 
         {rep.status === 'pending' && (
           <>
-            <p className="rounded-lg bg-warning-soft p-3 text-sm text-warning-ink">
+            <p className="rounded-lg bg-muted p-3 text-sm text-foreground">
               ลงทะเบียนเมื่อ {thDate(new Date(rep.createdAt))} — ต้องกำหนดชื่อเล่นและพื้นที่ก่อนอนุมัติ
             </p>
             <div className="flex gap-2">

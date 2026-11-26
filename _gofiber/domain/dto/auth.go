@@ -25,10 +25,11 @@ type RepProfile struct {
 }
 
 type RepCounts struct {
-	DueToday  int `json:"dueToday"`
-	Overdue   int `json:"overdue"`
-	Following int `json:"following"`
-	Total     int `json:"total"`
+	DueToday     int `json:"dueToday"`
+	Overdue      int `json:"overdue"`
+	Following    int `json:"following"`
+	Total        int `json:"total"`
+	TodayReports int `json:"todayReports"` // จำนวนรายงานวันนี้
 }
 
 // Admin Auth

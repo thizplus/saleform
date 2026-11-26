@@ -101,6 +101,14 @@ export function SuccessPage() {
           >
             รายงานงานถัดไป
           </Button>
+          <Button
+            onClick={() => navigate('/')}
+            variant="outline"
+            size="xl"
+            className="w-full"
+          >
+            ดูงานของฉัน
+          </Button>
           {!sent && (
             <Button
               onClick={handleCopy}

@@ -17,7 +17,16 @@ export interface SiteBrief {
   lastReportAt: string | null
   ownerName: string
   reportCount: number
+  lastNote: string
   createdAt: string
+}
+
+export interface StatusCounts {
+  following: number
+  won: number
+  lost: number
+  cancelled: number
+  all: number
 }
 
 export interface SiteListResponse {
@@ -25,6 +34,7 @@ export interface SiteListResponse {
   total: number
   page: number
   limit: number
+  statusCounts?: StatusCounts
 }
 
 export interface SiteListParams {
@@ -33,6 +43,7 @@ export interface SiteListParams {
   status?: string
   repId?: string
   amphoe?: string
+  stage?: string
   page?: number
   limit?: number
 }
@@ -50,6 +61,10 @@ export interface ReportBrief {
   jobType: string
   jobTypeOther: string
   jobDetail: string
+  closeStatus: string
+  closeAmount: number
+  closeReason: string
+  closeReasonOther: string
   stage: string
   status: string
   repName: string
@@ -98,6 +113,16 @@ export const siteService = {
 
   async updateSite(code: string, data: Record<string, unknown>) {
     const res = await apiClient.patch<{ data: { updated: boolean } }>(ADMIN_ROUTES.SITE_BY_CODE(code), data)
+    return res.data.data
+  },
+
+  async addNote(code: string, data: { note: string; stage?: string; nextFollowUpDate?: string }) {
+    const res = await apiClient.post<{ data: { created: boolean } }>(`${ADMIN_ROUTES.SITE_BY_CODE(code)}/notes`, data)
+    return res.data.data
+  },
+
+  async updateReport(code: string, reportId: string, data: { note?: string; stage?: string; jobType?: string; jobDetail?: string }) {
+    const res = await apiClient.patch<{ data: { updated: boolean } }>(`${ADMIN_ROUTES.SITE_BY_CODE(code)}/reports/${reportId}`, data)
     return res.data.data
   },
 }

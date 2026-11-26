@@ -36,9 +36,9 @@ export function HomePage() {
     setParams((prev) => ({ ...prev, q: q || undefined, page: 1 }))
   }
 
+  const dueCount = (counts?.dueToday || 0) + (counts?.overdue || 0)
   const tabs: { value: TabValue; label: string; count?: number; warn?: boolean }[] = [
-    { value: 'due_today', label: 'วันนี้', count: counts?.dueToday },
-    { value: 'overdue', label: 'เลยกำหนด', count: counts?.overdue, warn: true },
+    { value: 'due_today', label: 'ต้องติดตาม', count: dueCount, warn: dueCount > 0 },
     { value: 'following', label: 'ติดตาม', count: counts?.following },
     { value: 'all', label: 'ทั้งหมด', count: counts?.total },
   ]
@@ -58,6 +58,11 @@ export function HomePage() {
               <p className="text-xs text-muted-foreground truncate">{profile.area}</p>
             )}
           </div>
+          {counts?.todayReports !== undefined && counts.todayReports > 0 && (
+            <span className="h-6 px-2 rounded-full bg-success-soft text-success-ink text-xs font-bold flex items-center gap-1 num">
+              วันนี้ {counts.todayReports}
+            </span>
+          )}
           <button onClick={() => navigate('/my-stats')} className="size-9 grid place-items-center rounded-full active:bg-muted" aria-label="ผลงาน">
             <BarChart3 className="size-5" />
           </button>
@@ -124,8 +129,7 @@ export function HomePage() {
         ) : !data?.sites?.length ? (
           <div className="text-center py-12 space-y-3">
             <p className="text-muted-foreground">
-              {activeTab === 'due_today' ? 'วันนี้ไม่มีงานต้องตาม' :
-               activeTab === 'overdue' ? 'ไม่มีงานเลยกำหนด' :
+              {activeTab === 'due_today' ? 'ไม่มีงานต้องติดตาม' :
                'ไม่มีงาน'}
             </p>
             <Button variant="outline" onClick={() => navigate('/new')}>

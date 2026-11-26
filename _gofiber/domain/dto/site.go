@@ -14,7 +14,7 @@ type CreateSiteRequest struct {
 	JobTypeOther     string   `json:"jobTypeOther"`      // อื่นๆ (free text)
 	JobDetail        string   `json:"jobDetail"`         // รายละเอียดหน้างาน
 	CloseStatus      string   `json:"closeStatus"`       // "", "success", "failed"
-	CloseAmount      int64    `json:"closeAmount"`       // ยอดเปิดบิล (บาท) เมื่อ success
+	CloseAmount      float64  `json:"closeAmount"`       // ยอดเปิดบิล (บาท) เมื่อ success — รองรับทศนิยม
 	CloseReason      string   `json:"closeReason"`       // เหตุผลไม่สำเร็จ เมื่อ failed
 	CloseReasonOther string   `json:"closeReasonOther"`  // free text เมื่อเลือก "อื่นๆ"
 	Latitude         *float64 `json:"lat"`
@@ -47,10 +47,17 @@ type CreateFollowUpRequest struct {
 	LostReason       string   `json:"lostReason"`       // required if status=lost
 	Competitor       string   `json:"competitor"`
 	Stage            string   `json:"stage"`
+	JobType          string   `json:"jobType"`
+	JobTypeOther     string   `json:"jobTypeOther"`
+	JobDetail        string   `json:"jobDetail"`
+	CloseStatus      string   `json:"closeStatus"`       // "", "success", "failed"
+	CloseAmount      float64  `json:"closeAmount"`       // ยอดเปิดบิล (บาท)
+	CloseReason      string   `json:"closeReason"`       // เหตุผลปิดงานไม่สำเร็จ
+	CloseReasonOther string   `json:"closeReasonOther"`
 	PhotoIDs         []string `json:"photoIds"`
 	GroupID          string   `json:"groupId"`
-	NewPhone         string         `json:"newPhone"` // backward compat
-	Contacts         []ContactInput `json:"contacts,omitempty"` // ถ้าส่งมา = replace contacts ทั้งหมด
+	NewPhone         string         `json:"newPhone"`
+	Contacts         []ContactInput `json:"contacts,omitempty"`
 }
 
 type CreateFollowUpResponse struct {
@@ -58,6 +65,26 @@ type CreateFollowUpResponse struct {
 	Report       ReportBrief      `json:"report"`
 	MessageSent  bool             `json:"messageSent"`
 	ChatMessages []map[string]any `json:"chatMessages"`
+}
+
+// Admin update report (แก้ไข report เก่า)
+type AdminUpdateReportRequest struct {
+	Note             *string  `json:"note"`
+	Stage            *string  `json:"stage"`
+	JobType          *string  `json:"jobType"`
+	JobTypeOther     *string  `json:"jobTypeOther"`
+	JobDetail        *string  `json:"jobDetail"`
+	CloseStatus      *string  `json:"closeStatus"`
+	CloseAmount      *float64 `json:"closeAmount"`
+	CloseReason      *string  `json:"closeReason"`
+	CloseReasonOther *string  `json:"closeReasonOther"`
+}
+
+// Admin add note (บันทึกติดตามจาก Admin)
+type AdminAddNoteRequest struct {
+	Note             string  `json:"note" validate:"required"`
+	Stage            string  `json:"stage"`
+	NextFollowUpDate *string `json:"nextFollowUpDate"`
 }
 
 // Site list
@@ -70,13 +97,23 @@ type SiteListFilter struct {
 	Status string `query:"status"`
 	RepID  string `query:"repId"`
 	Amphoe string `query:"amphoe"`
+	Stage  string `query:"stage"`
 }
 
 type SiteListResponse struct {
-	Sites []SiteBrief `json:"sites"`
-	Total int64       `json:"total"`
-	Page  int         `json:"page"`
-	Limit int         `json:"limit"`
+	Sites        []SiteBrief   `json:"sites"`
+	Total        int64         `json:"total"`
+	Page         int           `json:"page"`
+	Limit        int           `json:"limit"`
+	StatusCounts *StatusCounts `json:"statusCounts,omitempty"`
+}
+
+type StatusCounts struct {
+	Following int `json:"following"`
+	Won       int `json:"won"`
+	Lost      int `json:"lost"`
+	Cancelled int `json:"cancelled"`
+	All       int `json:"all"`
 }
 
 type SiteBrief struct {
@@ -97,6 +134,7 @@ type SiteBrief struct {
 	IsMine           bool       `json:"isMine"`
 	OwnerName        string     `json:"ownerName"`
 	ReportCount      int        `json:"reportCount"`
+	LastNote         string     `json:"lastNote,omitempty"`
 	CreatedAt        time.Time  `json:"createdAt"`
 	ClosedAt         *time.Time `json:"closedAt,omitempty"`
 }
@@ -139,7 +177,7 @@ type ReportBrief struct {
 	JobTypeOther string    `json:"jobTypeOther"`  // อื่นๆ
 	JobDetail        string    `json:"jobDetail"`         // รายละเอียดหน้างาน
 	CloseStatus      string    `json:"closeStatus,omitempty"`
-	CloseAmount      int64     `json:"closeAmount,omitempty"`
+	CloseAmount      float64   `json:"closeAmount,omitempty"`
 	CloseReason      string    `json:"closeReason,omitempty"`
 	CloseReasonOther string    `json:"closeReasonOther,omitempty"`
 	Stage            string    `json:"stage"`
@@ -211,16 +249,31 @@ type ContactBrief struct {
 	IsPrimary   bool   `json:"isPrimary"`
 }
 
+// Update site (LIFF — แก้ไขข้อมูลงานโดยไม่สร้าง report)
+type LIFFUpdateSiteRequest struct {
+	CustomerName     *string        `json:"customerName"`
+	ContractorName   *string        `json:"contractorName"`
+	Amphoe           *string        `json:"amphoe"`
+	Stage            *string        `json:"stage"`
+	NextFollowUpDate *string        `json:"nextFollowUpDate"` // YYYY-MM-DD หรือ "none" เพื่อลบ
+	Contacts         []ContactInput `json:"contacts,omitempty"`
+}
+
 // Update site (admin)
 type UpdateSiteRequest struct {
-	CustomerName    *string `json:"customerName"`
-	CustomerType    *string `json:"customerType"`
-	ContractorName  *string `json:"contractorName"`
-	Phone           *string `json:"phone"`
-	Amphoe          *string `json:"amphoe"`
-	Stage           *string `json:"stage"`
-	Status          *string `json:"status"`
-	LostReason      *string        `json:"lostReason"`
-	Competitor      *string        `json:"competitor"`
-	Contacts        []ContactInput `json:"contacts,omitempty"` // ถ้าส่งมา = replace ทั้งหมด
+	CustomerName     *string `json:"customerName"`
+	CustomerType     *string `json:"customerType"`
+	ContractorName   *string `json:"contractorName"`
+	Phone            *string `json:"phone"`
+	Tambon           *string `json:"tambon"`
+	Amphoe           *string `json:"amphoe"`
+	Province         *string `json:"province"`
+	Postcode         *string `json:"postcode"`
+	Stage            *string `json:"stage"`
+	Status           *string `json:"status"`
+	NextFollowUpDate  *string `json:"nextFollowUpDate"`  // YYYY-MM-DD หรือ "" เพื่อลบ
+	ExpectedOrderDate *string `json:"expectedOrderDate"` // YYYY-MM-DD หรือ "" เพื่อลบ
+	LostReason        *string        `json:"lostReason"`
+	Competitor        *string        `json:"competitor"`
+	Contacts          []ContactInput `json:"contacts,omitempty"`
 }

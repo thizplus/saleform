@@ -26,6 +26,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useSiteList } from '../hooks'
+import { useReps } from '@/features/analytics/hooks'
+import { useOptions } from '@/features/options'
 import type { SiteBrief, SiteListParams } from '../service'
 
 const STATUS_LABELS: Record<string, string> = {
@@ -40,12 +42,6 @@ const STATUS_STYLES: Record<string, string> = {
   won: 'status-success',
   lost: 'status-danger',
   cancelled: 'status-neutral',
-}
-
-const STAGE_LABELS: Record<string, string> = {
-  new: 'ใหม่',
-  quoting: 'เสนอราคา',
-  negotiating: 'เจรจา',
 }
 
 const columnHelper = createColumnHelper<SiteBrief>()
@@ -70,29 +66,15 @@ const columns = [
     size: 100,
   }),
   columnHelper.accessor('customerName', {
-    header: 'ลูกค้า',
+    header: 'ชื่องาน',
     cell: (info) => (
       <span className="font-medium">{info.getValue()}</span>
     ),
     size: 140,
   }),
-  columnHelper.accessor('phone', {
-    header: 'โทร',
-    cell: (info) => (
-      <span className="num text-muted-foreground whitespace-nowrap">
-        {info.getValue()}
-      </span>
-    ),
-    size: 110,
-  }),
   columnHelper.accessor('ownerName', {
     header: 'เซลล์',
     size: 100,
-  }),
-  columnHelper.accessor('customerType', {
-    header: 'ประเภท',
-    cell: (info) => info.getValue() || '-',
-    size: 80,
   }),
   columnHelper.accessor('amphoe', {
     header: 'อำเภอ',
@@ -102,8 +84,8 @@ const columns = [
   columnHelper.accessor('stage', {
     header: 'ขั้นตอน',
     cell: (info) => (
-      <span className="text-muted-foreground">
-        {STAGE_LABELS[info.getValue()] || info.getValue() || '-'}
+      <span className="text-muted-foreground text-xs">
+        {info.getValue() || '-'}
       </span>
     ),
     size: 80,
@@ -126,6 +108,15 @@ const columns = [
     },
     size: 90,
   }),
+  columnHelper.accessor('lastNote', {
+    header: 'บันทึกล่าสุด',
+    cell: (info) => {
+      const val = info.getValue()
+      if (!val) return <span className="text-muted-foreground text-xs">-</span>
+      return <span className="text-xs text-muted-foreground line-clamp-1">{val}</span>
+    },
+    size: 160,
+  }),
   columnHelper.accessor('reportCount', {
     header: 'รายงาน',
     cell: (info) => (
@@ -140,6 +131,8 @@ export function SitesPage() {
   const [params, setParams] = useState<SiteListParams>({ page: 1, limit: 50 })
   const [searchInput, setSearchInput] = useState('')
   const { data, isLoading } = useSiteList(params)
+  const { data: reps } = useReps()
+  const { data: options } = useOptions()
 
   const table = useReactTable({
     data: data?.sites ?? [],
@@ -153,15 +146,55 @@ export function SitesPage() {
     setParams((p) => ({ ...p, q: searchInput || undefined, page: 1 }))
   }
 
-  function handleStatusChange(status: string | null) {
-    setParams((p) => ({ ...p, status: !status || status === 'all' ? undefined : status, page: 1 }))
+  function handleStatusChange(status: string) {
+    setParams((p) => ({ ...p, status: status === 'all' ? undefined : status, page: 1 }))
+  }
+
+  function handleRepChange(repId: string) {
+    setParams((p) => ({ ...p, repId: repId === 'all' ? undefined : repId, page: 1 }))
+  }
+
+  function handleStageChange(stage: string) {
+    setParams((p) => ({ ...p, stage: stage === 'all' ? undefined : stage, page: 1 }))
   }
 
   const currentPage = params.page || 1
   const totalPages = data ? Math.ceil(data.total / (data.limit || 50)) : 0
+  const sc = data?.statusCounts
 
   return (
     <div className="space-y-4">
+      {/* Status tabs with counts */}
+      {sc && (
+        <div className="flex gap-1 overflow-x-auto pb-1">
+          {([
+            { key: 'all', label: 'ทั้งหมด', count: sc.all },
+            { key: 'following', label: 'กำลังติดตาม', count: sc.following },
+            { key: 'won', label: 'จบได้', count: sc.won },
+            { key: 'lost', label: 'ปิดไม่สำเร็จ', count: sc.lost },
+            { key: 'cancelled', label: 'ยกเลิก', count: sc.cancelled },
+          ] as const).map((tab) => {
+            const active = (params.status || 'all') === tab.key
+            return (
+              <button
+                key={tab.key}
+                onClick={() => handleStatusChange(tab.key)}
+                className={`shrink-0 flex items-center gap-1.5 h-8 px-3 rounded-lg text-sm font-medium transition-colors ${
+                  active
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                }`}
+              >
+                {tab.label}
+                <span className={`num text-xs ${active ? 'text-primary-foreground/70' : 'text-muted-foreground/60'}`}>
+                  {tab.count}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 max-w-sm">
@@ -179,20 +212,38 @@ export function SitesPage() {
         </Button>
 
         <Select
-          value={params.status || 'all'}
-          onValueChange={handleStatusChange}
+          value={params.repId || 'all'}
+          onValueChange={handleRepChange}
         >
-          <SelectTrigger className="w-40 h-9">
-            <SelectValue />
+          <SelectTrigger className="w-44 h-9">
+            <SelectValue placeholder="เซลล์ทั้งหมด" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">ทุกสถานะ</SelectItem>
-            <SelectItem value="following">กำลังติดตาม</SelectItem>
-            <SelectItem value="won">จบได้</SelectItem>
-            <SelectItem value="lost">จบที่อื่น</SelectItem>
-            <SelectItem value="cancelled">ยกเลิก</SelectItem>
+            <SelectItem value="all">เซลล์ทั้งหมด</SelectItem>
+            {reps?.filter((r) => r.status === 'active').map((r) => (
+              <SelectItem key={r.id} value={r.id}>
+                {r.nickname || r.displayName}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
+
+        {options?.stages && options.stages.length > 0 && (
+          <Select
+            value={params.stage || 'all'}
+            onValueChange={handleStageChange}
+          >
+            <SelectTrigger className="w-40 h-9">
+              <SelectValue placeholder="ทุกขั้นตอน" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">ทุกขั้นตอน</SelectItem>
+              {options.stages.map((s) => (
+                <SelectItem key={s} value={s}>{s}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
       </div>
 
       {/* Data Table */}

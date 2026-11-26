@@ -9,6 +9,8 @@ import (
 	"line-sales-api/domain/webhook"
 	"line-sales-api/pkg/config"
 	"line-sales-api/pkg/logger"
+
+	"github.com/google/uuid"
 )
 
 type webhookServiceImpl struct {
@@ -74,16 +76,18 @@ func (s *webhookServiceImpl) HandleEvent(ctx context.Context, body []byte, signa
 
 func (s *webhookServiceImpl) ensureGroupExists(ctx context.Context, groupID string) {
 	existing, _ := s.lineGroupRepo.GetByGroupID(ctx, groupID)
-	if existing != nil {
+	if existing != nil && existing.GroupID != "" {
 		return
 	}
 
-	// TODO: ดึง group name จาก LINE API
 	group := &models.LineGroup{
+		BaseModel:    models.BaseModel{ID: uuid.New()},
 		GroupID:      groupID,
 		IsSalesGroup: false,
 	}
 	if err := s.lineGroupRepo.Create(ctx, group); err != nil {
 		logger.ErrorContext(ctx, "Failed to create line group", "error", err, "group_id", groupID)
+	} else {
+		logger.InfoContext(ctx, "LINE group created", "group_id", groupID)
 	}
 }

@@ -25,7 +25,7 @@ export function LostPage() {
 
   return (
     <>
-      <PageHeader title="สาเหตุจบที่อื่น" description="วิเคราะห์งานที่เสียให้คู่แข่ง">
+      <PageHeader title="เหตุผลปิดงานไม่สำเร็จ" description="วิเคราะห์งานที่ปิดไม่สำเร็จ">
         <FilterBar reps={repItems} amphoes={amphoeItems} />
       </PageHeader>
 

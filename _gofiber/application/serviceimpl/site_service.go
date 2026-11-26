@@ -548,6 +548,7 @@ func (s *siteServiceImpl) List(ctx context.Context, repID *uuid.UUID, filter *dt
 		Search: filter.Search,
 		Status: filter.Status,
 		Amphoe: filter.Amphoe,
+		Stage:  filter.Stage,
 		Page:   filter.Page,
 		Limit:  filter.Limit,
 	}
@@ -586,6 +587,16 @@ func (s *siteServiceImpl) List(ctx context.Context, repID *uuid.UUID, filter *dt
 		}
 		isMine := repID != nil && *repID == site.OwnerRepID
 
+		// ดึง note ล่าสุด
+		lastNote := ""
+		reports, _ := s.reportRepo.GetBySiteID(ctx, site.ID)
+		if len(reports) > 0 {
+			lastNote = reports[0].Note
+			if len(lastNote) > 80 {
+				lastNote = lastNote[:80] + "..."
+			}
+		}
+
 		briefs = append(briefs, dto.SiteBrief{
 			SiteCode:         site.SiteCode,
 			CustomerName:     site.CustomerName,
@@ -603,15 +614,31 @@ func (s *siteServiceImpl) List(ctx context.Context, repID *uuid.UUID, filter *dt
 			IsMine:           isMine,
 			OwnerName:        ownerName,
 			ReportCount:      site.ReportCount,
+			LastNote:         lastNote,
 			CreatedAt:        site.CreatedAt,
 		})
 	}
 
+	// StatusCounts (เฉพาะ admin — repID == nil)
+	var statusCounts *dto.StatusCounts
+	if repID == nil {
+		if counts, err := s.siteRepo.CountByStatusAll(ctx, nil); err == nil {
+			statusCounts = &dto.StatusCounts{
+				Following: counts["following"],
+				Won:       counts["won"],
+				Lost:      counts["lost"],
+				Cancelled: counts["cancelled"],
+				All:       counts["all"],
+			}
+		}
+	}
+
 	return &dto.SiteListResponse{
-		Sites: briefs,
-		Total: total,
-		Page:  repoFilter.Page,
-		Limit: repoFilter.Limit,
+		Sites:        briefs,
+		Total:        total,
+		Page:         repoFilter.Page,
+		Limit:        repoFilter.Limit,
+		StatusCounts: statusCounts,
 	}, nil
 }
 
@@ -653,6 +680,13 @@ func (s *siteServiceImpl) AddFollowUp(ctx context.Context, repID uuid.UUID, code
 		Status:           req.Status,
 		LostReason:       req.LostReason,
 		Competitor:       req.Competitor,
+		JobType:          req.JobType,
+		JobTypeOther:     req.JobTypeOther,
+		JobDetail:        req.JobDetail,
+		CloseStatus:      req.CloseStatus,
+		CloseAmount:      req.CloseAmount,
+		CloseReason:      req.CloseReason,
+		CloseReasonOther: req.CloseReasonOther,
 
 		NextFollowUpDate: followUpDate,
 		ReportDate:       now,
@@ -663,6 +697,11 @@ func (s *siteServiceImpl) AddFollowUp(ctx context.Context, repID uuid.UUID, code
 	site.Status = req.Status
 	if req.Status == "won" || req.Status == "lost" || req.Status == "cancelled" {
 		site.ClosedAt = &now
+	}
+	// Auto-set closeStatus เมื่อ won = success
+	if req.Status == "won" && req.CloseStatus == "" {
+		report.CloseStatus = "success"
+		report.CloseAmount = req.CloseAmount
 	}
 	if req.Stage != "" {
 		site.Stage = req.Stage
@@ -785,6 +824,68 @@ func (s *siteServiceImpl) AddFollowUp(ctx context.Context, repID uuid.UUID, code
 	}, nil
 }
 
+func (s *siteServiceImpl) LIFFUpdate(ctx context.Context, repID uuid.UUID, code string, req *dto.LIFFUpdateSiteRequest) error {
+	site, err := s.siteRepo.GetByCode(ctx, code)
+	if err != nil {
+		return errors.New("site not found")
+	}
+
+	// ตรวจสอบเจ้าของงาน
+	if site.OwnerRepID != repID {
+		return errors.New("ไม่สามารถแก้ไขงานของคนอื่นได้")
+	}
+
+	if req.CustomerName != nil {
+		site.CustomerName = *req.CustomerName
+	}
+	if req.ContractorName != nil {
+		site.ContractorName = *req.ContractorName
+	}
+	if req.Amphoe != nil {
+		site.Amphoe = *req.Amphoe
+	}
+	if req.Stage != nil {
+		site.Stage = *req.Stage
+	}
+	if req.NextFollowUpDate != nil {
+		if *req.NextFollowUpDate == "none" || *req.NextFollowUpDate == "" {
+			site.NextFollowUpDate = nil
+		} else {
+			parsed, parseErr := time.Parse("2006-01-02", *req.NextFollowUpDate)
+			if parseErr != nil {
+				return errors.New("รูปแบบวันที่ไม่ถูกต้อง (YYYY-MM-DD)")
+			}
+			site.NextFollowUpDate = &parsed
+		}
+	}
+
+	if err := s.siteRepo.Update(ctx, site); err != nil {
+		logger.ErrorContext(ctx, "Failed to LIFF update site", "error", err, "code", code)
+		return err
+	}
+
+	// Replace contacts ถ้าส่งมา
+	if req.Contacts != nil {
+		_ = s.contactRepo.DeleteBySiteID(ctx, site.ID)
+		for i, c := range req.Contacts {
+			contact := &models.Contact{
+				BaseModel:   models.BaseModel{ID: uuid.New()},
+				SiteID:      site.ID,
+				Name:        c.Name,
+				Phone:       normalizePhone(c.Phone),
+				ContactType: c.ContactType,
+				Authority:   c.Authority,
+				Role:        c.Role,
+				IsPrimary:   i == 0,
+			}
+			_ = s.contactRepo.Create(ctx, contact)
+		}
+	}
+
+	logger.InfoContext(ctx, "LIFF site updated", "code", code, "rep_id", repID)
+	return nil
+}
+
 func (s *siteServiceImpl) Update(ctx context.Context, code string, req *dto.UpdateSiteRequest) error {
 	site, err := s.siteRepo.GetByCode(ctx, code)
 	if err != nil {
@@ -803,11 +904,30 @@ func (s *siteServiceImpl) Update(ctx context.Context, code string, req *dto.Upda
 	if req.Phone != nil {
 		site.Phone = normalizePhone(*req.Phone)
 	}
+	if req.Tambon != nil {
+		site.Tambon = *req.Tambon
+	}
 	if req.Amphoe != nil {
 		site.Amphoe = *req.Amphoe
 	}
+	if req.Province != nil {
+		site.Province = *req.Province
+	}
+	if req.Postcode != nil {
+		site.Postcode = *req.Postcode
+	}
 	if req.Stage != nil {
 		site.Stage = *req.Stage
+	}
+	if req.NextFollowUpDate != nil {
+		if *req.NextFollowUpDate == "" {
+			site.NextFollowUpDate = nil
+		} else {
+			parsed, parseErr := time.Parse("2006-01-02", *req.NextFollowUpDate)
+			if parseErr == nil {
+				site.NextFollowUpDate = &parsed
+			}
+		}
 	}
 	if req.Status != nil {
 		site.Status = *req.Status
@@ -827,6 +947,16 @@ func (s *siteServiceImpl) Update(ctx context.Context, code string, req *dto.Upda
 	}
 	if req.Competitor != nil {
 		site.Competitor = *req.Competitor
+	}
+	if req.ExpectedOrderDate != nil {
+		if *req.ExpectedOrderDate == "" {
+			site.ExpectedOrderDate = nil
+		} else {
+			parsed, parseErr := time.Parse("2006-01-02", *req.ExpectedOrderDate)
+			if parseErr == nil {
+				site.ExpectedOrderDate = &parsed
+			}
+		}
 	}
 
 	if err := s.siteRepo.Update(ctx, site); err != nil {
@@ -851,6 +981,103 @@ func (s *siteServiceImpl) Update(ctx context.Context, code string, req *dto.Upda
 		}
 	}
 
+	return nil
+}
+
+// AdminAddNote — Admin เพิ่มบันทึกติดตาม (ไม่ต้องเป็นเจ้าของ, ไม่ส่ง LINE)
+func (s *siteServiceImpl) AdminAddNote(ctx context.Context, code string, req *dto.AdminAddNoteRequest) error {
+	site, err := s.siteRepo.GetByCode(ctx, code)
+	if err != nil {
+		return errors.New("site not found")
+	}
+
+	loc, _ := time.LoadLocation("Asia/Bangkok")
+	now := time.Now().In(loc)
+
+	report := &models.SiteReport{
+		BaseModel:  models.BaseModel{ID: uuid.New()},
+		SiteID:     site.ID,
+		RepID:      site.OwnerRepID, // ใช้เจ้าของงานเดิม
+		ReportType: "follow_up",
+		Note:       req.Note,
+		Stage:      req.Stage,
+		Status:     site.Status,
+		ReportDate: now,
+		Source:     "admin",
+	}
+
+	if err := s.reportRepo.Create(ctx, report); err != nil {
+		logger.ErrorContext(ctx, "Failed to create admin note", "error", err, "code", code)
+		return err
+	}
+
+	// อัพเดท stage + nextFollowUpDate ถ้าส่งมา
+	if req.Stage != "" {
+		site.Stage = req.Stage
+	}
+	if req.NextFollowUpDate != nil {
+		if *req.NextFollowUpDate == "" {
+			site.NextFollowUpDate = nil
+		} else {
+			parsed, parseErr := time.Parse("2006-01-02", *req.NextFollowUpDate)
+			if parseErr == nil {
+				site.NextFollowUpDate = &parsed
+			}
+		}
+	}
+	site.ReportCount++
+	site.LastReportAt = &now
+	_ = s.siteRepo.Update(ctx, site)
+
+	logger.InfoContext(ctx, "Admin note added", "code", code)
+	return nil
+}
+
+// AdminUpdateReport — Admin แก้ไข report เก่า
+func (s *siteServiceImpl) AdminUpdateReport(ctx context.Context, reportID string, req *dto.AdminUpdateReportRequest) error {
+	uid, err := uuid.Parse(reportID)
+	if err != nil {
+		return errors.New("invalid report ID")
+	}
+	report, err := s.reportRepo.GetByID(ctx, uid)
+	if err != nil {
+		return errors.New("report not found")
+	}
+
+	if req.Note != nil {
+		report.Note = *req.Note
+	}
+	if req.Stage != nil {
+		report.Stage = *req.Stage
+	}
+	if req.JobType != nil {
+		report.JobType = *req.JobType
+	}
+	if req.JobTypeOther != nil {
+		report.JobTypeOther = *req.JobTypeOther
+	}
+	if req.JobDetail != nil {
+		report.JobDetail = *req.JobDetail
+	}
+	if req.CloseStatus != nil {
+		report.CloseStatus = *req.CloseStatus
+	}
+	if req.CloseAmount != nil {
+		report.CloseAmount = *req.CloseAmount
+	}
+	if req.CloseReason != nil {
+		report.CloseReason = *req.CloseReason
+	}
+	if req.CloseReasonOther != nil {
+		report.CloseReasonOther = *req.CloseReasonOther
+	}
+
+	if err := s.reportRepo.Update(ctx, report); err != nil {
+		logger.ErrorContext(ctx, "Failed to update report", "error", err, "report_id", reportID)
+		return err
+	}
+
+	logger.InfoContext(ctx, "Admin report updated", "report_id", reportID)
 	return nil
 }
 

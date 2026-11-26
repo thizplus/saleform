@@ -9,4 +9,5 @@ type OptionsResponse struct {
 	VehiclePlates  []string `json:"vehiclePlates"`
 	JobTypes       []string `json:"jobTypes"`
 	CloseReasons   []string `json:"closeReasons"`
+	Products       []string `json:"products"`
 }

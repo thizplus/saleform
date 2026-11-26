@@ -22,7 +22,7 @@ type SiteReport struct {
 	JobTypeOther       string    // ข้อความเพิ่มเมื่อเลือก "อื่นๆ"
 	JobDetail          string    `gorm:"type:text"` // รายละเอียดหน้างาน
 	CloseStatus        string    // "", "success", "failed"
-	CloseAmount        int64     // ยอดเปิดบิล (บาท) เมื่อ success
+	CloseAmount        float64   // ยอดเปิดบิล (บาท) เมื่อ success — รองรับทศนิยม
 	CloseReason        string    // เหตุผลไม่สำเร็จ เมื่อ failed
 	CloseReasonOther   string    // free text เมื่อเลือก "อื่นๆ"
 	NextFollowUpDate *time.Time

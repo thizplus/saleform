@@ -23,7 +23,7 @@ export function MyStatsPage() {
     <div className="min-h-dvh bg-background flex flex-col">
       {/* Header */}
       <header className="sticky top-0 z-10 bg-background border-b px-4 h-12 flex items-center gap-3">
-        <button onClick={() => navigate(-1)} className="p-1" aria-label="กลับ">
+        <button onClick={() => window.history.length > 1 ? navigate(-1) : navigate('/')} className="p-1" aria-label="กลับ">
           <ArrowLeft className="size-5" />
         </button>
         <h1 className="text-sm font-bold">ผลงานของฉัน</h1>

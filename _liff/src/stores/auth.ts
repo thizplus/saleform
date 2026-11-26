@@ -16,6 +16,7 @@ export interface RepProfile {
     overdue: number
     following: number
     total: number
+    todayReports: number
   }
 }
 

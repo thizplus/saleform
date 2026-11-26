@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { GripVertical, Plus, X, User } from 'lucide-react'
+import { ArrowUp, ArrowDown, Pencil, Plus, X, User, Check } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -13,14 +14,17 @@ const FIELDS: { key: keyof DropdownOptions; label: string; description: string }
   { key: 'stages', label: 'สถานะงาน', description: 'สถานะงานก่อสร้าง' },
   { key: 'jobTypes', label: 'ตัวเลือกงานอื่นๆ', description: 'ประเภทงานที่เซลล์ทำ เช่น สำรวจ, เสนอราคา' },
   { key: 'customerTypes', label: 'ประเภทลูกค้า', description: 'ประเภทของลูกค้า/หน้างาน' },
-  { key: 'lostReasons', label: 'สาเหตุจบที่อื่น', description: 'เหตุผลที่ไม่ได้งาน' },
+  { key: 'lostReasons', label: 'เหตุผลปิดงานไม่สำเร็จ', description: 'เหตุผลที่ปิดงานไม่สำเร็จ' },
   { key: 'competitors', label: 'คู่แข่ง', description: 'ชื่อร้าน/แบรนด์คู่แข่ง' },
   { key: 'amphoes', label: 'เขตพื้นที่', description: 'พื้นที่รับผิดชอบของเซลล์' },
   { key: 'vehiclePlates', label: 'ทะเบียนรถ', description: 'ทะเบียนรถบริษัทสำหรับเช็คอิน' },
   { key: 'closeReasons', label: 'เหตุผลปิดงานไม่สำเร็จ', description: 'เหตุผลที่ปิดงานไม่สำเร็จ (เลือก 1 จากรายการ)' },
+  { key: 'products', label: 'สินค้า', description: 'รายการสินค้าสำหรับปุ่มกดเร็ว "สินค้าที่สนใจ"' },
 ]
 
 export function OptionsPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = searchParams.get('tab') || 'stages'
   const queryClient = useQueryClient()
   const { data, isLoading } = useOptions()
   const { data: reps } = useReps()
@@ -64,7 +68,7 @@ export function OptionsPage() {
         </Button>
       </div>
 
-      <Tabs defaultValue="stages">
+      <Tabs value={activeTab} onValueChange={(v) => setSearchParams({ tab: v })}>
         <TabsList className="w-full justify-start">
           {FIELDS.map(({ key, label }) => (
             <TabsTrigger key={key} value={key}>{label}</TabsTrigger>
@@ -114,7 +118,8 @@ function OptionList({ items, onChange, amphoeRepMap }: {
   amphoeRepMap?: Map<string, RepInfo[]>
 }) {
   const [newItem, setNewItem] = useState('')
-  const [dragIdx, setDragIdx] = useState<number | null>(null)
+  const [editIdx, setEditIdx] = useState<number | null>(null)
+  const [editValue, setEditValue] = useState('')
 
   function addItem() {
     const trimmed = newItem.trim()
@@ -125,46 +130,75 @@ function OptionList({ items, onChange, amphoeRepMap }: {
 
   function removeItem(idx: number) {
     onChange(items.filter((_, i) => i !== idx))
+    if (editIdx === idx) setEditIdx(null)
   }
 
-  function handleDragStart(idx: number) {
-    setDragIdx(idx)
-  }
-
-  function handleDragOver(e: React.DragEvent, idx: number) {
-    e.preventDefault()
-    if (dragIdx === null || dragIdx === idx) return
+  function moveItem(idx: number, direction: -1 | 1) {
+    const newIdx = idx + direction
+    if (newIdx < 0 || newIdx >= items.length) return
     const reordered = [...items]
-    const [moved] = reordered.splice(dragIdx, 1)
-    reordered.splice(idx, 0, moved)
+    ;[reordered[idx], reordered[newIdx]] = [reordered[newIdx], reordered[idx]]
     onChange(reordered)
-    setDragIdx(idx)
   }
 
-  function handleDragEnd() {
-    setDragIdx(null)
+  function startEdit(idx: number) {
+    setEditIdx(idx)
+    setEditValue(items[idx])
+  }
+
+  function confirmEdit() {
+    if (editIdx === null) return
+    const trimmed = editValue.trim()
+    if (!trimmed) return
+    const updated = [...items]
+    updated[editIdx] = trimmed
+    onChange(updated)
+    setEditIdx(null)
   }
 
   return (
     <div className="space-y-1">
       {items.map((item, idx) => {
         const assignedReps = amphoeRepMap?.get(item)
+        const isEditing = editIdx === idx
         return (
           <div
             key={`${item}-${idx}`}
-            draggable
-            onDragStart={() => handleDragStart(idx)}
-            onDragOver={(e) => handleDragOver(e, idx)}
-            onDragEnd={handleDragEnd}
-            className={`flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm bg-background transition-opacity ${
-              dragIdx === idx ? 'opacity-50' : ''
-            }`}
+            className="flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-sm bg-background"
           >
-            <GripVertical className="size-4 text-muted-foreground cursor-grab shrink-0" />
-            <span className="flex-1 truncate">{item}</span>
+            {/* ปุ่มขึ้น/ลง */}
+            <div className="flex flex-col shrink-0">
+              <button
+                onClick={() => moveItem(idx, -1)}
+                disabled={idx === 0}
+                className="text-muted-foreground hover:text-foreground disabled:opacity-20"
+              >
+                <ArrowUp className="size-3.5" />
+              </button>
+              <button
+                onClick={() => moveItem(idx, 1)}
+                disabled={idx === items.length - 1}
+                className="text-muted-foreground hover:text-foreground disabled:opacity-20"
+              >
+                <ArrowDown className="size-3.5" />
+              </button>
+            </div>
+
+            {/* ชื่อรายการ หรือ input แก้ไข */}
+            {isEditing ? (
+              <Input
+                value={editValue}
+                onChange={(e) => setEditValue(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && confirmEdit()}
+                className="h-7 text-sm flex-1"
+                autoFocus
+              />
+            ) : (
+              <span className="flex-1 truncate">{item}</span>
+            )}
 
             {/* แสดง sale ที่รับผิดชอบอำเภอนี้ */}
-            {amphoeRepMap && (
+            {amphoeRepMap && !isEditing && (
               <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
                 {assignedReps && assignedReps.length > 0 ? (
                   <>
@@ -177,6 +211,18 @@ function OptionList({ items, onChange, amphoeRepMap }: {
               </span>
             )}
 
+            {/* ปุ่ม แก้ไข / ยืนยัน */}
+            {isEditing ? (
+              <button onClick={confirmEdit} className="text-primary hover:text-primary/80 shrink-0">
+                <Check className="size-4" />
+              </button>
+            ) : (
+              <button onClick={() => startEdit(idx)} className="text-muted-foreground hover:text-foreground shrink-0">
+                <Pencil className="size-3.5" />
+              </button>
+            )}
+
+            {/* ปุ่มลบ */}
             <button
               onClick={() => removeItem(idx)}
               className="text-muted-foreground hover:text-destructive shrink-0"

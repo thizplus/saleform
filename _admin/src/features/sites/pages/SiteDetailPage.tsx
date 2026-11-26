@@ -7,7 +7,7 @@ import {
   ChevronRight,
   Phone,
   MapPin,
-  Calendar,
+  Calendar as CalendarIcon,
   User,
   Users,
   FileText,
@@ -20,7 +20,10 @@ import { formatThaiDate, formatPhone, formatRelativeDay } from '@/lib/format-th'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
+import { Calendar } from '@/components/ui/calendar'
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover'
 import {
   Select,
   SelectTrigger,
@@ -39,6 +42,8 @@ import {
 } from '@/components/ui/dialog'
 import { useSiteDetail, siteKeys } from '../hooks'
 import { siteService } from '../service'
+import { useOptions } from '@/features/options'
+import type { DropdownOptions } from '@/features/options/service'
 import type { ReportBrief, PhotoBrief } from '../service'
 
 const STATUS_LABELS: Record<string, string> = {
@@ -60,7 +65,9 @@ export function SiteDetailPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { data: site, isLoading } = useSiteDetail(code || '')
+  const { data: options } = useOptions()
   const [editOpen, setEditOpen] = useState(false)
+  const [noteOpen, setNoteOpen] = useState(false)
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null)
 
   const updateMutation = useMutation({
@@ -70,6 +77,28 @@ export function SiteDetailPage() {
       queryClient.invalidateQueries({ queryKey: siteKeys.all })
       setEditOpen(false)
       toast.success('บันทึกแล้ว')
+    },
+  })
+
+  const [editReport, setEditReport] = useState<ReportBrief | null>(null)
+
+  const reportMutation = useMutation({
+    mutationFn: ({ reportId, data }: { reportId: string; data: Record<string, string> }) =>
+      siteService.updateReport(code!, reportId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: siteKeys.detail(code!) })
+      setEditReport(null)
+      toast.success('แก้ไขบันทึกแล้ว')
+    },
+  })
+
+  const noteMutation = useMutation({
+    mutationFn: (data: { note: string; stage?: string; nextFollowUpDate?: string }) => siteService.addNote(code!, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: siteKeys.detail(code!) })
+      queryClient.invalidateQueries({ queryKey: siteKeys.all })
+      setNoteOpen(false)
+      toast.success('เพิ่มบันทึกติดตามแล้ว')
     },
   })
 
@@ -119,10 +148,16 @@ export function SiteDetailPage() {
             สร้าง {formatThaiDate(site.createdAt)}
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-          <Pencil className="size-4 mr-1" />
-          แก้ไข
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => setNoteOpen(true)}>
+            <FileText className="size-4 mr-1" />
+            เพิ่มบันทึก
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+            <Pencil className="size-4 mr-1" />
+            แก้ไข
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -138,7 +173,7 @@ export function SiteDetailPage() {
               <InfoRow icon={MapPin} label="จังหวัด" value={site.province || '-'} />
               {site.postcode && <InfoRow icon={MapPin} label="รหัสไปรษณีย์" value={site.postcode} />}
               <InfoRow icon={FileText} label="ขั้นตอน" value={site.stage || '-'} />
-              <InfoRow icon={Calendar} label="นัดติดตาม" value={site.nextFollowUpDate ? `${formatThaiDate(site.nextFollowUpDate)} (${formatRelativeDay(site.nextFollowUpDate)})` : '-'} />
+              <InfoRow icon={CalendarIcon} label="นัดติดตาม" value={site.nextFollowUpDate ? `${formatThaiDate(site.nextFollowUpDate)} (${formatRelativeDay(site.nextFollowUpDate)})` : '-'} />
               {site.status === 'lost' && (
                 <>
                   <InfoRow icon={FileText} label="สาเหตุจบ" value={site.lostReason || '-'} />
@@ -244,6 +279,7 @@ export function SiteDetailPage() {
                     isLast={i === site.reports.length - 1}
                     allPhotos={allPhotos}
                     onPhotoClick={setLightboxIdx}
+                    onEdit={() => setEditReport(report)}
                   />
                 ))}
               </div>
@@ -255,11 +291,34 @@ export function SiteDetailPage() {
       {/* Edit Dialog */}
       <EditDialog
         site={site}
+        options={options}
         open={editOpen}
         onOpenChange={setEditOpen}
         onSave={(data) => updateMutation.mutate(data)}
         isPending={updateMutation.isPending}
       />
+
+      {/* Add Note Dialog */}
+      <AddNoteDialog
+        options={options}
+        open={noteOpen}
+        onOpenChange={setNoteOpen}
+        onSave={(data) => noteMutation.mutate(data)}
+        isPending={noteMutation.isPending}
+      />
+
+      {/* Edit Report Dialog */}
+      {editReport && (
+        <EditReportDialog
+          key={editReport.id}
+          report={editReport}
+          options={options}
+          open={!!editReport}
+          onOpenChange={(open) => { if (!open) setEditReport(null) }}
+          onSave={(data) => reportMutation.mutate({ reportId: editReport.id, data })}
+          isPending={reportMutation.isPending}
+        />
+      )}
 
       {/* Photo Lightbox with prev/next */}
       <Dialog open={lightboxIdx !== null} onOpenChange={() => setLightboxIdx(null)}>
@@ -322,11 +381,12 @@ function InfoRow({ icon: Icon, label, value, href }: {
   )
 }
 
-function TimelineItem({ report, isLast, allPhotos, onPhotoClick }: {
+function TimelineItem({ report, isLast, allPhotos, onPhotoClick, onEdit }: {
   report: ReportBrief
   isLast: boolean
   allPhotos: PhotoBrief[]
   onPhotoClick: (idx: number) => void
+  onEdit?: () => void
 }) {
   const isNew = report.reportType === 'new'
   return (
@@ -339,10 +399,17 @@ function TimelineItem({ report, isLast, allPhotos, onPhotoClick }: {
 
       {/* Content */}
       <div className="pb-5 min-w-0 flex-1">
-        <p className="text-xs font-medium">
-          <span className="num">{formatThaiDate(report.reportDate)}</span>
-          <span className="text-muted-foreground ml-1.5">· {report.repName}</span>
-        </p>
+        <div className="flex items-center justify-between">
+          <p className="text-xs font-medium">
+            <span className="num">{formatThaiDate(report.reportDate)}</span>
+            <span className="text-muted-foreground ml-1.5">· {report.repName}</span>
+          </p>
+          {onEdit && (
+            <button onClick={onEdit} className="text-xs text-primary hover:underline">
+              แก้ไข
+            </button>
+          )}
+        </div>
         <div className="flex items-center gap-1.5 mt-0.5">
           <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
             {isNew ? 'งานใหม่' : 'ติดตาม'}
@@ -387,8 +454,66 @@ function TimelineItem({ report, isLast, allPhotos, onPhotoClick }: {
   )
 }
 
-function EditDialog({ site, open, onOpenChange, onSave, isPending }: {
-  site: { customerName: string; phone: string; amphoe: string; stage: string; status: string; lostReason: string; competitor: string }
+function DatePickerField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const selected = value ? new Date(value + 'T00:00:00') : undefined
+  const label = selected
+    ? selected.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })
+    : 'เลือกวันที่'
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-1 text-sm cursor-pointer hover:bg-muted"
+      >
+        <span className={selected ? 'num' : 'text-muted-foreground'}>{label}</span>
+        <CalendarIcon className="size-4 text-muted-foreground" />
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto p-0">
+        <Calendar
+          mode="single"
+          selected={selected}
+          onSelect={(date) => {
+            if (date) {
+              const yyyy = date.getFullYear()
+              const mm = String(date.getMonth() + 1).padStart(2, '0')
+              const dd = String(date.getDate()).padStart(2, '0')
+              onChange(`${yyyy}-${mm}-${dd}`)
+            } else {
+              onChange('')
+            }
+            setOpen(false)
+          }}
+          defaultMonth={selected}
+        />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function OptionSelect({ value, onChange, items, placeholder }: {
+  value: string; onChange: (v: string) => void; items: string[]; placeholder?: string
+}) {
+  if (!items?.length) return <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+  return (
+    <Select value={value || '__none__'} onValueChange={(v) => onChange(v === '__none__' ? '' : v)}>
+      <SelectTrigger><SelectValue placeholder={placeholder || 'เลือก'} /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value="__none__">— ไม่ระบุ —</SelectItem>
+        {items.map((item) => <SelectItem key={item} value={item}>{item}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  )
+}
+
+function EditDialog({ site, options, open, onOpenChange, onSave, isPending }: {
+  site: {
+    customerName: string; customerType: string; contractorName: string
+    phone: string; tambon: string; amphoe: string; province: string; postcode: string
+    stage: string; status: string; nextFollowUpDate: string | null; expectedOrderDate: string | null
+    lostReason: string; competitor: string
+  }
+  options?: DropdownOptions
   open: boolean
   onOpenChange: (open: boolean) => void
   onSave: (data: Record<string, unknown>) => void
@@ -396,10 +521,17 @@ function EditDialog({ site, open, onOpenChange, onSave, isPending }: {
 }) {
   const [form, setForm] = useState(() => ({
     customerName: site.customerName,
+    customerType: site.customerType,
+    contractorName: site.contractorName,
     phone: site.phone,
+    tambon: site.tambon,
     amphoe: site.amphoe,
+    province: site.province,
+    postcode: site.postcode,
     stage: site.stage,
     status: site.status,
+    nextFollowUpDate: site.nextFollowUpDate || '',
+    expectedOrderDate: site.expectedOrderDate || '',
     lostReason: site.lostReason,
     competitor: site.competitor,
   }))
@@ -410,7 +542,7 @@ function EditDialog({ site, open, onOpenChange, onSave, isPending }: {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>แก้ไขข้อมูลงาน</DialogTitle>
           <DialogDescription className="sr-only">แก้ไขข้อมูลหน้างาน</DialogDescription>
@@ -422,25 +554,46 @@ function EditDialog({ site, open, onOpenChange, onSave, isPending }: {
               <Input value={form.customerName} onChange={(e) => set('customerName', e.target.value)} />
             </div>
             <div className="space-y-1.5">
+              <Label>ประเภทลูกค้า</Label>
+              <OptionSelect value={form.customerType} onChange={(v) => set('customerType', v)} items={options?.customerTypes || []} placeholder="เลือกประเภท" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>ชื่อช่าง</Label>
+              <Input value={form.contractorName} onChange={(e) => set('contractorName', e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
               <Label>โทร</Label>
               <Input value={form.phone} onChange={(e) => set('phone', e.target.value)} />
             </div>
-            <div className="space-y-1.5">
-              <Label>อำเภอ</Label>
-              <Input value={form.amphoe} onChange={(e) => set('amphoe', e.target.value)} />
-            </div>
           </div>
+
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label>ขั้นตอน</Label>
-              <Input value={form.stage} onChange={(e) => set('stage', e.target.value)} />
+              <Label>ตำบล</Label>
+              <Input value={form.tambon} onChange={(e) => set('tambon', e.target.value)} />
             </div>
+            <div className="space-y-1.5">
+              <Label>อำเภอ</Label>
+              <OptionSelect value={form.amphoe} onChange={(v) => set('amphoe', v)} items={options?.amphoes || []} placeholder="เลือกอำเภอ" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>จังหวัด</Label>
+              <Input value={form.province} onChange={(e) => set('province', e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>รหัสไปรษณีย์</Label>
+              <Input value={form.postcode} onChange={(e) => set('postcode', e.target.value)} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1.5">
               <Label>สถานะ</Label>
               <Select value={form.status} onValueChange={(v) => v && set('status', v)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
+                <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="following">กำลังติดตาม</SelectItem>
                   <SelectItem value="won">จบได้</SelectItem>
@@ -449,26 +602,219 @@ function EditDialog({ site, open, onOpenChange, onSave, isPending }: {
                 </SelectContent>
               </Select>
             </div>
-          </div>
-          {form.status === 'lost' && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label>สาเหตุ</Label>
-                <Input value={form.lostReason} onChange={(e) => set('lostReason', e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>คู่แข่ง</Label>
-                <Input value={form.competitor} onChange={(e) => set('competitor', e.target.value)} />
-              </div>
+            <div className="space-y-1.5">
+              <Label>ขั้นตอน</Label>
+              <OptionSelect value={form.stage} onChange={(v) => set('stage', v)} items={options?.stages || []} placeholder="เลือกขั้นตอน" />
             </div>
-          )}
+            <div className="space-y-1.5">
+              <Label>วันติดตาม</Label>
+              <DatePickerField value={form.nextFollowUpDate} onChange={(v) => set('nextFollowUpDate', v)} />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <Label>คาดว่าจะสั่ง</Label>
+              <DatePickerField value={form.expectedOrderDate} onChange={(v) => set('expectedOrderDate', v)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>เหตุผลปิดงานไม่สำเร็จ</Label>
+              <OptionSelect value={form.lostReason} onChange={(v) => set('lostReason', v)} items={options?.lostReasons || []} placeholder="เลือกสาเหตุ" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>คู่แข่ง</Label>
+              <OptionSelect value={form.competitor} onChange={(v) => set('competitor', v)} items={options?.competitors || []} placeholder="เลือกคู่แข่ง" />
+            </div>
+          </div>
         </div>
         <DialogFooter>
-          <DialogClose render={<Button variant="outline" />}>
-            ยกเลิก
-          </DialogClose>
-          <Button onClick={() => onSave(form)} disabled={isPending}>
-            บันทึก
+          <DialogClose render={<Button variant="outline" />}>ยกเลิก</DialogClose>
+          <Button onClick={() => onSave(form)} disabled={isPending}>บันทึก</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function AddNoteDialog({ options, open, onOpenChange, onSave, isPending }: {
+  options?: DropdownOptions
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onSave: (data: { note: string; stage?: string; nextFollowUpDate?: string }) => void
+  isPending: boolean
+}) {
+  const [note, setNote] = useState('')
+  const [stage, setStage] = useState('')
+  const [nextFollowUpDate, setNextFollowUpDate] = useState('')
+
+  function handleSave() {
+    if (!note.trim()) return
+    onSave({
+      note: note.trim(),
+      stage: stage || undefined,
+      nextFollowUpDate: nextFollowUpDate || undefined,
+    })
+    setNote('')
+    setStage('')
+    setNextFollowUpDate('')
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>เพิ่มบันทึกติดตาม</DialogTitle>
+          <DialogDescription className="sr-only">เพิ่มบันทึกความคืบหน้าจาก Admin</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label>ความคืบหน้า / บันทึก *</Label>
+            <Textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="สิ่งที่คุยกับเซลล์ / ข้อมูลอัปเดต..."
+              rows={4}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>ขั้นตอน</Label>
+              <OptionSelect value={stage} onChange={setStage} items={options?.stages || []} placeholder="เลือกขั้นตอน" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>วันติดตามถัดไป</Label>
+              <DatePickerField value={nextFollowUpDate} onChange={setNextFollowUpDate} />
+            </div>
+          </div>
+        </div>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>ยกเลิก</DialogClose>
+          <Button onClick={handleSave} disabled={isPending || !note.trim()}>
+            {isPending ? 'กำลังบันทึก...' : 'เพิ่มบันทึก'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function EditReportDialog({ report, options, open, onOpenChange, onSave, isPending }: {
+  report: ReportBrief
+  options?: DropdownOptions
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onSave: (data: Record<string, unknown>) => void
+  isPending: boolean
+}) {
+  const [form, setForm] = useState({
+    note: report.note || '',
+    stage: report.stage || '',
+    jobType: report.jobType || '',
+    jobTypeOther: report.jobTypeOther || '',
+    jobDetail: report.jobDetail || '',
+    closeStatus: report.closeStatus || '',
+    closeAmount: report.closeAmount ? String(report.closeAmount) : '',
+    closeReason: report.closeReason || '',
+    closeReasonOther: report.closeReasonOther || '',
+  })
+
+  function set(field: string, value: string) {
+    setForm((f) => ({ ...f, [field]: value }))
+  }
+
+  function handleSave() {
+    onSave({
+      ...form,
+      closeAmount: form.closeAmount ? parseFloat(form.closeAmount) : 0,
+    })
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>แก้ไขบันทึก</DialogTitle>
+          <DialogDescription>
+            {formatThaiDate(report.reportDate)} · {report.repName} · {report.reportType === 'new' ? 'งานใหม่' : 'ติดตาม'}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          {/* สินค้าที่สนใจ / ความคืบหน้า */}
+          <div className="space-y-1.5">
+            <Label>สินค้าที่สนใจ / ความคืบหน้า</Label>
+            <Textarea value={form.note} onChange={(e) => set('note', e.target.value)} rows={4} />
+          </div>
+
+          {/* รายละเอียดหน้างาน */}
+          <div className="space-y-1.5">
+            <Label>รายละเอียดหน้างาน</Label>
+            <Textarea value={form.jobDetail} onChange={(e) => set('jobDetail', e.target.value)} rows={3} />
+          </div>
+
+          {/* ขั้นตอน + ตัวเลือกงาน */}
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label>ขั้นตอน</Label>
+              <OptionSelect value={form.stage} onChange={(v) => set('stage', v)} items={options?.stages || []} placeholder="เลือกขั้นตอน" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>ตัวเลือกงานอื่นๆ</Label>
+              <OptionSelect value={form.jobType} onChange={(v) => set('jobType', v)} items={options?.jobTypes || []} placeholder="เลือกประเภทงาน" />
+            </div>
+          </div>
+
+          {/* แสดงเมื่อเลือก jobType = อื่นๆ */}
+          {form.jobType === 'อื่นๆ' && (
+            <div className="space-y-1.5">
+              <Label>ระบุงานอื่นๆ</Label>
+              <Input value={form.jobTypeOther} onChange={(e) => set('jobTypeOther', e.target.value)} />
+            </div>
+          )}
+
+          {/* ปิดงาน */}
+          <div className="grid grid-cols-3 gap-3">
+            <div className="space-y-1.5">
+              <Label>ปิดงาน</Label>
+              <Select value={form.closeStatus || '__none__'} onValueChange={(v) => set('closeStatus', v === '__none__' ? '' : v)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">ยังไม่ปิด</SelectItem>
+                  <SelectItem value="success">สำเร็จ</SelectItem>
+                  <SelectItem value="failed">ไม่สำเร็จ</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {form.closeStatus === 'success' && (
+              <div className="space-y-1.5">
+                <Label>ยอดเปิดบิล (บาท)</Label>
+                <Input
+                  inputMode="decimal"
+                  value={form.closeAmount}
+                  onChange={(e) => set('closeAmount', e.target.value.replace(/[^\d.]/g, ''))}
+                  placeholder="0"
+                />
+              </div>
+            )}
+            {form.closeStatus === 'failed' && (
+              <>
+                <div className="space-y-1.5">
+                  <Label>เหตุผล</Label>
+                  <OptionSelect value={form.closeReason} onChange={(v) => set('closeReason', v)} items={options?.closeReasons || []} placeholder="เลือกเหตุผล" />
+                </div>
+                {form.closeReason === 'อื่นๆ' && (
+                  <div className="space-y-1.5">
+                    <Label>ระบุเหตุผล</Label>
+                    <Input value={form.closeReasonOther} onChange={(e) => set('closeReasonOther', e.target.value)} />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>ยกเลิก</DialogClose>
+          <Button onClick={handleSave} disabled={isPending}>
+            {isPending ? 'กำลังบันทึก...' : 'บันทึก'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -128,7 +128,7 @@ const STATUS_CLS: Record<SiteStatus, string> = {
 export function StatusBadge({ status, overdue }: { status: SiteStatus; overdue?: number | null }) {
   if (status === 'following' && overdue !== undefined && overdue !== null) {
     if (overdue > 0)
-      return <span className="inline-flex h-5 items-center rounded-full bg-warning-soft px-2 text-xs font-bold text-warning-ink">เลย {overdue} วัน</span>
+      return <span className="inline-flex h-5 items-center rounded-full bg-destructive px-2 text-xs font-bold text-white">เลย {overdue} วัน</span>
     if (overdue === 0)
       return <span className="inline-flex h-5 items-center rounded-full bg-primary px-2 text-xs font-bold text-primary-foreground">วันนี้</span>
   }

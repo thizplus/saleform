@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { apiClient } from '@/lib/api-client'
 import { ADMIN_ROUTES } from '@/constants/api-routes'
 
@@ -12,6 +13,13 @@ interface DailySummaryConfig {
   enabled: boolean
   time: string
   groupId: string
+}
+
+interface LineGroup {
+  id: string
+  groupId: string
+  groupName: string
+  isSalesGroup: boolean
 }
 
 function useDailySummaryConfig() {
@@ -24,9 +32,20 @@ function useDailySummaryConfig() {
   })
 }
 
+function useLineGroups() {
+  return useQuery({
+    queryKey: ['line-groups'],
+    queryFn: async () => {
+      const res = await apiClient.get<{ data: LineGroup[] }>(ADMIN_ROUTES.GROUPS)
+      return res.data.data
+    },
+  })
+}
+
 export function DailySummarySettingsPage() {
   const queryClient = useQueryClient()
   const { data, isLoading } = useDailySummaryConfig()
+  const { data: groups } = useLineGroups()
 
   const [enabled, setEnabled] = useState(false)
   const [time, setTime] = useState('18:00')
@@ -64,6 +83,8 @@ export function DailySummarySettingsPage() {
     return <p className="text-sm text-muted-foreground text-center py-12">กำลังโหลด...</p>
   }
 
+  const hasGroups = groups && groups.length > 0
+
   return (
     <div className="space-y-6">
       <div>
@@ -93,17 +114,34 @@ export function DailySummarySettingsPage() {
           <p className="text-xs text-muted-foreground">ส่งทุกวันตามเวลานี้ (เวลาไทย)</p>
         </div>
 
-        {/* Group ID */}
+        {/* Group ID — เลือกจาก dropdown หรือพิมพ์เอง */}
         <div className="space-y-1.5">
-          <Label>LINE Group ID</Label>
-          <Input
-            value={groupId}
-            onChange={(e) => setGroupId(e.target.value)}
-            placeholder="Cxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-            className="font-mono text-sm"
-          />
+          <Label>กลุ่ม LINE</Label>
+          {hasGroups ? (
+            <Select value={groupId} onValueChange={setGroupId}>
+              <SelectTrigger>
+                <SelectValue placeholder="เลือกกลุ่ม LINE" />
+              </SelectTrigger>
+              <SelectContent>
+                {groups.map((g) => (
+                  <SelectItem key={g.groupId} value={g.groupId}>
+                    {g.groupName || g.groupId}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <Input
+              value={groupId}
+              onChange={(e) => setGroupId(e.target.value)}
+              placeholder="Cxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              className="font-mono text-sm"
+            />
+          )}
           <p className="text-xs text-muted-foreground">
-            Group ID ของกลุ่ม LINE ที่ต้องการส่ง (ดูได้จากหน้าจัดการกลุ่ม)
+            {hasGroups
+              ? 'เลือกกลุ่มที่ Bot เข้าร่วมแล้ว'
+              : 'ยังไม่มีกลุ่ม — เชิญ Bot เข้ากลุ่ม LINE แล้วส่งข้อความ 1 ครั้ง ระบบจะจับกลุ่มอัตโนมัติ'}
           </p>
         </div>
 

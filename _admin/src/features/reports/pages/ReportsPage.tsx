@@ -29,7 +29,7 @@ export function ReportsPage() {
           <TabsTrigger value="team">ทีม</TabsTrigger>
           <TabsTrigger value="individual">รายบุคคล</TabsTrigger>
           <TabsTrigger value="area">พื้นที่</TabsTrigger>
-          <TabsTrigger value="lost">สาเหตุจบที่อื่น</TabsTrigger>
+          <TabsTrigger value="lost">เหตุผลปิดงานไม่สำเร็จ</TabsTrigger>
         </TabsList>
 
         <TabsContent value="team" className="mt-4">

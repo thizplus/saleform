@@ -48,7 +48,7 @@ export function RepsPage() {
               className={cn('-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm',
                 tab === t.id ? 'border-foreground font-bold' : 'border-transparent text-muted-foreground hover:text-foreground')}>
               {t.label}
-              <span className={cn('num rounded px-1.5 text-xs', t.id === 'pending' && c ? 'bg-warning-soft text-warning-ink' : 'bg-muted')}>{c}</span>
+              <span className={cn('num rounded px-1.5 text-xs', t.id === 'pending' && c ? 'bg-destructive/10 text-destructive' : 'bg-muted')}>{c}</span>
             </button>
           )
         })}

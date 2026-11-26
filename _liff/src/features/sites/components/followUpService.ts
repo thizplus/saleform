@@ -15,6 +15,13 @@ interface CreateFollowUpParams {
   lostReason: string
   competitor: string
   stage: string
+  jobType?: string
+  jobTypeOther?: string
+  jobDetail?: string
+  closeStatus?: string
+  closeAmount?: number
+  closeReason?: string
+  closeReasonOther?: string
   photoIds: string[]
   groupId?: string
   newPhone?: string
