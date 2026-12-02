@@ -183,9 +183,9 @@ export function UpdateSitePage() {
             {historyOpen && (
               <div className="border-t px-3 py-2 space-y-3 max-h-60 overflow-y-auto">
                 {site.reports.map((r) => (
-                  <div key={r.id} className="space-y-1">
+                  <div key={r.id} className="space-y-1 pb-2 border-b last:border-b-0 last:pb-0">
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span className="num">{formatThaiDate(r.reportDate)}</span>
+                      <span className="num font-medium">{formatThaiDate(r.reportDate)}</span>
                       <span>·</span>
                       <span>{r.repName}</span>
                       <span>·</span>
@@ -199,7 +199,19 @@ export function UpdateSitePage() {
                       </span>
                     </div>
                     {r.stage && <p className="text-xs text-muted-foreground">ขั้นตอน: {r.stage}</p>}
-                    {r.note && <p className="text-sm whitespace-pre-wrap">{r.note}</p>}
+                    {r.jobType && <p className="text-xs text-muted-foreground">งาน: {r.jobType === 'อื่นๆ' && r.jobTypeOther ? r.jobTypeOther : r.jobType}</p>}
+                    {r.note && (
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground">สินค้า/ความคืบหน้า:</p>
+                        <p className="text-sm whitespace-pre-wrap">{r.note}</p>
+                      </div>
+                    )}
+                    {r.jobDetail && (
+                      <div>
+                        <p className="text-xs font-medium text-muted-foreground">รายละเอียดหน้างาน:</p>
+                        <p className="text-sm whitespace-pre-wrap">{r.jobDetail}</p>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
