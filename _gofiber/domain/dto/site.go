@@ -53,8 +53,9 @@ type CreateFollowUpRequest struct {
 	CloseStatus      string   `json:"closeStatus"`       // "", "success", "failed"
 	CloseAmount      float64  `json:"closeAmount"`       // ยอดเปิดบิล (บาท)
 	CloseReason      string   `json:"closeReason"`       // เหตุผลปิดงานไม่สำเร็จ
-	CloseReasonOther string   `json:"closeReasonOther"`
-	PhotoIDs         []string `json:"photoIds"`
+	CloseReasonOther  string   `json:"closeReasonOther"`
+	ExpectedOrderDate *string `json:"expectedOrderDate"`
+	PhotoIDs          []string `json:"photoIds"`
 	GroupID          string   `json:"groupId"`
 	NewPhone         string         `json:"newPhone"`
 	Contacts         []ContactInput `json:"contacts,omitempty"`

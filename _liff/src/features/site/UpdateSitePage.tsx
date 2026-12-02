@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { ArrowLeft, CircleCheck, CircleX, CalendarClock } from 'lucide-react'
+import { ArrowLeft, CircleCheck, CircleX, CalendarClock, ChevronDown, Clock } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { getLiffContext, sendChatMessages } from '@/lib/liff-helpers'
 import { addDays } from '@/lib/thai-date'
+import { formatThaiDate } from '@/lib/format-th'
 import { PhotoPicker } from '@/features/report-new/components/PhotoPicker'
 import { ContactListEditor } from '@/features/report-new/components/ContactListEditor'
 import { FollowUpDateChips } from '@/features/report-new/components/FollowUpDateChips'
@@ -49,11 +50,13 @@ export function UpdateSitePage() {
   const [jobDetail, setJobDetail] = useState('')
   const [productInterest, setProductInterest] = useState('')
   const [wonValue, setWonValue] = useState('')
+  const [expectedOrder, setExpectedOrder] = useState('')
   const [lostReason, setLostReason] = useState('')
   const [competitor, setCompetitor] = useState('')
   const [contacts, setContacts] = useState<ContactInput[]>([])
   const [contactsLoaded, setContactsLoaded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [kbOpen, setKbOpen] = useState(false)
 
   useEffect(() => {
@@ -127,6 +130,7 @@ export function UpdateSitePage() {
         closeStatus: status === 'won' ? 'success' : status === 'lost' ? 'failed' : undefined,
         closeAmount: status === 'won' && wonValue ? parseFloat(wonValue) : undefined,
         closeReason: status === 'lost' ? lostReason : undefined,
+        expectedOrderDate: status === 'won' ? 'สั่งเลย' : expectedOrder || undefined,
         photoIds,
         groupId,
         contacts: validContacts.length > 0 ? validContacts : undefined,
@@ -162,6 +166,47 @@ export function UpdateSitePage() {
       </header>
 
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6 pb-32">
+        {/* ประวัติครั้งก่อน — Collapsible */}
+        {site?.reports && site.reports.length > 0 && (
+          <section className="rounded-xl border bg-muted/30">
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(!historyOpen)}
+              className="w-full flex items-center justify-between px-3 py-2.5 text-sm"
+            >
+              <span className="flex items-center gap-1.5 font-bold">
+                <Clock className="size-4 text-muted-foreground" />
+                ประวัติครั้งก่อน ({site.reports.length})
+              </span>
+              <ChevronDown className={`size-4 text-muted-foreground transition-transform ${historyOpen ? 'rotate-180' : ''}`} />
+            </button>
+            {historyOpen && (
+              <div className="border-t px-3 py-2 space-y-3 max-h-60 overflow-y-auto">
+                {site.reports.map((r) => (
+                  <div key={r.id} className="space-y-1">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <span className="num">{formatThaiDate(r.reportDate)}</span>
+                      <span>·</span>
+                      <span>{r.repName}</span>
+                      <span>·</span>
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                        r.reportType === 'new' ? 'bg-primary text-primary-foreground' :
+                        r.status === 'won' ? 'bg-success text-white' :
+                        r.status === 'lost' ? 'bg-danger text-white' :
+                        'bg-muted text-foreground'
+                      }`}>
+                        {r.reportType === 'new' ? 'ใหม่' : r.status === 'won' ? 'ปิดสำเร็จ' : r.status === 'lost' ? 'ปิดไม่สำเร็จ' : 'ติดตาม'}
+                      </span>
+                    </div>
+                    {r.stage && <p className="text-xs text-muted-foreground">ขั้นตอน: {r.stage}</p>}
+                    {r.note && <p className="text-sm whitespace-pre-wrap">{r.note}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
         {/* Segmented status */}
         <section className="space-y-2">
           <Label className="text-sm font-bold">ผลการติดตาม *</Label>
@@ -263,8 +308,7 @@ export function UpdateSitePage() {
         </section>
         )}
 
-        {/* รายละเอียดหน้างาน — ซ่อนเมื่อปิดงานไม่สำเร็จ */}
-        {status !== 'lost' && (
+        {/* รายละเอียดหน้างาน — แสดงเสมอ (เหมือน NewReportPage) */}
         <section className="space-y-2">
           <Label className="text-sm font-bold">รายละเอียดหน้างาน</Label>
           <Textarea
@@ -275,7 +319,6 @@ export function UpdateSitePage() {
             className="text-base"
           />
         </section>
-        )}
 
         {/* รูปเพิ่มเติม */}
         <section className="space-y-2">
@@ -312,7 +355,36 @@ export function UpdateSitePage() {
               <Label className="text-sm font-bold">ตามต่อครั้งถัดไป *</Label>
               <FollowUpDateChips value={nextFollowUpDate} onChange={setNextFollowUpDate} />
             </section>
+
+            {/* คาดว่าจะสั่งของ */}
+            <section className="space-y-2">
+              <Label className="text-sm font-bold">คาดว่าจะสั่งของ</Label>
+              <div className="flex gap-2 flex-wrap">
+                {['ไม่ทราบ', 'ภายใน 2 สัปดาห์', 'ภายในเดือน', 'สั่งเลย'].map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setExpectedOrder(expectedOrder === opt ? '' : opt)}
+                    className={`shrink-0 h-10 px-4 rounded-full text-sm font-bold border transition-colors ${
+                      expectedOrder === opt
+                        ? 'bg-primary text-primary-foreground border-primary'
+                        : 'bg-background text-foreground border-input hover:bg-muted'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </section>
           </>
+        )}
+
+        {/* ปิดงาน-สำเร็จ — คาดว่าจะสั่ง = "สั่งเลย" */}
+        {status === 'won' && (
+          <section className="space-y-2">
+            <Label className="text-sm font-bold">คาดว่าจะสั่งของ</Label>
+            <p className="text-sm font-bold text-primary">สั่งเลย</p>
+          </section>
         )}
 
         {/* จบได้ */}

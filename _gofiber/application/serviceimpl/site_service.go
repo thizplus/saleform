@@ -709,6 +709,17 @@ func (s *siteServiceImpl) AddFollowUp(ctx context.Context, repID uuid.UUID, code
 	site.LostReason = req.LostReason
 	site.Competitor = req.Competitor
 	site.NextFollowUpDate = followUpDate
+	if req.ExpectedOrderDate != nil {
+		if *req.ExpectedOrderDate == "" {
+			site.ExpectedOrderDate = nil
+		} else {
+			// ถ้าเป็นข้อความ เช่น "สั่งเลย", "ภายใน 2 สัปดาห์" เก็บเป็น text ใน ExpectedOrderText
+			// ถ้าเป็น date เช่น YYYY-MM-DD เก็บเป็น date
+			if parsed, parseErr := time.Parse("2006-01-02", *req.ExpectedOrderDate); parseErr == nil {
+				site.ExpectedOrderDate = &parsed
+			}
+		}
+	}
 	site.ReportCount++
 	site.LastReportAt = &now
 
