@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { ArrowLeft, CircleCheck, CircleX, CalendarClock, ChevronDown, Clock } from 'lucide-react'
+import { ArrowLeft, CircleCheck, CircleX, CalendarClock, ChevronDown, Clock, FileText } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -15,6 +15,7 @@ import { FollowUpDateChips } from '@/features/report-new/components/FollowUpDate
 import { useOptions, useUploadPhotos } from '@/features/report-new/hooks'
 import { useSiteDetail } from '@/features/sites/hooks'
 import { followUpService } from '@/features/sites/components/followUpService'
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import type { ContactInput } from '@/features/report-new/types'
 
 type FollowUpStatus = 'following' | 'won' | 'lost' | 'cancelled'
@@ -57,6 +58,7 @@ export function UpdateSitePage() {
   const [contactsLoaded, setContactsLoaded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [historySheetOpen, setHistorySheetOpen] = useState(false)
   const [kbOpen, setKbOpen] = useState(false)
 
   useEffect(() => {
@@ -248,13 +250,16 @@ export function UpdateSitePage() {
 
         {/* ความคืบหน้า */}
         <section className="space-y-2">
-          <Label htmlFor="note" className="text-sm font-bold">ความคืบหน้า *</Label>
-          {lastReport?.note && (
-            <div className="rounded-lg bg-muted/60 border border-dashed px-3 py-2 space-y-0.5">
-              <p className="text-xs font-medium text-muted-foreground">ครั้งก่อน ({lastReport.repName} · {formatThaiDate(lastReport.reportDate)}):</p>
-              <p className="text-sm whitespace-pre-wrap">{lastReport.note}</p>
-            </div>
-          )}
+          <div className="flex items-center justify-between">
+            <Label htmlFor="note" className="text-sm font-bold">ความคืบหน้า *</Label>
+            {lastReport?.note && (
+              <button type="button" onClick={() => setHistorySheetOpen(true)}
+                className="flex items-center gap-1 text-xs text-primary font-medium">
+                <FileText className="size-3" />
+                ดูครั้งก่อน
+              </button>
+            )}
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {QUICK_NOTES.map((q) => (
               <button key={q} type="button" onClick={() => setNote((n) => n ? `${n.trimEnd()} ${q}` : q)}
@@ -329,15 +334,18 @@ export function UpdateSitePage() {
         </section>
         )}
 
-        {/* รายละเอียดหน้างาน — แสดงเสมอ + ข้อความครั้งก่อน */}
+        {/* รายละเอียดหน้างาน — แสดงเสมอ */}
         <section className="space-y-2">
-          <Label className="text-sm font-bold">รายละเอียดหน้างาน</Label>
-          {lastReport?.jobDetail && (
-            <div className="rounded-lg bg-muted/60 border border-dashed px-3 py-2 space-y-0.5">
-              <p className="text-xs font-medium text-muted-foreground">ครั้งก่อน ({lastReport.repName} · {formatThaiDate(lastReport.reportDate)}):</p>
-              <p className="text-sm whitespace-pre-wrap">{lastReport.jobDetail}</p>
-            </div>
-          )}
+          <div className="flex items-center justify-between">
+            <Label className="text-sm font-bold">รายละเอียดหน้างาน</Label>
+            {lastReport?.jobDetail && (
+              <button type="button" onClick={() => setHistorySheetOpen(true)}
+                className="flex items-center gap-1 text-xs text-primary font-medium">
+                <FileText className="size-3" />
+                ดูครั้งก่อน
+              </button>
+            )}
+          </div>
           <Textarea
             value={jobDetail}
             onChange={(e) => setJobDetail(e.target.value)}
@@ -475,6 +483,49 @@ export function UpdateSitePage() {
           </>
         )}
       </div>
+
+      {/* Bottom Sheet ประวัติครั้งก่อน */}
+      <Drawer open={historySheetOpen} onOpenChange={setHistorySheetOpen}>
+        <DrawerContent>
+          <DrawerHeader className="border-b px-4 py-3">
+            <DrawerTitle className="text-base font-bold">ประวัติครั้งก่อน</DrawerTitle>
+          </DrawerHeader>
+          <div className="px-4 py-3 space-y-4 overflow-y-auto max-h-[60vh]">
+            {site?.reports?.map((r) => (
+              <div key={r.id} className="space-y-1.5 pb-3 border-b last:border-b-0 last:pb-0">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="num font-medium">{formatThaiDate(r.reportDate)}</span>
+                  <span>·</span>
+                  <span>{r.repName}</span>
+                  <span>·</span>
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                    r.reportType === 'new' ? 'bg-primary text-primary-foreground' :
+                    r.status === 'won' ? 'bg-success text-white' :
+                    r.status === 'lost' ? 'bg-danger text-white' :
+                    'bg-muted text-foreground'
+                  }`}>
+                    {r.reportType === 'new' ? 'ใหม่' : r.status === 'won' ? 'ปิดสำเร็จ' : r.status === 'lost' ? 'ปิดไม่สำเร็จ' : 'ติดตาม'}
+                  </span>
+                </div>
+                {r.stage && <p className="text-xs text-muted-foreground">ขั้นตอน: {r.stage}</p>}
+                {r.jobType && <p className="text-xs text-muted-foreground">งาน: {r.jobType === 'อื่นๆ' && r.jobTypeOther ? r.jobTypeOther : r.jobType}</p>}
+                {r.note && (
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground">สินค้า/ความคืบหน้า:</p>
+                    <p className="text-sm whitespace-pre-wrap">{r.note}</p>
+                  </div>
+                )}
+                {r.jobDetail && (
+                  <div>
+                    <p className="text-xs font-medium text-muted-foreground">รายละเอียดหน้างาน:</p>
+                    <p className="text-sm whitespace-pre-wrap">{r.jobDetail}</p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </DrawerContent>
+      </Drawer>
 
       {/* Sticky submit — ซ่อนเมื่อแป้นพิมพ์เปิด */}
       <div className={`fixed bottom-0 inset-x-0 bg-background/95 backdrop-blur border-t px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] transition-transform duration-200 ${kbOpen ? 'translate-y-full' : ''}`}>
