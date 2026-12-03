@@ -58,7 +58,8 @@ export function UpdateSitePage() {
   const [contactsLoaded, setContactsLoaded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
-  const [historySheetOpen, setHistorySheetOpen] = useState(false)
+  const [noteSheetOpen, setNoteSheetOpen] = useState(false)
+  const [detailSheetOpen, setDetailSheetOpen] = useState(false)
   const [kbOpen, setKbOpen] = useState(false)
 
   useEffect(() => {
@@ -252,8 +253,8 @@ export function UpdateSitePage() {
         <section className="space-y-2">
           <div className="flex items-center justify-between">
             <Label htmlFor="note" className="text-sm font-bold">ความคืบหน้า *</Label>
-            {lastReport?.note && (
-              <button type="button" onClick={() => setHistorySheetOpen(true)}
+            {site?.reports?.some((r) => r.note) && (
+              <button type="button" onClick={() => setNoteSheetOpen(true)}
                 className="flex items-center gap-1 text-xs text-primary font-medium">
                 <FileText className="size-3" />
                 ดูครั้งก่อน
@@ -338,8 +339,8 @@ export function UpdateSitePage() {
         <section className="space-y-2">
           <div className="flex items-center justify-between">
             <Label className="text-sm font-bold">รายละเอียดหน้างาน</Label>
-            {lastReport?.jobDetail && (
-              <button type="button" onClick={() => setHistorySheetOpen(true)}
+            {site?.reports?.some((r) => r.jobDetail) && (
+              <button type="button" onClick={() => setDetailSheetOpen(true)}
                 className="flex items-center gap-1 text-xs text-primary font-medium">
                 <FileText className="size-3" />
                 ดูครั้งก่อน
@@ -484,43 +485,42 @@ export function UpdateSitePage() {
         )}
       </div>
 
-      {/* Bottom Sheet ประวัติครั้งก่อน */}
-      <Drawer open={historySheetOpen} onOpenChange={setHistorySheetOpen}>
+      {/* Bottom Sheet — ความคืบหน้า/สินค้าที่สนใจ ครั้งก่อน */}
+      <Drawer open={noteSheetOpen} onOpenChange={setNoteSheetOpen}>
         <DrawerContent>
           <DrawerHeader className="border-b px-4 py-3">
-            <DrawerTitle className="text-base font-bold">ประวัติครั้งก่อน</DrawerTitle>
+            <DrawerTitle className="text-base font-bold">ความคืบหน้า / สินค้าที่สนใจ ครั้งก่อน</DrawerTitle>
           </DrawerHeader>
           <div className="px-4 py-3 space-y-4 overflow-y-auto max-h-[60vh]">
-            {site?.reports?.map((r) => (
-              <div key={r.id} className="space-y-1.5 pb-3 border-b last:border-b-0 last:pb-0">
+            {site?.reports?.filter((r) => r.note).map((r) => (
+              <div key={r.id} className="space-y-1 pb-3 border-b last:border-b-0 last:pb-0">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="num font-medium">{formatThaiDate(r.reportDate)}</span>
                   <span>·</span>
                   <span>{r.repName}</span>
-                  <span>·</span>
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                    r.reportType === 'new' ? 'bg-primary text-primary-foreground' :
-                    r.status === 'won' ? 'bg-success text-white' :
-                    r.status === 'lost' ? 'bg-danger text-white' :
-                    'bg-muted text-foreground'
-                  }`}>
-                    {r.reportType === 'new' ? 'ใหม่' : r.status === 'won' ? 'ปิดสำเร็จ' : r.status === 'lost' ? 'ปิดไม่สำเร็จ' : 'ติดตาม'}
-                  </span>
                 </div>
-                {r.stage && <p className="text-xs text-muted-foreground">ขั้นตอน: {r.stage}</p>}
-                {r.jobType && <p className="text-xs text-muted-foreground">งาน: {r.jobType === 'อื่นๆ' && r.jobTypeOther ? r.jobTypeOther : r.jobType}</p>}
-                {r.note && (
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">สินค้า/ความคืบหน้า:</p>
-                    <p className="text-sm whitespace-pre-wrap">{r.note}</p>
-                  </div>
-                )}
-                {r.jobDetail && (
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">รายละเอียดหน้างาน:</p>
-                    <p className="text-sm whitespace-pre-wrap">{r.jobDetail}</p>
-                  </div>
-                )}
+                <p className="text-sm whitespace-pre-wrap">{r.note}</p>
+              </div>
+            ))}
+          </div>
+        </DrawerContent>
+      </Drawer>
+
+      {/* Bottom Sheet — รายละเอียดหน้างาน ครั้งก่อน */}
+      <Drawer open={detailSheetOpen} onOpenChange={setDetailSheetOpen}>
+        <DrawerContent>
+          <DrawerHeader className="border-b px-4 py-3">
+            <DrawerTitle className="text-base font-bold">รายละเอียดหน้างาน ครั้งก่อน</DrawerTitle>
+          </DrawerHeader>
+          <div className="px-4 py-3 space-y-4 overflow-y-auto max-h-[60vh]">
+            {site?.reports?.filter((r) => r.jobDetail).map((r) => (
+              <div key={r.id} className="space-y-1 pb-3 border-b last:border-b-0 last:pb-0">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="num font-medium">{formatThaiDate(r.reportDate)}</span>
+                  <span>·</span>
+                  <span>{r.repName}</span>
+                </div>
+                <p className="text-sm whitespace-pre-wrap">{r.jobDetail}</p>
               </div>
             ))}
           </div>
