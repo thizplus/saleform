@@ -272,7 +272,7 @@ export function UpdateSitePage() {
             id="note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="สิ่งที่พบ / สิ่งที่คุยกับลูกค้า..."
+            placeholder="ความคืบหน้า..."
             rows={4}
             className="text-base"
           />
