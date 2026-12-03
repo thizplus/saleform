@@ -251,16 +251,7 @@ export function UpdateSitePage() {
 
         {/* ความคืบหน้า */}
         <section className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="note" className="text-sm font-bold">ความคืบหน้า *</Label>
-            {site?.reports?.some((r) => r.note) && (
-              <button type="button" onClick={() => setNoteSheetOpen(true)}
-                className="flex items-center gap-1 text-xs text-primary font-medium">
-                <FileText className="size-3" />
-                ดูครั้งก่อน
-              </button>
-            )}
-          </div>
+          <Label htmlFor="note" className="text-sm font-bold">ความคืบหน้า *</Label>
           <div className="flex flex-wrap gap-1.5">
             {QUICK_NOTES.map((q) => (
               <button key={q} type="button" onClick={() => setNote((n) => n ? `${n.trimEnd()} ${q}` : q)}
@@ -280,7 +271,16 @@ export function UpdateSitePage() {
         {/* สินค้าที่สนใจ — ซ่อนเมื่อปิดงานไม่สำเร็จ */}
         {status !== 'lost' && (
         <section className="space-y-2">
-          <Label className="text-sm font-bold">สินค้าที่สนใจ</Label>
+          <div className="flex items-center justify-between">
+            <Label className="text-sm font-bold">สินค้าที่สนใจ</Label>
+            {site?.reports?.some((r) => r.note) && (
+              <button type="button" onClick={() => setNoteSheetOpen(true)}
+                className="flex items-center gap-1 text-xs text-primary font-medium">
+                <FileText className="size-3" />
+                ดูครั้งก่อน
+              </button>
+            )}
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {products.map((p) => (
               <button key={p} type="button"
@@ -489,7 +489,7 @@ export function UpdateSitePage() {
       <Drawer open={noteSheetOpen} onOpenChange={setNoteSheetOpen}>
         <DrawerContent>
           <DrawerHeader className="border-b px-4 py-3">
-            <DrawerTitle className="text-base font-bold">ความคืบหน้า / สินค้าที่สนใจ ครั้งก่อน</DrawerTitle>
+            <DrawerTitle className="text-base font-bold">สินค้าที่สนใจ ครั้งก่อน</DrawerTitle>
           </DrawerHeader>
           <div className="px-4 py-3 space-y-4 overflow-y-auto max-h-[60vh]">
             {site?.reports?.filter((r) => r.note).map((r) => (
