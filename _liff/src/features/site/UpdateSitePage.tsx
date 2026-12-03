@@ -91,6 +91,9 @@ export function UpdateSitePage() {
   const lostReasons = options?.closeReasons || ['มาช้าไปสั่งแผ่นไปแล้ว', 'ราคาสู้คู่แข่งไม่ได้', 'ไม่พบผู้มีอำนาจตัดสินใจ', 'อื่นๆ']
   const competitors = options?.competitors || ['กระทิง', 'เหล็กสยาม', 'อื่นๆ']
 
+  // report ล่าสุดสำหรับแสดงข้อความครั้งก่อน
+  const lastReport = site?.reports?.[0] || null
+
   const canSubmit = note.trim().length > 0
     && (status !== 'following' || nextFollowUpDate)
     && (status !== 'lost' || lostReason)
@@ -246,6 +249,12 @@ export function UpdateSitePage() {
         {/* ความคืบหน้า */}
         <section className="space-y-2">
           <Label htmlFor="note" className="text-sm font-bold">ความคืบหน้า *</Label>
+          {lastReport?.note && (
+            <div className="rounded-lg bg-muted/60 border border-dashed px-3 py-2 space-y-0.5">
+              <p className="text-xs font-medium text-muted-foreground">ครั้งก่อน ({lastReport.repName} · {formatThaiDate(lastReport.reportDate)}):</p>
+              <p className="text-sm whitespace-pre-wrap">{lastReport.note}</p>
+            </div>
+          )}
           <div className="flex flex-wrap gap-1.5">
             {QUICK_NOTES.map((q) => (
               <button key={q} type="button" onClick={() => setNote((n) => n ? `${n.trimEnd()} ${q}` : q)}
@@ -320,9 +329,15 @@ export function UpdateSitePage() {
         </section>
         )}
 
-        {/* รายละเอียดหน้างาน — แสดงเสมอ (เหมือน NewReportPage) */}
+        {/* รายละเอียดหน้างาน — แสดงเสมอ + ข้อความครั้งก่อน */}
         <section className="space-y-2">
           <Label className="text-sm font-bold">รายละเอียดหน้างาน</Label>
+          {lastReport?.jobDetail && (
+            <div className="rounded-lg bg-muted/60 border border-dashed px-3 py-2 space-y-0.5">
+              <p className="text-xs font-medium text-muted-foreground">ครั้งก่อน ({lastReport.repName} · {formatThaiDate(lastReport.reportDate)}):</p>
+              <p className="text-sm whitespace-pre-wrap">{lastReport.jobDetail}</p>
+            </div>
+          )}
           <Textarea
             value={jobDetail}
             onChange={(e) => setJobDetail(e.target.value)}
