@@ -98,6 +98,17 @@ export function UpdateSitePage() {
   // report ล่าสุดสำหรับแสดงข้อความครั้งก่อน
   const lastReport = site?.reports?.[0] || null
 
+  // แยก note เป็น ความคืบหน้า vs สินค้าที่สนใจ
+  function splitNote(fullNote: string) {
+    const marker = 'สินค้าที่สนใจ:'
+    const idx = fullNote.indexOf(marker)
+    if (idx === -1) return { progress: fullNote, product: '' }
+    return {
+      progress: fullNote.slice(0, idx).trim(),
+      product: fullNote.slice(idx + marker.length).trim(),
+    }
+  }
+
   const canSubmit = note.trim().length > 0
     && (status !== 'following' || nextFollowUpDate)
     && (status !== 'lost' || lostReason)
@@ -502,16 +513,20 @@ export function UpdateSitePage() {
             <DrawerTitle className="text-base font-bold">ความคืบหน้า ครั้งก่อน</DrawerTitle>
           </DrawerHeader>
           <div className="px-4 py-3 space-y-4 overflow-y-auto max-h-[60vh]">
-            {site?.reports?.filter((r) => r.reportType === 'follow_up' && r.note).map((r) => (
-              <div key={r.id} className="space-y-1 pb-3 border-b last:border-b-0 last:pb-0">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span className="num font-medium">{formatThaiDate(r.reportDate)}</span>
-                  <span>·</span>
-                  <span>{r.repName}</span>
+            {site?.reports?.filter((r) => r.reportType === 'follow_up' && r.note).map((r) => {
+              const { progress } = splitNote(r.note)
+              if (!progress) return null
+              return (
+                <div key={r.id} className="space-y-1 pb-3 border-b last:border-b-0 last:pb-0">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="num font-medium">{formatThaiDate(r.reportDate)}</span>
+                    <span>·</span>
+                    <span>{r.repName}</span>
+                  </div>
+                  <p className="text-sm whitespace-pre-wrap">{progress}</p>
                 </div>
-                <p className="text-sm whitespace-pre-wrap">{r.note}</p>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </DrawerContent>
       </Drawer>
@@ -523,16 +538,21 @@ export function UpdateSitePage() {
             <DrawerTitle className="text-base font-bold">สินค้าที่สนใจ ครั้งก่อน</DrawerTitle>
           </DrawerHeader>
           <div className="px-4 py-3 space-y-4 overflow-y-auto max-h-[60vh]">
-            {site?.reports?.filter((r) => r.note).map((r) => (
-              <div key={r.id} className="space-y-1 pb-3 border-b last:border-b-0 last:pb-0">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span className="num font-medium">{formatThaiDate(r.reportDate)}</span>
-                  <span>·</span>
-                  <span>{r.repName}</span>
+            {site?.reports?.filter((r) => r.note).map((r) => {
+              // งานใหม่: note ทั้งหมดเป็นสินค้า, follow-up: แยกส่วนสินค้าออก
+              const productText = r.reportType === 'new' ? r.note : splitNote(r.note).product
+              if (!productText) return null
+              return (
+                <div key={r.id} className="space-y-1 pb-3 border-b last:border-b-0 last:pb-0">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className="num font-medium">{formatThaiDate(r.reportDate)}</span>
+                    <span>·</span>
+                    <span>{r.repName}</span>
+                  </div>
+                  <p className="text-sm whitespace-pre-wrap">{productText}</p>
                 </div>
-                <p className="text-sm whitespace-pre-wrap">{r.note}</p>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </DrawerContent>
       </Drawer>
