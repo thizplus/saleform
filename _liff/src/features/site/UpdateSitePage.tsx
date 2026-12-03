@@ -58,6 +58,7 @@ export function UpdateSitePage() {
   const [contactsLoaded, setContactsLoaded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [progressSheetOpen, setProgressSheetOpen] = useState(false)
   const [noteSheetOpen, setNoteSheetOpen] = useState(false)
   const [detailSheetOpen, setDetailSheetOpen] = useState(false)
   const [kbOpen, setKbOpen] = useState(false)
@@ -251,7 +252,16 @@ export function UpdateSitePage() {
 
         {/* ความคืบหน้า */}
         <section className="space-y-2">
-          <Label htmlFor="note" className="text-sm font-bold">ความคืบหน้า *</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="note" className="text-sm font-bold">ความคืบหน้า *</Label>
+            {site?.reports?.some((r) => r.reportType === 'follow_up' && r.note) && (
+              <button type="button" onClick={() => setProgressSheetOpen(true)}
+                className="flex items-center gap-1 text-xs text-primary font-medium">
+                <FileText className="size-3" />
+                ดูครั้งก่อน
+              </button>
+            )}
+          </div>
           <div className="flex flex-wrap gap-1.5">
             {QUICK_NOTES.map((q) => (
               <button key={q} type="button" onClick={() => setNote((n) => n ? `${n.trimEnd()} ${q}` : q)}
@@ -485,7 +495,28 @@ export function UpdateSitePage() {
         )}
       </div>
 
-      {/* Bottom Sheet — ความคืบหน้า/สินค้าที่สนใจ ครั้งก่อน */}
+      {/* Bottom Sheet — ความคืบหน้า ครั้งก่อน (เฉพาะ follow-up) */}
+      <Drawer open={progressSheetOpen} onOpenChange={setProgressSheetOpen}>
+        <DrawerContent>
+          <DrawerHeader className="border-b px-4 py-3">
+            <DrawerTitle className="text-base font-bold">ความคืบหน้า ครั้งก่อน</DrawerTitle>
+          </DrawerHeader>
+          <div className="px-4 py-3 space-y-4 overflow-y-auto max-h-[60vh]">
+            {site?.reports?.filter((r) => r.reportType === 'follow_up' && r.note).map((r) => (
+              <div key={r.id} className="space-y-1 pb-3 border-b last:border-b-0 last:pb-0">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="num font-medium">{formatThaiDate(r.reportDate)}</span>
+                  <span>·</span>
+                  <span>{r.repName}</span>
+                </div>
+                <p className="text-sm whitespace-pre-wrap">{r.note}</p>
+              </div>
+            ))}
+          </div>
+        </DrawerContent>
+      </Drawer>
+
+      {/* Bottom Sheet — สินค้าที่สนใจ ครั้งก่อน */}
       <Drawer open={noteSheetOpen} onOpenChange={setNoteSheetOpen}>
         <DrawerContent>
           <DrawerHeader className="border-b px-4 py-3">
