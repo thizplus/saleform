@@ -106,7 +106,7 @@ export function SiteDetailSheet({ code, onClose }: SiteDetailSheetProps) {
 
               {/* Location + Dates */}
               <div className="space-y-2">
-                {site.address && <InfoRow label="ที่อยู่" value={site.address} />}
+                {site.tambon && <InfoRow label="ที่อยู่" value={[site.tambon, site.amphoe, site.province].filter(Boolean).join(', ')} />}
                 {site.amphoe && <InfoRow label="อำเภอ" value={site.amphoe} />}
                 {site.nextFollowUpDate && (
                   <InfoRow label="นัดติดตาม" value={formatThaiDate(site.nextFollowUpDate)} />

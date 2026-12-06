@@ -90,7 +90,7 @@ export function NewReportPage() {
   const [submitting, setSubmitting] = useState(false)
   const [showDuplicate, setShowDuplicate] = useState(false)
   const [duplicateMatches, setDuplicateMatches] = useState<DuplicateMatch[]>([])
-  const [phoneWarning, setPhoneWarning] = useState<DuplicateMatch | null>(null)
+  const [_phoneWarning, setPhoneWarning] = useState<DuplicateMatch | null>(null)
   const [draftSaved, setDraftSaved] = useState(false)
   const [uploadSteps, setUploadSteps] = useState<UploadStep[]>([])
   const [showProgress, setShowProgress] = useState(false)
@@ -117,7 +117,7 @@ export function NewReportPage() {
   useEffect(() => {
     if (!form.lat || !form.lng) return
     setGpsDupsDismissed(false)
-    dupCheck.mutateAsync({ lat: form.lat, lng: form.lng }).then((res) => {
+    dupCheck.mutateAsync({ phone: '', lat: form.lat, lng: form.lng }).then((res) => {
       setGpsDups(res.hasDuplicate ? res.matches : [])
     }).catch(() => setGpsDups([]))
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,7 +156,7 @@ export function NewReportPage() {
   }, [])
 
   // สิ่งที่ยังขาด
-  const primaryPhone = form.contacts[0]?.phone?.replace(/\D/g, '') || ''
+  const _primaryPhone = form.contacts[0]?.phone?.replace(/\D/g, '') || ''
   const hasAnyContact = form.contacts.some((c) => c.name.trim() || c.phone.trim())
   const contactOk = noContact || hasAnyContact || !!form.customerName.trim() || !!form.contractorName.trim()
   const isClosing = form.closeStatus !== ''
@@ -291,7 +291,7 @@ export function NewReportPage() {
   const jobTypes = options?.jobTypes || ['สำรวจหน้างาน', 'เสนอราคา', 'วัดหน้างาน', 'ส่งของ', 'เก็บเงิน', 'อื่นๆ']
   const products = options?.products || QUICK_PRODUCTS
   const closeReasons = options?.closeReasons || ['มาช้าไปสั่งแผ่นไปแล้ว', 'ราคาสู้คู่แข่งไม่ได้', 'ไม่พบผู้มีอำนาจตัดสินใจ', 'ใช้เจ้าเดิม/เจ้าประจำ', 'คิวผลิต/ขนส่งไม่ทัน', 'ใช้แผ่นเก่า/กระเบื้อง/อื่นๆ', 'อื่นๆ']
-  const contactTypes = ['เจ้าของ', 'ช่าง', 'ผู้รับเหมา']
+  const _contactTypes = ['เจ้าของ', 'ช่าง', 'ผู้รับเหมา']
 
   return (
     <div className="min-h-dvh bg-background flex flex-col">

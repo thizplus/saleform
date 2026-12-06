@@ -101,7 +101,7 @@ export function CheckInPage({ onDone }: CheckInPageProps) {
             <Label className="flex items-center gap-1.5">
               <Car className="size-4" /> ทะเบียนรถ
             </Label>
-            <Select value={plate} onValueChange={setPlate}>
+            <Select value={plate} onValueChange={(v) => setPlate(v ?? '')}>
               <SelectTrigger className="h-12 text-base">
                 <SelectValue placeholder="เลือกทะเบียนรถ" />
               </SelectTrigger>

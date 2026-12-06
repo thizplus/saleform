@@ -96,7 +96,7 @@ export function UpdateSitePage() {
   const competitors = options?.competitors || ['กระทิง', 'เหล็กสยาม', 'อื่นๆ']
 
   // report ล่าสุดสำหรับแสดงข้อความครั้งก่อน
-  const lastReport = site?.reports?.[0] || null
+  const _lastReport = site?.reports?.[0] || null
 
   // ไม่ต้อง splitNote แล้ว — เก็บแยก field ใน DB
 

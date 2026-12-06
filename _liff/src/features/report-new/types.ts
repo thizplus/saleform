@@ -44,6 +44,7 @@ export interface OptionsData {
   jobTypes: string[]
   closeReasons: string[]
   products: string[]
+  amphoes: string[]
 }
 
 export interface DuplicateMatch {
