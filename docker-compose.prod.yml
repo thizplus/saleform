@@ -1,0 +1,75 @@
+services:
+  # ===== Database =====
+  postgres:
+    image: postgres:16-alpine
+    container_name: linesales_db
+    environment:
+      POSTGRES_USER: linesales
+      POSTGRES_PASSWORD: linesales_secret
+      POSTGRES_DB: linesales_db
+    ports:
+      - "5457:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U linesales -d linesales_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ===== Cache =====
+  redis:
+    image: redis:7-alpine
+    container_name: linesales_redis
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # ===== Backend API (Go Fiber) =====
+  api:
+    build:
+      context: ./_gofiber
+      dockerfile: Dockerfile
+    container_name: linesales_api
+    ports:
+      - "9100:9100"
+    env_file:
+      - ./_gofiber/.env.production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - api_logs:/app/logs
+    restart: unless-stopped
+
+  # ===== LIFF Frontend (Production build + Nginx) =====
+  liff:
+    build:
+      context: ./_liff
+      dockerfile: Dockerfile.prod
+    container_name: linesales_liff
+    ports:
+      - "3005:80"
+    restart: unless-stopped
+
+  # ===== Admin Frontend (Production build + Nginx) =====
+  admin:
+    build:
+      context: ./_admin
+      dockerfile: Dockerfile.prod
+    container_name: linesales_admin
+    ports:
+      - "3006:80"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  api_logs:
