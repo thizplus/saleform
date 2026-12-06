@@ -27,14 +27,15 @@ func (s *repServiceImpl) List(ctx context.Context) ([]dto.RepResponse, error) {
 	result := make([]dto.RepResponse, 0, len(reps))
 	for _, r := range reps {
 		result = append(result, dto.RepResponse{
-			ID:          r.ID.String(),
-			LineUserID:  r.LineUserID,
-			DisplayName: r.DisplayName,
-			PictureURL:  r.PictureURL,
-			Nickname:    r.Nickname,
-			Area:        r.Area,
-			Status:      r.Status,
-			CreatedAt:   r.CreatedAt,
+			ID:           r.ID.String(),
+			LineUserID:   r.LineUserID,
+			DisplayName:  r.DisplayName,
+			PictureURL:   r.PictureURL,
+			Nickname:     r.Nickname,
+			EmployeeCode: r.EmployeeCode,
+			Area:         r.Area,
+			Status:       r.Status,
+			CreatedAt:    r.CreatedAt,
 		})
 	}
 	return result, nil
@@ -48,6 +49,9 @@ func (s *repServiceImpl) Update(ctx context.Context, id uuid.UUID, req *dto.Upda
 
 	if req.Nickname != nil {
 		rep.Nickname = *req.Nickname
+	}
+	if req.EmployeeCode != nil {
+		rep.EmployeeCode = *req.EmployeeCode
 	}
 	if req.Area != nil {
 		rep.Area = *req.Area

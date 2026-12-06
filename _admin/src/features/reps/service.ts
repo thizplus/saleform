@@ -3,6 +3,7 @@ import { ADMIN_ROUTES } from '@/constants/api-routes'
 
 export interface UpdateRepPayload {
   nickname?: string
+  employeeCode?: string
   area?: string
   status?: string
 }

@@ -42,6 +42,7 @@ type CreateSiteResponse struct {
 // Follow-up
 type CreateFollowUpRequest struct {
 	Note             string   `json:"note" validate:"required"`
+	ProductInterest  string   `json:"productInterest"` // สินค้าที่สนใจ (แยกจาก note)
 	Status           string   `json:"status" validate:"required,oneof=following won lost cancelled"`
 	NextFollowUpDate *string  `json:"nextFollowUpDate"` // required if status=following
 	LostReason       string   `json:"lostReason"`       // required if status=lost
@@ -173,7 +174,8 @@ type SiteDetailResponse struct {
 type ReportBrief struct {
 	ID           string    `json:"id"`
 	ReportType   string    `json:"reportType"`
-	Note         string    `json:"note"`          // สินค้าที่สนใจ
+	Note            string    `json:"note"`
+	ProductInterest string    `json:"productInterest,omitempty"`
 	JobType      string    `json:"jobType"`       // ตัวเลือกงาน
 	JobTypeOther string    `json:"jobTypeOther"`  // อื่นๆ
 	JobDetail        string    `json:"jobDetail"`         // รายละเอียดหน้างาน

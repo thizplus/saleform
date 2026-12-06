@@ -26,7 +26,7 @@ export const checkInService = {
     return res.data.data
   },
 
-  async checkIn(data: { licensePlate: string; mileage: number; selfieKey: string }): Promise<CheckInData> {
+  async checkIn(data: { licensePlate: string; mileage: number; route?: string; selfieKey: string }): Promise<CheckInData> {
     const res = await apiClient.post<{ data: CheckInData }>(LIFF_ROUTES.CHECK_IN, data)
     return res.data.data
   },

@@ -50,7 +50,10 @@ export function RepCard({ rep, index, analytics }: Props) {
         <div className="flex items-start gap-3">
           <RepAvatar name={rep.nickname || rep.displayName} index={index} size="lg" />
           <div className="min-w-0 flex-1">
-            <div className="text-lg font-bold">{rep.nickname || rep.displayName}</div>
+            <div className="text-lg font-bold">
+              {rep.nickname || rep.displayName}
+              {rep.employeeCode && <span className="ml-2 text-sm font-normal text-muted-foreground">({rep.employeeCode})</span>}
+            </div>
             <div className="truncate text-sm text-muted-foreground">LINE: {rep.displayName}</div>
             <div className="truncate text-xs text-muted-foreground">
               {rep.area ? rep.area : 'ยังไม่กำหนดพื้นที่'}

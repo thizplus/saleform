@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { Camera, Car, Gauge, Check } from 'lucide-react'
+import { Camera, Car, Gauge, Check, MapPinned } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,6 +21,7 @@ export function CheckInPage({ onDone }: CheckInPageProps) {
 
   const [plate, setPlate] = useState('')
   const [mileage, setMileage] = useState('')
+  const [route, setRoute] = useState('')
   const [selfie, setSelfie] = useState<{ file: File; preview: string } | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -63,6 +64,7 @@ export function CheckInPage({ onDone }: CheckInPageProps) {
       const result = await checkInMutation.mutateAsync({
         licensePlate: plate.trim(),
         mileage: parseInt(mileage, 10),
+        route: route.trim() || undefined,
         selfieKey,
       })
 
@@ -130,6 +132,21 @@ export function CheckInPage({ onDone }: CheckInPageProps) {
                 ไมล์ล่าสุด: <span className="num font-medium">{status.lastMileage.toLocaleString()}</span>
               </p>
             ) : null}
+          </div>
+
+          {/* เส้นทางวิ่ง */}
+          <div className="space-y-1.5">
+            <Label htmlFor="route" className="flex items-center gap-1.5">
+              <MapPinned className="size-4" /> เส้นทางวิ่ง
+            </Label>
+            <Input
+              id="route"
+              type="text"
+              value={route}
+              onChange={(e) => setRoute(e.target.value)}
+              placeholder="เช่น โซนนครราชสีมา-ปากช่อง"
+              className="h-12 text-base"
+            />
           </div>
 
           {/* เซลฟี่ */}

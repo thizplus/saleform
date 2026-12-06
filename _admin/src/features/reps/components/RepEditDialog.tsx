@@ -22,12 +22,14 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
   const amphoeList = useAmphoeOptions()
 
   const [nickname, setNickname] = React.useState('')
+  const [employeeCode, setEmployeeCode] = React.useState('')
   const [area, setArea] = React.useState('')
 
   // Reset form เมื่อเปิด dialog
   React.useEffect(() => {
     if (open) {
       setNickname(rep.nickname || rep.displayName || '')
+      setEmployeeCode(rep.employeeCode || '')
       setArea(rep.area || '')
     }
   }, [open, rep])
@@ -39,8 +41,8 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
     if (!canSubmit) return
 
     const data = isApprove
-      ? { nickname: nickname.trim(), area: area.trim(), status: 'active' }
-      : { nickname: nickname.trim(), area: area.trim() }
+      ? { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), status: 'active' }
+      : { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim() }
 
     updateRep.mutate(
       { id: rep.id, data },
@@ -91,6 +93,17 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
               value={nickname}
               onChange={e => setNickname(e.target.value)}
               placeholder="เช่น บอม"
+            />
+          </div>
+
+          {/* Employee Code */}
+          <div className="space-y-1.5">
+            <Label htmlFor="rep-code">รหัสเซลล์</Label>
+            <Input
+              id="rep-code"
+              value={employeeCode}
+              onChange={e => setEmployeeCode(e.target.value)}
+              placeholder="เช่น S001"
             />
           </div>
 

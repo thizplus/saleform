@@ -17,7 +17,7 @@ export function useCheckInStatus() {
 export function useCheckIn() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (data: { licensePlate: string; mileage: number; selfieKey: string }) =>
+    mutationFn: (data: { licensePlate: string; mileage: number; route?: string; selfieKey: string }) =>
       checkInService.checkIn(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: checkInKeys.status() })

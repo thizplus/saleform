@@ -98,16 +98,7 @@ export function UpdateSitePage() {
   // report ล่าสุดสำหรับแสดงข้อความครั้งก่อน
   const lastReport = site?.reports?.[0] || null
 
-  // แยก note เป็น ความคืบหน้า vs สินค้าที่สนใจ
-  function splitNote(fullNote: string) {
-    const marker = 'สินค้าที่สนใจ:'
-    const idx = fullNote.indexOf(marker)
-    if (idx === -1) return { progress: fullNote, product: '' }
-    return {
-      progress: fullNote.slice(0, idx).trim(),
-      product: fullNote.slice(idx + marker.length).trim(),
-    }
-  }
+  // ไม่ต้อง splitNote แล้ว — เก็บแยก field ใน DB
 
   const canSubmit = note.trim().length > 0
     && (status !== 'following' || nextFollowUpDate)
@@ -132,11 +123,9 @@ export function UpdateSitePage() {
       // กรอง contacts ที่มีข้อมูลจริง
       const validContacts = contacts.filter((c) => c.name.trim() || c.phone.trim())
 
-      // รวม note + สินค้าที่สนใจ
-      const fullNote = [note, productInterest ? `สินค้าที่สนใจ: ${productInterest}` : ''].filter(Boolean).join('\n')
-
       const result = await followUpService.createFollowUp(code, {
-        note: fullNote,
+        note,
+        productInterest: productInterest || undefined,
         status,
         nextFollowUpDate: status === 'following' ? nextFollowUpDate : undefined,
         lostReason: status === 'lost' ? lostReason : '',
@@ -513,20 +502,16 @@ export function UpdateSitePage() {
             <DrawerTitle className="text-base font-bold">ความคืบหน้า ครั้งก่อน</DrawerTitle>
           </DrawerHeader>
           <div className="px-4 py-3 space-y-4 overflow-y-auto max-h-[60vh]">
-            {site?.reports?.filter((r) => r.reportType === 'follow_up' && r.note).map((r) => {
-              const { progress } = splitNote(r.note)
-              if (!progress) return null
-              return (
+            {site?.reports?.filter((r) => r.reportType === 'follow_up' && r.note).map((r) => (
                 <div key={r.id} className="space-y-1 pb-3 border-b last:border-b-0 last:pb-0">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span className="num font-medium">{formatThaiDate(r.reportDate)}</span>
                     <span>·</span>
                     <span>{r.repName}</span>
                   </div>
-                  <p className="text-sm whitespace-pre-wrap">{progress}</p>
+                  <p className="text-sm whitespace-pre-wrap">{r.note}</p>
                 </div>
-              )
-            })}
+            ))}
           </div>
         </DrawerContent>
       </Drawer>
@@ -538,10 +523,12 @@ export function UpdateSitePage() {
             <DrawerTitle className="text-base font-bold">สินค้าที่สนใจ ครั้งก่อน</DrawerTitle>
           </DrawerHeader>
           <div className="px-4 py-3 space-y-4 overflow-y-auto max-h-[60vh]">
-            {site?.reports?.filter((r) => r.note).map((r) => {
-              // งานใหม่: note ทั้งหมดเป็นสินค้า, follow-up: แยกส่วนสินค้าออก
-              const productText = r.reportType === 'new' ? r.note : splitNote(r.note).product
-              if (!productText) return null
+            {site?.reports?.filter((r) => {
+              // งานใหม่: note เป็นสินค้า, follow-up: ใช้ productInterest field
+              const text = r.reportType === 'new' ? r.note : r.productInterest
+              return !!text
+            }).map((r) => {
+              const productText = r.reportType === 'new' ? r.note : r.productInterest
               return (
                 <div key={r.id} className="space-y-1 pb-3 border-b last:border-b-0 last:pb-0">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">

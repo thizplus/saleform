@@ -12,7 +12,8 @@ type SiteReport struct {
 	SiteID          uuid.UUID `gorm:"type:uuid;index;not null"`
 	RepID           uuid.UUID `gorm:"type:uuid;index;not null"`
 	ReportType         string    `gorm:"not null"` // new, follow_up
-	Note               string    `gorm:"type:text"` // สินค้าที่สนใจ (เดิมคือหมายเหตุ)
+	Note               string    `gorm:"type:text"` // สินค้าที่สนใจ (new) หรือ ความคืบหน้า (follow-up)
+	ProductInterest    string    `gorm:"type:text"` // สินค้าที่สนใจ (follow-up แยกจาก note)
 	Stage              string
 	Status             string    // following, won, lost, cancelled
 	LostReason         string

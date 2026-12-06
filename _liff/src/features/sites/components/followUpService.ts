@@ -22,6 +22,7 @@ interface CreateFollowUpParams {
   closeAmount?: number
   closeReason?: string
   closeReasonOther?: string
+  productInterest?: string
   expectedOrderDate?: string
   photoIds: string[]
   groupId?: string

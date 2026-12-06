@@ -63,6 +63,7 @@ func (s *checkInServiceImpl) CheckIn(ctx context.Context, repID uuid.UUID, req *
 		CheckInDate:  todayDate,
 		LicensePlate: req.LicensePlate,
 		Mileage:      req.Mileage,
+		Route:        req.Route,
 		SelfieURL:    selfieURL,
 		SelfieKey:    req.SelfieKey,
 		DailyKM:      dailyKM,
@@ -84,13 +85,14 @@ func (s *checkInServiceImpl) CheckIn(ctx context.Context, repID uuid.UUID, req *
 			repName = rep.Nickname
 		}
 	}
-	chatMessages := BuildCheckInMessages(repName, checkIn.LicensePlate, checkIn.Mileage, checkIn.DailyKM, checkIn.SelfieURL)
+	chatMessages := BuildCheckInMessages(repName, checkIn.LicensePlate, checkIn.Mileage, checkIn.Route, checkIn.SelfieURL)
 
 	return &dto.CheckInResponse{
 		ID:           checkIn.ID.String(),
 		CheckInDate:  todayDate.Format("2006-01-02"),
 		LicensePlate: checkIn.LicensePlate,
 		Mileage:      checkIn.Mileage,
+		Route:        checkIn.Route,
 		SelfieURL:    checkIn.SelfieURL,
 		DailyKM:      checkIn.DailyKM,
 		CreatedAt:    checkIn.CreatedAt,
@@ -114,6 +116,7 @@ func (s *checkInServiceImpl) GetStatus(ctx context.Context, repID uuid.UUID) (*d
 			CheckInDate:  todayDate.Format("2006-01-02"),
 			LicensePlate: todayCheckIn.LicensePlate,
 			Mileage:      todayCheckIn.Mileage,
+			Route:        todayCheckIn.Route,
 			SelfieURL:    todayCheckIn.SelfieURL,
 			DailyKM:      todayCheckIn.DailyKM,
 			CreatedAt:    todayCheckIn.CreatedAt,
@@ -212,6 +215,7 @@ func (s *checkInServiceImpl) ListByDate(ctx context.Context, date time.Time) ([]
 			CheckInDate:       ci.CheckInDate.Format("2006-01-02"),
 			LicensePlate:      ci.LicensePlate,
 			Mileage:           ci.Mileage,
+			Route:             ci.Route,
 			SelfieURL:         ci.SelfieURL,
 			DailyKM:           ci.DailyKM,
 			CreatedAt:         ci.CreatedAt,

@@ -5,6 +5,7 @@ import "time"
 type CheckInRequest struct {
 	LicensePlate string `json:"licensePlate" validate:"required"`
 	Mileage      int    `json:"mileage" validate:"required,min=0"`
+	Route        string `json:"route"`     // เส้นทางวิ่ง
 	SelfieKey    string `json:"selfieKey"` // storage key จาก upload
 }
 
@@ -13,6 +14,7 @@ type CheckInResponse struct {
 	CheckInDate  string           `json:"checkInDate"`
 	LicensePlate string           `json:"licensePlate"`
 	Mileage      int              `json:"mileage"`
+	Route        string           `json:"route"`
 	SelfieURL    string           `json:"selfieUrl"`
 	DailyKM      *int             `json:"dailyKm"`
 	CreatedAt    time.Time        `json:"createdAt"`
@@ -79,6 +81,7 @@ type AdminCheckInRow struct {
 	CheckInDate       string    `json:"checkInDate"`
 	LicensePlate      string    `json:"licensePlate"`
 	Mileage           int       `json:"mileage"`
+	Route             string    `json:"route"`
 	SelfieURL         string    `json:"selfieUrl"`
 	DailyKM           *int      `json:"dailyKm"`
 	CreatedAt         time.Time `json:"createdAt"`

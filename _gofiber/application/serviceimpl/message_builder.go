@@ -157,9 +157,26 @@ func BuildFollowUpMessages(site *models.Site, report *models.SiteReport, repName
 		lines = append(lines, fmt.Sprintf("🏠 ชื่องาน: %s", site.CustomerName))
 	}
 
+	// ตัวเลือกงาน
+	if report.JobType != "" {
+		jobText := report.JobType
+		if report.JobType == "อื่นๆ" && report.JobTypeOther != "" {
+			jobText = report.JobTypeOther
+		}
+		lines = append(lines, fmt.Sprintf("🔧 ตัวเลือกงาน: %s", jobText))
+	}
+
 	if report.Note != "" {
-		lines = append(lines, "")
-		lines = append(lines, report.Note)
+		lines = append(lines, fmt.Sprintf("📝 ความคืบหน้า: %s", report.Note))
+	}
+	if report.ProductInterest != "" {
+		lines = append(lines, fmt.Sprintf("🛒 สินค้าที่สนใจ: %s", report.ProductInterest))
+	}
+	if report.JobDetail != "" {
+		lines = append(lines, fmt.Sprintf("📋 รายละเอียดหน้างาน: %s", report.JobDetail))
+	}
+	if site.ExpectedOrderDate != nil {
+		lines = append(lines, fmt.Sprintf("📦 คาดว่าจะสั่งของ: %s", formatThaiDateShort(site.ExpectedOrderDate)))
 	}
 
 	// ข้อมูลปิดงาน
@@ -249,7 +266,7 @@ func buildImageFlexCarousel(siteCode string, photoURLs []string, liffID string) 
 }
 
 // BuildCheckInMessages สร้างข้อความเช็คอินส่งเข้ากลุ่ม LINE
-func BuildCheckInMessages(repName, licensePlate string, mileage int, dailyKM *int, selfieURL string) []map[string]any {
+func BuildCheckInMessages(repName, licensePlate string, mileage int, route string, selfieURL string) []map[string]any {
 	var messages []map[string]any
 
 	var lines []string
@@ -258,8 +275,8 @@ func BuildCheckInMessages(repName, licensePlate string, mileage int, dailyKM *in
 	lines = append(lines, "─────────────")
 	lines = append(lines, fmt.Sprintf("🚗 ทะเบียน: %s", licensePlate))
 	lines = append(lines, fmt.Sprintf("🔢 ไมล์: %s", formatNumber(mileage)))
-	if dailyKM != nil {
-		lines = append(lines, fmt.Sprintf("📏 วิ่งวันนี้: %s กม.", formatNumber(*dailyKM)))
+	if route != "" {
+		lines = append(lines, fmt.Sprintf("🗺️ เส้นทาง: %s", route))
 	}
 
 	messages = append(messages, map[string]any{

@@ -59,6 +59,7 @@ export interface ReportBrief {
   id: string
   reportType: string
   note: string
+  productInterest: string
   jobType: string
   jobTypeOther: string
   jobDetail: string
