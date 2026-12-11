@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Car, Gauge, Phone, Receipt, Banknote } from 'lucide-react'
+import { ArrowLeft, Car, Gauge, Phone } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useCheckInStatus, useEveningSummary } from './hooks'
+import { sendChatMessages } from '@/lib/liff-helpers'
 
 export function EveningSummaryPage() {
   const navigate = useNavigate()
@@ -14,9 +15,6 @@ export function EveningSummaryPage() {
 
   const [mileage, setMileage] = useState('')
   const [callCount, setCallCount] = useState('')
-  const [billCount, setBillCount] = useState('')
-  const [oldAmount, setOldAmount] = useState('')
-  const [newAmount, setNewAmount] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   const canSubmit = mileage.trim() && !submitting
@@ -26,13 +24,18 @@ export function EveningSummaryPage() {
     setSubmitting(true)
 
     try {
-      await summaryMutation.mutateAsync({
+      const result = await summaryMutation.mutateAsync({
         mileage: parseInt(mileage, 10),
         callCount: parseInt(callCount || '0', 10),
-        billCount: parseInt(billCount || '0', 10),
-        oldCustomerAmount: parseInt(oldAmount || '0', 10),
-        newCustomerAmount: parseInt(newAmount || '0', 10),
+        billCount: 0,
+        oldCustomerAmount: 0,
+        newCustomerAmount: 0,
       })
+
+      // ส่ง message เข้ากลุ่ม LINE
+      if (result.chatMessages?.length) {
+        await sendChatMessages(result.chatMessages)
+      }
 
       toast.success('บันทึกสรุปงานประจำวันสำเร็จ!')
       navigate('/')
@@ -100,49 +103,6 @@ export function EveningSummaryPage() {
           />
         </div>
 
-        {/* เปิดบิลกี่บิล */}
-        <div className="space-y-1.5">
-          <Label className="flex items-center gap-1.5">
-            <Receipt className="size-4" /> เปิดบิลกี่บิล
-          </Label>
-          <Input
-            type="text"
-            inputMode="numeric"
-            value={billCount}
-            onChange={(e) => setBillCount(e.target.value.replace(/\D/g, ''))}
-            placeholder="0"
-            className="h-12 text-base num"
-          />
-        </div>
-
-        {/* ยอดบิล */}
-        <div className="space-y-1.5">
-          <Label className="flex items-center gap-1.5">
-            <Banknote className="size-4" /> ยอดบิล ลค.เก่า (บาท)
-          </Label>
-          <Input
-            type="text"
-            inputMode="numeric"
-            value={oldAmount}
-            onChange={(e) => setOldAmount(e.target.value.replace(/\D/g, ''))}
-            placeholder="0"
-            className="h-12 text-base num"
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label className="flex items-center gap-1.5">
-            <Banknote className="size-4" /> ยอดบิล ลค.ใหม่ (บาท)
-          </Label>
-          <Input
-            type="text"
-            inputMode="numeric"
-            value={newAmount}
-            onChange={(e) => setNewAmount(e.target.value.replace(/\D/g, ''))}
-            placeholder="0"
-            className="h-12 text-base num"
-          />
-        </div>
       </div>
 
       {/* Submit */}

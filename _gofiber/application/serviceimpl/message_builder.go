@@ -337,7 +337,7 @@ func composeAddress(tambon, amphoe, province string) string {
 }
 
 // BuildEveningSummaryMessages สร้างข้อความสรุปงานประจำวันส่งเข้ากลุ่ม LINE
-func BuildEveningSummaryMessages(repName, licensePlate string, morningMileage, eveningMileage int, dailyKM *int, callCount, billCount, oldAmount, newAmount int) []map[string]any {
+func BuildEveningSummaryMessages(repName, licensePlate string, callCount int) []map[string]any {
 	var messages []map[string]any
 
 	var lines []string
@@ -345,24 +345,7 @@ func BuildEveningSummaryMessages(repName, licensePlate string, morningMileage, e
 	lines = append(lines, fmt.Sprintf("👤 %s", repName))
 	lines = append(lines, "─────────────")
 	lines = append(lines, fmt.Sprintf("🚗 ทะเบียน: %s", licensePlate))
-	lines = append(lines, fmt.Sprintf("🔢 ไมล์เช้า: %s", formatNumber(morningMileage)))
-	lines = append(lines, fmt.Sprintf("🔢 ไมล์เย็น: %s", formatNumber(eveningMileage)))
-	if dailyKM != nil {
-		lines = append(lines, fmt.Sprintf("📏 ระยะทางวันนี้: %s กม.", formatNumber(*dailyKM)))
-	}
-	lines = append(lines, "─────────────")
 	lines = append(lines, fmt.Sprintf("📞 โทรติดตาม: %d ราย", callCount))
-	lines = append(lines, fmt.Sprintf("🧾 เปิดบิล: %d บิล", billCount))
-	if oldAmount > 0 {
-		lines = append(lines, fmt.Sprintf("💰 ยอด ลค.เก่า: %s บาท", formatNumber(oldAmount)))
-	}
-	if newAmount > 0 {
-		lines = append(lines, fmt.Sprintf("💰 ยอด ลค.ใหม่: %s บาท", formatNumber(newAmount)))
-	}
-	totalAmount := oldAmount + newAmount
-	if totalAmount > 0 {
-		lines = append(lines, fmt.Sprintf("💵 ยอดรวม: %s บาท", formatNumber(totalAmount)))
-	}
 
 	messages = append(messages, map[string]any{
 		"type": "text",
