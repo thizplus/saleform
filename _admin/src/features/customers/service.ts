@@ -37,7 +37,9 @@ export const customerService = {
   async importXLSX(file: File): Promise<ImportResult> {
     const formData = new FormData()
     formData.append('file', file)
-    const res = await apiClient.post<{ data: ImportResult }>(ADMIN_ROUTES.CUSTOMERS_IMPORT, formData)
+    const res = await apiClient.post<{ data: ImportResult }>(ADMIN_ROUTES.CUSTOMERS_IMPORT, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
     return res.data.data
   },
 
