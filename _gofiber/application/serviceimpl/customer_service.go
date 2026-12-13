@@ -88,6 +88,19 @@ func (s *customerServiceImpl) ImportXLSX(ctx context.Context, reader io.Reader) 
 		return nil, fmt.Errorf("ไม่พบข้อมูลลูกค้าในไฟล์")
 	}
 
+	// Deduplicate by code — เก็บรายการล่าสุด (แถวหลังทับแถวก่อน)
+	seen := make(map[string]int, len(customers))
+	deduped := make([]models.Customer, 0, len(customers))
+	for _, c := range customers {
+		if idx, ok := seen[c.Code]; ok {
+			deduped[idx] = c // ทับของเดิม
+		} else {
+			seen[c.Code] = len(deduped)
+			deduped = append(deduped, c)
+		}
+	}
+	customers = deduped
+
 	logger.InfoContext(ctx, "Importing customers", "count", len(customers))
 	created, updated, err := s.customerRepo.BulkUpsert(ctx, customers)
 	if err != nil {
