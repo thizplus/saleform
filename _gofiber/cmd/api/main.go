@@ -60,6 +60,7 @@ func main() {
 		AdminAnalytics: container.AdminAnalyticsHandler,
 		AdminUser:      container.AdminUserHandler,
 		AdminContact:   container.AdminContactHandler,
+		AdminCustomer:  container.AdminCustomerHandler,
 		AdminExport:    container.AdminExportHandler,
 		AdminCheckIn:      container.AdminCheckInHandler,
 		AdminDailySummary: container.AdminDailySummaryHandler,

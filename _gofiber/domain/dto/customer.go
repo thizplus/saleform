@@ -1,0 +1,34 @@
+package dto
+
+import "time"
+
+type CustomerItem struct {
+	ID      string    `json:"id"`
+	Code    string    `json:"code"`
+	Name    string    `json:"name"`
+	Phone   string    `json:"phone"`
+	Phone2  string    `json:"phone2"`
+	RepCode string    `json:"repCode"`
+	Note    string    `json:"note"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+type CustomerListFilter struct {
+	Search  string `query:"q"`
+	RepCode string `query:"repCode"`
+	Page    int    `query:"page"`
+	Limit   int    `query:"limit"`
+}
+
+type CustomerListResponse struct {
+	Customers []CustomerItem `json:"customers"`
+	Total     int64          `json:"total"`
+	Page      int            `json:"page"`
+	Limit     int            `json:"limit"`
+}
+
+type CustomerImportResponse struct {
+	Created int `json:"created"`
+	Updated int `json:"updated"`
+	Total   int `json:"total"`
+}

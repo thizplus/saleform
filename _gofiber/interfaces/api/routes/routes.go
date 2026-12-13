@@ -23,6 +23,7 @@ type Handlers struct {
 	AdminAnalytics *handlers.AdminAnalyticsHandler
 	AdminUser      *handlers.AdminUserHandler
 	AdminContact   *handlers.AdminContactHandler
+	AdminCustomer  *handlers.AdminCustomerHandler
 	AdminExport    *handlers.AdminExportHandler
 	AdminCheckIn        *handlers.AdminCheckInHandler
 	AdminDailySummary   *handlers.AdminDailySummaryHandler
@@ -100,6 +101,11 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 
 	// Contacts
 	admin.Get("/contacts", h.AdminContact.ListContacts)
+
+	// Customers (Express master data)
+	admin.Get("/customers", h.AdminCustomer.ListCustomers)
+	admin.Get("/customers/stats", h.AdminCustomer.GetStats)
+	admin.Post("/customers/import", h.AdminCustomer.ImportXLSX)
 
 	// Export
 	admin.Get("/export/sites", h.AdminExport.ExportSites)

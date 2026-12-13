@@ -1,0 +1,79 @@
+package handlers
+
+import (
+	"line-sales-api/domain/dto"
+	"line-sales-api/domain/services"
+	"line-sales-api/pkg/logger"
+	"line-sales-api/pkg/utils"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+type AdminCustomerHandler struct {
+	customerService services.CustomerService
+}
+
+func NewAdminCustomerHandler(cs services.CustomerService) *AdminCustomerHandler {
+	return &AdminCustomerHandler{customerService: cs}
+}
+
+func (h *AdminCustomerHandler) ImportXLSX(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+
+	file, err := c.FormFile("file")
+	if err != nil {
+		return utils.BadRequestResponse(c, "กรุณาแนบไฟล์ XLSX")
+	}
+
+	f, err := file.Open()
+	if err != nil {
+		return utils.BadRequestResponse(c, "ไม่สามารถเปิดไฟล์ได้")
+	}
+	defer f.Close()
+
+	resp, err := h.customerService.ImportXLSX(ctx, f)
+	if err != nil {
+		logger.ErrorContext(ctx, "Failed to import customers", "error", err)
+		return utils.BadRequestResponse(c, err.Error())
+	}
+
+	return utils.SuccessResponse(c, resp)
+}
+
+func (h *AdminCustomerHandler) ListCustomers(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+
+	var filter dto.CustomerListFilter
+	if err := c.QueryParser(&filter); err != nil {
+		return utils.BadRequestResponse(c, "Invalid query parameters")
+	}
+
+	resp, err := h.customerService.List(ctx, &filter)
+	if err != nil {
+		logger.ErrorContext(ctx, "Failed to list customers", "error", err)
+		return utils.InternalErrorResponse(c, "Failed to list customers")
+	}
+
+	totalPages := int(resp.Total) / resp.Limit
+	if int(resp.Total)%resp.Limit > 0 {
+		totalPages++
+	}
+	meta := utils.Meta{
+		Total:      resp.Total,
+		Page:       resp.Page,
+		Limit:      resp.Limit,
+		TotalPages: totalPages,
+		HasNext:    resp.Page < totalPages,
+		HasPrev:    resp.Page > 1,
+	}
+	return utils.PaginatedSuccessResponse(c, resp.Customers, meta)
+}
+
+func (h *AdminCustomerHandler) GetStats(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+	count, err := h.customerService.Count(ctx)
+	if err != nil {
+		return utils.InternalErrorResponse(c, "Failed to count")
+	}
+	return utils.SuccessResponse(c, fiber.Map{"total": count})
+}

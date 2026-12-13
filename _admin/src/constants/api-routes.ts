@@ -23,6 +23,10 @@ export const ADMIN_ROUTES = {
   ANALYTICS_LOST_REASONS: `${API_BASE}/admin/analytics/lost-reasons`,
   ANALYTICS_ACTIVITY: `${API_BASE}/admin/analytics/activity`,
   ANALYTICS_RECENT: `${API_BASE}/admin/analytics/recent-activity`,
+  // Customers (Express master)
+  CUSTOMERS: `${API_BASE}/admin/customers`,
+  CUSTOMERS_IMPORT: `${API_BASE}/admin/customers/import`,
+  CUSTOMERS_STATS: `${API_BASE}/admin/customers/stats`,
   // Contacts
   CONTACTS: `${API_BASE}/admin/contacts`,
   // Check-ins
