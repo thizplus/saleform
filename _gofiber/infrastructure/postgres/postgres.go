@@ -47,6 +47,7 @@ func AutoMigrate(db *gorm.DB) {
 		&models.ReviewItem{},
 		&models.AppConfig{},
 		&models.DailyCheckIn{},
+		&models.Customer{},
 	)
 	if err != nil {
 		slog.Error("Failed to auto migrate", "error", err)
