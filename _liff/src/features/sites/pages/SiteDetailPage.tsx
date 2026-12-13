@@ -6,7 +6,6 @@ import {
   Navigation,
   MapPin,
   User,
-  Users,
   Calendar,
   Clock,
   Image as ImageIcon,
@@ -17,7 +16,10 @@ import { StatusBadge } from '@/components/shared'
 import { PhotoLightbox } from '@/components/shared/PhotoLightbox'
 import { formatThaiDate, formatPhone, formatRelativeDay } from '@/lib/format-th'
 import { useSiteDetail } from '../hooks'
-import type { ReportBrief, PhotoBrief, ContactBrief } from '../types'
+import { InfoRow } from '../components/InfoRow'
+import { ReportTimeline } from '../components/ReportTimeline'
+import { ContactList } from '../components/ContactList'
+import type { PhotoBrief } from '../types'
 
 /** L7 — รายละเอียดหน้างาน (full page) */
 export function SiteDetailPage() {
@@ -191,46 +193,12 @@ export function SiteDetailPage() {
 
         {/* ผู้ติดต่อ */}
         {site.contacts?.length > 0 && (
-          <div className="px-4 pt-4">
-            <h3 className="text-sm font-bold mb-2 flex items-center gap-1.5">
-              <Users className="size-4" />
-              ผู้ติดต่อ ({site.contacts.length})
-            </h3>
-            <div className="space-y-2">
-              {site.contacts.map((c: ContactBrief) => (
-                <div key={c.id} className="border rounded-xl px-3 py-2.5 space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium">{c.name || 'ไม่ระบุชื่อ'}</span>
-                    {c.phone && (
-                      <a href={`tel:${c.phone}`} className="text-xs text-primary num">{formatPhone(c.phone)}</a>
-                    )}
-                  </div>
-                  <div className="flex gap-3 text-xs text-muted-foreground">
-                    {c.role && <span>{c.role}</span>}
-                    {c.contactType && <span>· {c.contactType}</span>}
-                    {c.authority && <span>· {c.authority}</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <ContactList contacts={site.contacts} />
         )}
 
         {/* Timeline */}
         {site.reports?.length > 0 && (
-          <div className="px-4 pt-6">
-            <h3 className="text-base font-bold mb-3">ประวัติการติดตาม</h3>
-            <div className="space-y-0">
-              {site.reports.map((report, idx) => (
-                <TimelineItem
-                  key={report.id}
-                  report={report}
-                  isLast={idx === (site.reports?.length ?? 0) - 1}
-                  onPhotoClick={openPhoto}
-                />
-              ))}
-            </div>
-          </div>
+          <ReportTimeline reports={site.reports} onPhotoClick={openPhoto} />
         )}
 
         {/* รูปทั้งหมด */}
@@ -297,69 +265,3 @@ export function SiteDetailPage() {
   )
 }
 
-/** แถว key-value */
-function InfoRow({
-  icon: Icon,
-  label,
-  value,
-  valueClass,
-}: {
-  icon: typeof User
-  label: string
-  value: string
-  valueClass?: string
-}) {
-  return (
-    <div className="flex items-center gap-3 px-3 py-2.5">
-      <Icon className="size-4 text-muted-foreground shrink-0" />
-      <span className="text-sm text-muted-foreground shrink-0">{label}</span>
-      <span className={`text-sm font-medium ml-auto text-right ${valueClass || ''}`}>{value}</span>
-    </div>
-  )
-}
-
-/** Timeline item */
-function TimelineItem({ report, isLast, onPhotoClick }: { report: ReportBrief; isLast: boolean; onPhotoClick?: (id: string) => void }) {
-  return (
-    <div className="flex gap-3">
-      {/* เส้น timeline */}
-      <div className="flex flex-col items-center">
-        <div className="size-2.5 rounded-full bg-primary mt-1.5 shrink-0" />
-        {!isLast && <div className="w-px flex-1 bg-border" />}
-      </div>
-
-      {/* เนื้อหา */}
-      <div className="pb-4 min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground num">
-            {formatThaiDate(report.reportDate)}
-          </span>
-          {report.status && report.status !== 'following' && (
-            <StatusBadge status={report.status} />
-          )}
-        </div>
-        <p className="text-sm font-bold mt-0.5">{report.repName}</p>
-        {report.stage && (
-          <p className="text-xs text-muted-foreground">ขั้นตอน: {report.stage}</p>
-        )}
-        {report.note && (
-          <p className="text-sm mt-1 text-foreground/80">{report.note}</p>
-        )}
-        {/* รูปในรายการนี้ */}
-        {report.photos?.length > 0 && (
-          <div className="flex gap-1.5 mt-2 overflow-x-auto">
-            {report.photos.map((photo: PhotoBrief) => (
-              <button
-                key={photo.id}
-                onClick={() => onPhotoClick?.(photo.id)}
-                className="size-16 rounded-lg overflow-hidden bg-muted shrink-0"
->
-                <img src={photo.thumbUrl} alt="" className="w-full h-full object-cover" loading="lazy" />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
