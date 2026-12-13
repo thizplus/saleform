@@ -69,6 +69,32 @@ func (m *Messenger) GetGroupMemberProfile(ctx context.Context, groupID string, u
 	return &profile, nil
 }
 
+func (m *Messenger) GetGroupSummary(ctx context.Context, groupID string) (*ports.LineGroupSummary, error) {
+	url := fmt.Sprintf("%s/group/%s/summary", apiBase, groupID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+m.accessToken)
+
+	resp, err := m.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		data, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("LINE API error %d: %s", resp.StatusCode, string(data))
+	}
+
+	var summary ports.LineGroupSummary
+	if err := json.NewDecoder(resp.Body).Decode(&summary); err != nil {
+		return nil, err
+	}
+	return &summary, nil
+}
+
 func (m *Messenger) sendRequest(ctx context.Context, path string, body any) error {
 	jsonBody, err := json.Marshal(body)
 	if err != nil {

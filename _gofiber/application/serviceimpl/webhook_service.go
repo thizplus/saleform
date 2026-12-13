@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"line-sales-api/domain/models"
+	"line-sales-api/domain/ports"
 	"line-sales-api/domain/repositories"
 	"line-sales-api/domain/webhook"
 	"line-sales-api/pkg/config"
@@ -18,6 +19,7 @@ type webhookServiceImpl struct {
 	lineEventRepo repositories.LineEventRepository
 	lineGroupRepo repositories.LineGroupRepository
 	salesRepRepo  repositories.SalesRepRepository
+	lineMessenger ports.LineMessenger
 }
 
 func NewWebhookService(
@@ -25,12 +27,14 @@ func NewWebhookService(
 	lineEventRepo repositories.LineEventRepository,
 	lineGroupRepo repositories.LineGroupRepository,
 	salesRepRepo repositories.SalesRepRepository,
+	lineMessenger ports.LineMessenger,
 ) *webhookServiceImpl {
 	return &webhookServiceImpl{
 		cfg:           cfg,
 		lineEventRepo: lineEventRepo,
 		lineGroupRepo: lineGroupRepo,
 		salesRepRepo:  salesRepRepo,
+		lineMessenger: lineMessenger,
 	}
 }
 
@@ -77,6 +81,10 @@ func (s *webhookServiceImpl) HandleEvent(ctx context.Context, body []byte, signa
 func (s *webhookServiceImpl) ensureGroupExists(ctx context.Context, groupID string) {
 	existing, _ := s.lineGroupRepo.GetByGroupID(ctx, groupID)
 	if existing != nil && existing.GroupID != "" {
+		// ถ้ายังไม่มีชื่อกลุ่ม ลองดึงมาอัปเดต
+		if existing.GroupName == "" {
+			s.fetchAndUpdateGroupName(ctx, existing)
+		}
 		return
 	}
 
@@ -85,9 +93,31 @@ func (s *webhookServiceImpl) ensureGroupExists(ctx context.Context, groupID stri
 		GroupID:      groupID,
 		IsSalesGroup: false,
 	}
+
+	// ดึงชื่อกลุ่มจาก LINE API
+	if s.lineMessenger != nil {
+		if summary, err := s.lineMessenger.GetGroupSummary(ctx, groupID); err == nil {
+			group.GroupName = summary.GroupName
+		}
+	}
+
 	if err := s.lineGroupRepo.Create(ctx, group); err != nil {
 		logger.ErrorContext(ctx, "Failed to create line group", "error", err, "group_id", groupID)
 	} else {
-		logger.InfoContext(ctx, "LINE group created", "group_id", groupID)
+		logger.InfoContext(ctx, "LINE group created", "group_id", groupID, "group_name", group.GroupName)
+	}
+}
+
+func (s *webhookServiceImpl) fetchAndUpdateGroupName(ctx context.Context, group *models.LineGroup) {
+	if s.lineMessenger == nil {
+		return
+	}
+	summary, err := s.lineMessenger.GetGroupSummary(ctx, group.GroupID)
+	if err != nil {
+		return
+	}
+	group.GroupName = summary.GroupName
+	if err := s.lineGroupRepo.Update(ctx, group); err != nil {
+		logger.WarnContext(ctx, "Failed to update group name", "group_id", group.GroupID, "error", err)
 	}
 }

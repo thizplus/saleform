@@ -18,6 +18,13 @@ type LineMessenger interface {
 	ReplyMessage(ctx context.Context, replyToken string, messages ...any) error
 	PushMessage(ctx context.Context, to string, messages ...any) error
 	GetGroupMemberProfile(ctx context.Context, groupID string, userID string) (*LineProfile, error)
+	GetGroupSummary(ctx context.Context, groupID string) (*LineGroupSummary, error)
+}
+
+type LineGroupSummary struct {
+	GroupID    string `json:"groupId"`
+	GroupName  string `json:"groupName"`
+	PictureURL string `json:"pictureUrl"`
 }
 
 type LineProfile struct {
