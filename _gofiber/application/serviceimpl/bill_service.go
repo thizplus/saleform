@@ -294,22 +294,20 @@ func (s *billServiceImpl) buildBillMessage(upload *models.BillUpload) map[string
 	lines = append(lines, fmt.Sprintf("📊 สรุปยอดบิล %d %s %02d", upload.BillDate.Day(), monthName, buddhistYear))
 	lines = append(lines, "")
 
-	// รายพนักงาน — เรียงตามยอดขายมากสุด
+	// รายพนักงาน
 	for _, item := range upload.Items {
 		name := item.RawName
 		sales := float64(item.SalesAmount) / 100
-		profit := float64(item.Profit) / 100
 
 		lines = append(lines, fmt.Sprintf("👤 %s /%s", name, item.RawCode))
-		lines = append(lines, fmt.Sprintf("   💰 ยอด %s ฿ | กำไร %s ฿ (%.1f%%)", formatMoney(sales), formatMoney(profit), item.ProfitPct))
+		lines = append(lines, fmt.Sprintf("   💰 ยอด %s ฿ (%.1f%%)", formatMoney(sales), item.ProfitPct))
 	}
 
 	// รวม
 	totalSales := float64(upload.TotalSales) / 100
-	totalProfit := float64(upload.TotalProfit) / 100
 	lines = append(lines, "")
 	lines = append(lines, "─────────────────")
-	lines = append(lines, fmt.Sprintf("💰 รวม: ยอด %s ฿ | กำไร %s ฿ (%.1f%%)", formatMoney(totalSales), formatMoney(totalProfit), upload.ProfitPct))
+	lines = append(lines, fmt.Sprintf("💰 รวม: %s ฿ (%.1f%%)", formatMoney(totalSales), upload.ProfitPct))
 
 	return map[string]any{
 		"type": "text",
