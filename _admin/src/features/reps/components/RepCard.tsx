@@ -1,7 +1,10 @@
 import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, MoreHorizontal, Shield, X } from 'lucide-react'
+import { Check, MoreHorizontal, Pencil, Shield, UserX, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { RepAvatar } from '@/components/shared'
 import { pct } from '@/lib/fmt'
 import type { RepBrief, RepAnalytics } from '@/features/analytics'
@@ -34,6 +37,11 @@ export function RepCard({ rep, index, analytics }: Props) {
 
   function handleReject() {
     if (!confirm('ปฏิเสธเซลล์คนนี้?')) return
+    updateRep.mutate({ id: rep.id, data: { status: 'inactive' } })
+  }
+
+  function handleDeactivate() {
+    if (!confirm(`ปิดใช้งาน "${rep.nickname || rep.displayName}"? เซลล์จะเข้า LIFF ไม่ได้`)) return
     updateRep.mutate({ id: rep.id, data: { status: 'inactive' } })
   }
 
@@ -95,9 +103,21 @@ export function RepCard({ rep, index, analytics }: Props) {
 
         {/* Actions */}
         {rep.status === 'active' && (
-          <Button variant="ghost" size="icon-sm" aria-label="แก้ไข" onClick={openEdit} className="shrink-0">
-            <MoreHorizontal />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" aria-label="จัดการ" className="shrink-0">
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={openEdit}>
+                <Pencil className="size-3.5 mr-2" />แก้ไข
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleDeactivate} className="text-destructive focus:text-destructive">
+                <UserX className="size-3.5 mr-2" />ปิดใช้งาน
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
 
         {rep.status === 'pending' && (
