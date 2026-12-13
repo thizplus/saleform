@@ -242,17 +242,16 @@ func (s *billServiceImpl) SendToLINE(ctx context.Context, id uuid.UUID) error {
 	}
 
 	// ดึง group IDs จาก config
-	appConfig, err := s.configRepo.Get(ctx, "daily_summary")
-	if err != nil || appConfig == nil {
-		return fmt.Errorf("ไม่พบ config daily_summary")
+	appConfig, _ := s.configRepo.Get(ctx, "daily_summary")
+	var groupIDs []string
+	if appConfig != nil {
+		var config DailySummaryConfig
+		if err := json.Unmarshal([]byte(appConfig.Value), &config); err == nil {
+			groupIDs = config.ResolvedGroupIDs()
+		}
 	}
-	var config DailySummaryConfig
-	if err := json.Unmarshal([]byte(appConfig.Value), &config); err != nil {
-		return fmt.Errorf("config ผิดรูปแบบ")
-	}
-	groupIDs := config.ResolvedGroupIDs()
 	if len(groupIDs) == 0 {
-		return fmt.Errorf("ยังไม่ได้ตั้งค่ากลุ่ม LINE — ไปตั้งค่าที่เมนู ตั้งค่าตัวเลือก")
+		return fmt.Errorf("ยังไม่ได้เลือกกลุ่ม LINE — กดตั้งค่าด้านบนแล้วเลือกกลุ่มก่อน")
 	}
 
 	// ดึงข้อมูลบิล
