@@ -29,8 +29,8 @@ export function RepsPage() {
     return (
       <>
         <PageHeader title="เซลล์" />
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-48 rounded-xl" />)}
+        <div className="border rounded-lg">
+          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-14 border-b last:border-b-0" />)}
         </div>
       </>
     )
@@ -57,7 +57,7 @@ export function RepsPage() {
       {list.length === 0 ? (
         <Empty>ไม่มีเซลล์ในสถานะนี้</Empty>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="border rounded-lg">
           {list.map((r, i) => (
             <RepCard key={r.id} rep={r} index={i} analytics={analyticsMap.get(r.id)} />
           ))}

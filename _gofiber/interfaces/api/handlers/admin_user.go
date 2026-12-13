@@ -38,6 +38,8 @@ func (h *AdminUserHandler) ListUsers(c *fiber.Ctx) error {
 			Role:        u.Role,
 			IsActive:    u.IsActive,
 			LineUserID:  u.LineUserID,
+			LineName:    u.LineName,
+			LinePicture: u.LinePicture,
 			CreatedAt:   u.CreatedAt,
 		}
 	}
@@ -124,10 +126,14 @@ func (h *AdminUserHandler) UpdateUser(c *fiber.Ctx) error {
 		if *req.LineUserID == "" {
 			// ยกเลิกผูก
 			user.LineUserID = ""
+			user.LineName = ""
+			user.LinePicture = ""
 		} else {
-			// ผูกใหม่ — ลบ SalesRep ที่ตรงกัน (ถ้ามี)
+			// ผูกใหม่ — เก็บชื่อ LINE แล้วลบ SalesRep ที่ตรงกัน (ถ้ามี)
 			user.LineUserID = *req.LineUserID
 			if rep, _ := h.salesRepRepo.GetByLineUserID(ctx, *req.LineUserID); rep != nil {
+				user.LineName = rep.DisplayName
+				user.LinePicture = rep.PictureURL
 				_ = h.salesRepRepo.Delete(ctx, rep.ID)
 				logger.InfoContext(ctx, "Deleted SalesRep linked to admin", "rep_id", rep.ID, "admin_id", id)
 			}

@@ -103,11 +103,13 @@ export function UsersPage() {
                   </TableCell>
                   <TableCell>
                     {user.lineUserId ? (
-                      <div className="flex items-center gap-1">
-                        <Badge variant="outline" className="text-xs gap-1 text-green-600 border-green-300">
-                          <Link className="size-3" />
-                          ผูกแล้ว
-                        </Badge>
+                      <div className="flex items-center gap-2">
+                        {user.linePicture && (
+                          <img src={user.linePicture} alt="" className="size-6 rounded-full shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <span className="text-xs font-medium truncate block">{user.lineName || 'ผูกแล้ว'}</span>
+                        </div>
                         <Button
                           variant="ghost" size="xs"
                           onClick={() => { if (confirm('ยกเลิกผูก LINE?')) unlinkMutation.mutate(user.id) }}

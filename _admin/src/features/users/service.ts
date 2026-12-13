@@ -9,6 +9,7 @@ export interface AdminUser {
   isActive: boolean
   lineUserId?: string
   lineName?: string
+  linePicture?: string
   createdAt: string
 }
 

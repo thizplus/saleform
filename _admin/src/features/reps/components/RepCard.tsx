@@ -2,9 +2,8 @@ import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Check, MoreHorizontal, Shield, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { OutcomeBar, RepAvatar } from '@/components/shared'
-import { pct, thDate } from '@/lib/fmt'
+import { RepAvatar } from '@/components/shared'
+import { pct } from '@/lib/fmt'
 import type { RepBrief, RepAnalytics } from '@/features/analytics'
 import { RepEditDialog } from './RepEditDialog'
 import { useUpdateRep } from '../hooks'
@@ -15,12 +14,11 @@ interface Props {
   analytics?: RepAnalytics
 }
 
-/** การ์ดเซลล์แต่ละคน — แสดงผลต่างกันตาม status */
+/** แถวเซลล์ — list item layout */
 export function RepCard({ rep, index, analytics }: Props) {
   const navigate = useNavigate()
   const updateRep = useUpdateRep()
 
-  // Dialog state
   const [dialogOpen, setDialogOpen] = React.useState(false)
   const [dialogMode, setDialogMode] = React.useState<'approve' | 'edit'>('approve')
 
@@ -46,71 +44,75 @@ export function RepCard({ rep, index, analytics }: Props) {
 
   return (
     <>
-      <Card className="gap-4 px-4">
-        <div className="flex items-start gap-3">
-          <RepAvatar name={rep.nickname || rep.displayName} index={index} size="lg" />
-          <div className="min-w-0 flex-1">
-            <div className="text-lg font-bold">
+      <div className="flex items-center gap-3 border-b px-4 py-3 last:border-b-0 hover:bg-muted/30 transition-colors">
+        {/* Avatar */}
+        <RepAvatar name={rep.nickname || rep.displayName} index={index} size="md" />
+
+        {/* ข้อมูลหลัก */}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="font-bold truncate">
               {rep.nickname || rep.displayName}
-              {rep.employeeCode && <span className="ml-2 text-sm font-normal text-muted-foreground">({rep.employeeCode})</span>}
-            </div>
-            <div className="truncate text-sm text-muted-foreground">LINE: {rep.displayName}</div>
-            <div className="truncate text-xs text-muted-foreground">
-              {rep.area ? rep.area : 'ยังไม่กำหนดพื้นที่'}
-              {rep.role === 'surveyor' && (
-                <span className="ml-1.5 inline-block rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">สำรวจ</span>
-              )}
-              {rep.isAdmin && (
-                <span className="ml-1.5 inline-flex items-center gap-0.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                  <Shield className="size-2.5" />แอดมิน LIFF
-                </span>
-              )}
-            </div>
+            </span>
+            {rep.employeeCode && (
+              <span className="text-xs text-muted-foreground shrink-0">({rep.employeeCode})</span>
+            )}
+            {rep.role === 'surveyor' && (
+              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">สำรวจ</span>
+            )}
+            {rep.isAdmin && (
+              <span className="shrink-0 inline-flex items-center gap-0.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                <Shield className="size-2.5" />แอดมิน
+              </span>
+            )}
           </div>
-          {rep.status === 'active' && (
-            <Button variant="ghost" size="icon-sm" aria-label="แก้ไข" onClick={openEdit}>
-              <MoreHorizontal />
-            </Button>
-          )}
+          <div className="text-xs text-muted-foreground truncate">
+            LINE: {rep.displayName}
+            {rep.area && <> · {rep.area}</>}
+          </div>
         </div>
 
+        {/* สถิติ — เฉพาะ active ที่มี analytics */}
         {rep.status === 'active' && analytics && (
-          <>
-            <div className="grid grid-cols-3 gap-2 text-center">
-              {([['วิ่งงาน', analytics.visits], ['ติดตามอยู่', analytics.following], ['ปิดได้', pct(analytics.winRate)]] as const).map(([l, v]) => (
-                <div key={l} className="rounded-lg bg-muted/50 p-2">
-                  <div className="num text-lg font-bold">{v}</div>
-                  <div className="text-[11px] text-muted-foreground">{l}</div>
-                </div>
-              ))}
+          <div className="hidden sm:flex items-center gap-4 text-center shrink-0">
+            <div>
+              <div className="num text-sm font-bold">{analytics.visits}</div>
+              <div className="text-[10px] text-muted-foreground">วิ่งงาน</div>
             </div>
-            <OutcomeBar won={analytics.won} open={analytics.following} lost={analytics.lost} cancelled={analytics.cancelled} />
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>เริ่มงาน {thDate(new Date(rep.createdAt))}</span>
-              <Button variant="link" size="sm" className="h-auto p-0" onClick={() => navigate(`/performance/${rep.id}`)}>ดูผลงาน</Button>
+            <div>
+              <div className="num text-sm font-bold">{analytics.following}</div>
+              <div className="text-[10px] text-muted-foreground">ติดตาม</div>
             </div>
-          </>
+            <div>
+              <div className="num text-sm font-bold">{pct(analytics.winRate)}</div>
+              <div className="text-[10px] text-muted-foreground">ปิดได้</div>
+            </div>
+            <Button variant="ghost" size="xs" className="text-xs" onClick={() => navigate(`/performance/${rep.id}`)}>
+              ดูผลงาน
+            </Button>
+          </div>
+        )}
+
+        {/* Actions */}
+        {rep.status === 'active' && (
+          <Button variant="ghost" size="icon-sm" aria-label="แก้ไข" onClick={openEdit} className="shrink-0">
+            <MoreHorizontal />
+          </Button>
         )}
 
         {rep.status === 'pending' && (
-          <>
-            <p className="rounded-lg bg-muted p-3 text-sm text-foreground">
-              ลงทะเบียนเมื่อ {thDate(new Date(rep.createdAt))} — ต้องกำหนดชื่อเล่นและพื้นที่ก่อนอนุมัติ
-            </p>
-            <div className="flex gap-2">
-              <Button className="flex-1" onClick={openApprove}><Check /> อนุมัติ</Button>
-              <Button variant="outline" className="flex-1" onClick={handleReject} disabled={updateRep.isPending}><X /> ปฏิเสธ</Button>
-            </div>
-          </>
+          <div className="flex gap-1.5 shrink-0">
+            <Button size="sm" onClick={openApprove}><Check className="size-3.5 mr-1" /> อนุมัติ</Button>
+            <Button variant="outline" size="sm" onClick={handleReject} disabled={updateRep.isPending}><X className="size-3.5" /></Button>
+          </div>
         )}
 
         {rep.status === 'inactive' && (
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <span>ปิดใช้งานแล้ว — งานเดิมยังอยู่ในรายงานย้อนหลัง</span>
-            <Button variant="outline" size="sm" onClick={handleReactivate} disabled={updateRep.isPending}>เปิดใช้งาน</Button>
-          </div>
+          <Button variant="outline" size="sm" onClick={handleReactivate} disabled={updateRep.isPending} className="shrink-0">
+            เปิดใช้งาน
+          </Button>
         )}
-      </Card>
+      </div>
 
       <RepEditDialog
         open={dialogOpen}

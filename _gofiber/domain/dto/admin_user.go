@@ -9,7 +9,8 @@ type AdminUserResponse struct {
 	Role        string    `json:"role"`
 	IsActive    bool      `json:"isActive"`
 	LineUserID  string    `json:"lineUserId,omitempty"`
-	LineName    string    `json:"lineName,omitempty"` // ชื่อ LINE (ดึงจาก SalesRep)
+	LineName    string    `json:"lineName,omitempty"`
+	LinePicture string    `json:"linePicture,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
 }
 
