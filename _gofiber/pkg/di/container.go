@@ -119,7 +119,7 @@ func NewContainer(cfg *config.Config) *Container {
 	c.AdminContactHandler = handlers.NewAdminContactHandler(contactService)
 	customerService := serviceimpl.NewCustomerService(repos.customer)
 	c.AdminCustomerHandler = handlers.NewAdminCustomerHandler(customerService)
-	billService := serviceimpl.NewBillService(repos.billUpload, repos.salesRep)
+	billService := serviceimpl.NewBillService(repos.billUpload, repos.salesRep, repos.appConfig, lineMessenger)
 	c.AdminBillHandler = handlers.NewAdminBillHandler(billService)
 	c.AdminExportHandler = handlers.NewAdminExportHandler(c.SiteService)
 

@@ -62,6 +62,10 @@ export const billService = {
     return res.data.data
   },
 
+  async sendToLINE(id: string): Promise<void> {
+    await apiClient.post(`${ADMIN_ROUTES.BILL_SUMMARY_BY_ID(id)}/send`)
+  },
+
   async delete(id: string): Promise<void> {
     await apiClient.delete(ADMIN_ROUTES.BILL_SUMMARY_BY_ID(id))
   },

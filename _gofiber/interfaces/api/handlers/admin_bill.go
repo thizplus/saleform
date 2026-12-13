@@ -75,6 +75,21 @@ func (h *AdminBillHandler) ListByMonth(c *fiber.Ctx) error {
 	return utils.SuccessResponse(c, resp)
 }
 
+func (h *AdminBillHandler) SendToLINE(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return utils.BadRequestResponse(c, "Invalid ID")
+	}
+
+	if err := h.billService.SendToLINE(ctx, id); err != nil {
+		logger.ErrorContext(ctx, "Failed to send bill to LINE", "error", err)
+		return utils.BadRequestResponse(c, err.Error())
+	}
+
+	return utils.SuccessResponse(c, fiber.Map{"sent": true})
+}
+
 func (h *AdminBillHandler) Delete(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 	id, err := uuid.Parse(c.Params("id"))

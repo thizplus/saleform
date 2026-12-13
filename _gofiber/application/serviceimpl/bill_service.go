@@ -2,12 +2,15 @@ package serviceimpl
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
+	"time"
 
 	"line-sales-api/domain/dto"
 	"line-sales-api/domain/models"
+	"line-sales-api/domain/ports"
 	"line-sales-api/domain/repositories"
 	"line-sales-api/pkg/logger"
 
@@ -15,12 +18,14 @@ import (
 )
 
 type billServiceImpl struct {
-	billRepo repositories.BillUploadRepository
-	repRepo  repositories.SalesRepRepository
+	billRepo      repositories.BillUploadRepository
+	repRepo       repositories.SalesRepRepository
+	configRepo    repositories.AppConfigRepository
+	lineMessenger ports.LineMessenger
 }
 
-func NewBillService(billRepo repositories.BillUploadRepository, repRepo repositories.SalesRepRepository) *billServiceImpl {
-	return &billServiceImpl{billRepo: billRepo, repRepo: repRepo}
+func NewBillService(billRepo repositories.BillUploadRepository, repRepo repositories.SalesRepRepository, configRepo repositories.AppConfigRepository, lineMessenger ports.LineMessenger) *billServiceImpl {
+	return &billServiceImpl{billRepo: billRepo, repRepo: repRepo, configRepo: configRepo, lineMessenger: lineMessenger}
 }
 
 func (s *billServiceImpl) Upload(ctx context.Context, reader io.Reader, fileName string) (*dto.BillUploadResponse, error) {
@@ -230,3 +235,87 @@ func (s *billServiceImpl) ListByMonth(ctx context.Context, year, month int) ([]d
 func (s *billServiceImpl) Delete(ctx context.Context, id uuid.UUID) error {
 	return s.billRepo.Delete(ctx, id)
 }
+
+func (s *billServiceImpl) SendToLINE(ctx context.Context, id uuid.UUID) error {
+	if s.lineMessenger == nil {
+		return fmt.Errorf("LINE messenger not configured")
+	}
+
+	// ดึง group IDs จาก config
+	appConfig, err := s.configRepo.Get(ctx, "daily_summary")
+	if err != nil || appConfig == nil {
+		return fmt.Errorf("ไม่พบ config daily_summary")
+	}
+	var config DailySummaryConfig
+	if err := json.Unmarshal([]byte(appConfig.Value), &config); err != nil {
+		return fmt.Errorf("config ผิดรูปแบบ")
+	}
+	groupIDs := config.ResolvedGroupIDs()
+	if len(groupIDs) == 0 {
+		return fmt.Errorf("ยังไม่ได้ตั้งค่ากลุ่ม LINE — ไปตั้งค่าที่เมนู ตั้งค่าตัวเลือก")
+	}
+
+	// ดึงข้อมูลบิล
+	upload, err := s.billRepo.GetByID(ctx, id)
+	if err != nil {
+		return fmt.Errorf("ไม่พบข้อมูลบิล")
+	}
+
+	// สร้าง message
+	message := s.buildBillMessage(upload)
+
+	// ส่งทุก group
+	var successCount int
+	for _, gid := range groupIDs {
+		if err := s.lineMessenger.PushMessage(ctx, gid, message); err != nil {
+			logger.WarnContext(ctx, "Failed to push bill summary", "group_id", gid, "error", err)
+		} else {
+			successCount++
+		}
+	}
+
+	if successCount == 0 {
+		return fmt.Errorf("ส่งไม่สำเร็จ — ตรวจสอบว่า Bot อยู่ในกลุ่มหรือไม่")
+	}
+
+	// อัปเดต sent_at
+	now := time.Now()
+	_ = s.billRepo.UpdateSentAt(ctx, id, now)
+
+	logger.InfoContext(ctx, "Bill summary sent to LINE", "bill_id", id, "groups", successCount)
+	return nil
+}
+
+func (s *billServiceImpl) buildBillMessage(upload *models.BillUpload) map[string]any {
+	buddhistYear := (upload.BillDate.Year() + 543) % 100
+	thaiMonths := []string{"", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."}
+	monthName := thaiMonths[int(upload.BillDate.Month())]
+
+	var lines []string
+	lines = append(lines, fmt.Sprintf("📊 สรุปยอดบิล %d %s %02d", upload.BillDate.Day(), monthName, buddhistYear))
+	lines = append(lines, "")
+
+	// รายพนักงาน — เรียงตามยอดขายมากสุด
+	for _, item := range upload.Items {
+		name := item.RawName
+		sales := float64(item.SalesAmount) / 100
+		profit := float64(item.Profit) / 100
+
+		lines = append(lines, fmt.Sprintf("👤 %s /%s", name, item.RawCode))
+		lines = append(lines, fmt.Sprintf("   💰 ยอด %s ฿ | กำไร %s ฿ (%.1f%%)", formatMoney(sales), formatMoney(profit), item.ProfitPct))
+	}
+
+	// รวม
+	totalSales := float64(upload.TotalSales) / 100
+	totalProfit := float64(upload.TotalProfit) / 100
+	lines = append(lines, "")
+	lines = append(lines, "─────────────────")
+	lines = append(lines, fmt.Sprintf("💰 รวม: ยอด %s ฿ | กำไร %s ฿ (%.1f%%)", formatMoney(totalSales), formatMoney(totalProfit), upload.ProfitPct))
+
+	return map[string]any{
+		"type": "text",
+		"text": strings.Join(lines, "\n"),
+	}
+}
+
+// formatMoney อยู่ใน message_builder.go แล้ว — ใช้ร่วมกัน

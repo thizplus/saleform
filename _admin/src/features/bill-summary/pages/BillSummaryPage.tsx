@@ -70,6 +70,18 @@ export function BillSummaryPage() {
     e.target.value = ''
   }
 
+  // Send to LINE
+  const sendMutation = useMutation({
+    mutationFn: (id: string) => billService.sendToLINE(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: billKeys.all })
+      toast.success('ส่งสรุปเข้ากลุ่ม LINE แล้ว!')
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : 'ส่งไม่สำเร็จ')
+    },
+  })
+
   // Delete
   const deleteMutation = useMutation({
     mutationFn: (id: string) => billService.delete(id),
@@ -140,6 +152,8 @@ export function BillSummaryPage() {
                 if (confirm('ลบข้อมูลบิลวันนี้?')) deleteMutation.mutate(detail.id)
               }}
               deleting={deleteMutation.isPending}
+              onSend={() => sendMutation.mutate(detail.id)}
+              sending={sendMutation.isPending}
             />
           ) : selectedDate ? (
             <div className="border rounded-lg p-8 text-center space-y-3">
@@ -161,7 +175,7 @@ export function BillSummaryPage() {
   )
 }
 
-function BillDetail({ bill, onDelete, deleting }: { bill: BillUploadResponse; onDelete: () => void; deleting: boolean }) {
+function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillUploadResponse; onDelete: () => void; deleting: boolean; onSend: () => void; sending: boolean }) {
   return (
     <div className="space-y-4">
       {/* Header */}
@@ -178,6 +192,9 @@ function BillDetail({ bill, onDelete, deleting }: { bill: BillUploadResponse; on
           )}
         </div>
         <div className="flex gap-2">
+          <Button size="sm" onClick={onSend} disabled={sending}>
+            <Send className="size-3.5 mr-1" /> {sending ? 'กำลังส่ง...' : 'ส่งเข้ากลุ่ม LINE'}
+          </Button>
           <Button variant="outline" size="sm" onClick={onDelete} disabled={deleting}>
             <Trash2 className="size-3.5 mr-1" /> ลบ
           </Button>

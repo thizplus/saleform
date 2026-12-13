@@ -14,4 +14,5 @@ type BillService interface {
 	GetByID(ctx context.Context, id uuid.UUID) (*dto.BillUploadDetail, error)
 	ListByMonth(ctx context.Context, year, month int) ([]dto.BillUploadSummary, error)
 	Delete(ctx context.Context, id uuid.UUID) error
+	SendToLINE(ctx context.Context, id uuid.UUID) error
 }
