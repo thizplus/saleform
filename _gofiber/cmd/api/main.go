@@ -28,8 +28,8 @@ func main() {
 	// Build DI container
 	container := di.NewContainer(cfg)
 
-	// Scheduler (daily summary cron)
-	sched := scheduler.New(container.AppConfigRepo, container.DailySummaryService)
+	// Scheduler (bill summary auto-send cron)
+	sched := scheduler.New(container.AppConfigRepo, container.BillService, container.BillUploadRepo)
 
 	// Daily summary handler (ต้องสร้างหลัง scheduler เพื่อให้ reload ได้)
 	container.AdminDailySummaryHandler = handlers.NewAdminDailySummaryHandler(

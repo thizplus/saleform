@@ -59,6 +59,8 @@ type Container struct {
 
 	// Services exposed for scheduler
 	DailySummaryService *serviceimpl.DailySummaryService
+	BillService         services.BillService
+	BillUploadRepo      repositories.BillUploadRepository
 	AppConfigRepo       repositories.AppConfigRepository
 }
 
@@ -120,6 +122,8 @@ func NewContainer(cfg *config.Config) *Container {
 	customerService := serviceimpl.NewCustomerService(repos.customer)
 	c.AdminCustomerHandler = handlers.NewAdminCustomerHandler(customerService)
 	billService := serviceimpl.NewBillService(repos.billUpload, repos.salesRep, repos.appConfig, lineMessenger)
+	c.BillService = billService
+	c.BillUploadRepo = repos.billUpload
 	c.AdminBillHandler = handlers.NewAdminBillHandler(billService)
 	c.AdminExportHandler = handlers.NewAdminExportHandler(c.SiteService)
 

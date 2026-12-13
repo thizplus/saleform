@@ -10,29 +10,32 @@ import (
 
 	"line-sales-api/application/serviceimpl"
 	"line-sales-api/domain/repositories"
+	"line-sales-api/domain/services"
 
 	"github.com/robfig/cron/v3"
 )
 
 const configKey = "daily_summary_config"
 
-// Scheduler จัดการ cron jobs สำหรับ daily summary
+// Scheduler จัดการ cron jobs สำหรับ bill summary auto-send
 type Scheduler struct {
 	cron           *cron.Cron
 	configRepo     repositories.AppConfigRepository
-	summaryService *serviceimpl.DailySummaryService
+	billService    services.BillService
+	billUploadRepo repositories.BillUploadRepository
 	mu             sync.Mutex
 	entryID        cron.EntryID
 }
 
-func New(configRepo repositories.AppConfigRepository, summaryService *serviceimpl.DailySummaryService) *Scheduler {
+func New(configRepo repositories.AppConfigRepository, billService services.BillService, billUploadRepo repositories.BillUploadRepository) *Scheduler {
 	loc, _ := time.LoadLocation("Asia/Bangkok")
 	c := cron.New(cron.WithLocation(loc))
 
 	return &Scheduler{
 		cron:           c,
 		configRepo:     configRepo,
-		summaryService: summaryService,
+		billService:    billService,
+		billUploadRepo: billUploadRepo,
 	}
 }
 
@@ -62,20 +65,20 @@ func (s *Scheduler) Reload() {
 
 	cfg := s.loadConfig()
 	if cfg == nil || !cfg.Enabled || cfg.Time == "" {
-		slog.Info("Daily summary disabled or not configured")
+		slog.Info("Bill summary auto-send disabled or not configured")
 		return
 	}
 
 	groupIDs := cfg.ResolvedGroupIDs()
 	if len(groupIDs) == 0 {
-		slog.Info("Daily summary has no group IDs configured")
+		slog.Info("Bill summary has no group IDs configured")
 		return
 	}
 
 	// Parse time "HH:MM" → cron expression "MM HH * * *"
 	var hour, minute int
 	if _, err := fmt.Sscanf(cfg.Time, "%d:%d", &hour, &minute); err != nil {
-		slog.Error("Invalid daily summary time format", "time", cfg.Time, "error", err)
+		slog.Error("Invalid bill summary time format", "time", cfg.Time, "error", err)
 		return
 	}
 
@@ -84,18 +87,32 @@ func (s *Scheduler) Reload() {
 	id, err := s.cron.AddFunc(cronExpr, func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		slog.Info("Running daily summary push", "group_count", len(groupIDs))
-		if err := s.summaryService.SendDailySummary(ctx, groupIDs); err != nil {
-			slog.Error("Daily summary push failed", "error", err)
+
+		loc, _ := time.LoadLocation("Asia/Bangkok")
+		today := time.Now().In(loc)
+		todayDate := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, time.UTC)
+
+		// ดึง bill upload ของวันนี้ที่ยังไม่ส่ง
+		upload, err := s.billUploadRepo.GetUnsent(ctx, todayDate)
+		if err != nil || upload == nil {
+			slog.Info("No unsent bill upload for today, skipping auto-send")
+			return
+		}
+
+		slog.Info("Auto-sending bill summary", "bill_id", upload.ID, "date", todayDate)
+		if err := s.billService.SendToLINE(ctx, upload.ID); err != nil {
+			slog.Error("Bill summary auto-send failed", "error", err)
+		} else {
+			slog.Info("Bill summary auto-sent successfully", "bill_id", upload.ID)
 		}
 	})
 	if err != nil {
-		slog.Error("Failed to schedule daily summary", "error", err, "cron", cronExpr)
+		slog.Error("Failed to schedule bill summary", "error", err, "cron", cronExpr)
 		return
 	}
 
 	s.entryID = id
-	slog.Info("Daily summary scheduled", "time", cfg.Time, "cron", cronExpr, "group_count", len(groupIDs))
+	slog.Info("Bill summary scheduled", "time", cfg.Time, "cron", cronExpr, "group_count", len(groupIDs))
 }
 
 func (s *Scheduler) loadConfig() *serviceimpl.DailySummaryConfig {
