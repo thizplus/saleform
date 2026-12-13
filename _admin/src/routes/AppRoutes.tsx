@@ -14,7 +14,7 @@ import { UsersPage } from '@/features/users'
 import { ContactsPage } from '@/features/contacts'
 import { CustomersPage } from '@/features/customers'
 import { CheckInsPage } from '@/features/checkins'
-import { DailySummarySettingsPage } from '@/features/settings'
+import { BillSummaryPage } from '@/features/bill-summary'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated)
@@ -47,7 +47,7 @@ export function AppRoutes() {
         <Route path="/options" element={<OptionsPage />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/check-ins" element={<CheckInsPage />} />
-        <Route path="/daily-summary" element={<DailySummarySettingsPage />} />
+        <Route path="/daily-summary" element={<BillSummaryPage />} />
       </Route>
     </Routes>
   )

@@ -33,7 +33,11 @@ export const ADMIN_ROUTES = {
   CHECK_INS: `${API_BASE}/admin/check-ins`,
   CHECK_INS_SUMMARY: `${API_BASE}/admin/check-ins/summary`,
   CHECK_INS_REP: (repId: string) => `${API_BASE}/admin/check-ins/summary/${repId}`,
-  // Daily summary
+  // Daily summary (settings)
   DAILY_SUMMARY: `${API_BASE}/admin/daily-summary`,
   DAILY_SUMMARY_TEST: `${API_BASE}/admin/daily-summary/test`,
+  // Bill summary
+  BILL_SUMMARY: `${API_BASE}/admin/bill-summary`,
+  BILL_SUMMARY_UPLOAD: `${API_BASE}/admin/bill-summary/upload`,
+  BILL_SUMMARY_BY_ID: (id: string) => `${API_BASE}/admin/bill-summary/${id}`,
 } as const

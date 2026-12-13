@@ -1,0 +1,254 @@
+import { useState, useRef, useMemo } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Upload, Trash2, Send, FileText, Check, CircleAlert } from 'lucide-react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Calendar } from '@/components/ui/calendar'
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from '@/components/ui/table'
+import { PageHeader, Empty } from '@/components/shared'
+import { useBillsByMonth, useBillDetail, billKeys } from '../hooks'
+import { billService, type BillUploadResponse } from '../service'
+
+function fmt(n: number) {
+  return n.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+}
+
+export function BillSummaryPage() {
+  const queryClient = useQueryClient()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const today = new Date()
+
+  const [month, setMonth] = useState(today)
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(today)
+  const [selectedBillId, setSelectedBillId] = useState<string | null>(null)
+
+  const year = month.getFullYear()
+  const monthNum = month.getMonth() + 1
+
+  const { data: bills } = useBillsByMonth(year, monthNum)
+  const { data: detail } = useBillDetail(selectedBillId)
+
+  // สร้าง map วันที่ → bill สำหรับปฏิทิน
+  const billMap = useMemo(() => {
+    const m = new Map<string, typeof bills extends (infer T)[] | undefined ? T : never>()
+    for (const b of bills ?? []) m.set(b.billDate, b)
+    return m
+  }, [bills])
+
+  // เมื่อเลือกวันในปฏิทิน
+  function handleDateSelect(date: Date | undefined) {
+    setSelectedDate(date)
+    if (date) {
+      const key = toDateKey(date)
+      const bill = billMap.get(key)
+      setSelectedBillId(bill?.id ?? null)
+    } else {
+      setSelectedBillId(null)
+    }
+  }
+
+  // Upload TXT
+  const uploadMutation = useMutation({
+    mutationFn: (file: File) => billService.upload(file),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: billKeys.all })
+      setSelectedBillId(result.id)
+      toast.success(`อัปโหลดสำเร็จ — ${result.itemCount} พนักงาน, ยอดรวม ${fmt(result.totalSales)} ฿`)
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : 'อัปโหลดไม่สำเร็จ')
+    },
+  })
+
+  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    uploadMutation.mutate(file)
+    e.target.value = ''
+  }
+
+  // Delete
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => billService.delete(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: billKeys.all })
+      setSelectedBillId(null)
+      toast.success('ลบแล้ว')
+    },
+    onError: () => toast.error('ลบไม่สำเร็จ'),
+  })
+
+  // วันที่มีข้อมูลใน calendar — ใส่ modifier
+  const uploadedDates = (bills ?? []).map((b) => new Date(b.billDate + 'T00:00:00'))
+  const sentDates = (bills ?? []).filter((b) => b.sentAt).map((b) => new Date(b.billDate + 'T00:00:00'))
+
+  return (
+    <>
+      <PageHeader title="สรุปยอดบิล" description="อัปโหลดไฟล์ TXT จาก Express → ดูยอดรายพนักงาน → ส่งสรุปเข้ากลุ่ม LINE" />
+
+      <div className="flex flex-col lg:flex-row gap-6">
+        {/* ซ้าย: ปฏิทิน + Upload */}
+        <div className="shrink-0 space-y-4">
+          <div className="border rounded-lg p-3">
+            <Calendar
+              mode="single"
+              selected={selectedDate}
+              onSelect={handleDateSelect}
+              month={month}
+              onMonthChange={setMonth}
+              modifiers={{
+                uploaded: uploadedDates,
+                sent: sentDates,
+              }}
+              modifiersClassNames={{
+                uploaded: '[&_button]:bg-primary/15 [&_button]:text-primary [&_button]:font-bold',
+                sent: '[&_button]:bg-green-100 [&_button]:text-green-700 [&_button]:font-bold dark:[&_button]:bg-green-900/30 dark:[&_button]:text-green-400',
+              }}
+            />
+            <div className="flex gap-3 text-xs text-muted-foreground mt-2 px-1">
+              <span className="flex items-center gap-1"><span className="size-2.5 rounded-full bg-primary/30" /> อัปโหลดแล้ว</span>
+              <span className="flex items-center gap-1"><span className="size-2.5 rounded-full bg-green-500/30" /> ส่ง LINE แล้ว</span>
+            </div>
+          </div>
+
+          {/* Upload zone */}
+          <div className="border-2 border-dashed rounded-lg p-4 text-center space-y-2">
+            <input ref={fileRef} type="file" accept=".txt,.TXT" className="hidden" onChange={handleFileChange} />
+            <FileText className="size-8 mx-auto text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">อัปโหลดไฟล์ TXT จาก Express</p>
+            <Button
+              variant="outline"
+              onClick={() => fileRef.current?.click()}
+              disabled={uploadMutation.isPending}
+            >
+              {uploadMutation.isPending ? 'กำลังอัปโหลด...' : (
+                <><Upload className="size-4 mr-1.5" /> เลือกไฟล์</>
+              )}
+            </Button>
+          </div>
+        </div>
+
+        {/* ขวา: รายละเอียด */}
+        <div className="flex-1 min-w-0">
+          {selectedBillId && detail ? (
+            <BillDetail
+              bill={detail}
+              onDelete={() => {
+                if (confirm('ลบข้อมูลบิลวันนี้?')) deleteMutation.mutate(detail.id)
+              }}
+              deleting={deleteMutation.isPending}
+            />
+          ) : selectedDate ? (
+            <div className="border rounded-lg p-8 text-center space-y-3">
+              <Empty>
+                <p>ยังไม่มีข้อมูลบิลวันที่ {selectedDate.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })}</p>
+                <Button variant="outline" className="mt-2" onClick={() => fileRef.current?.click()}>
+                  <Upload className="size-4 mr-1.5" /> อัปโหลดไฟล์
+                </Button>
+              </Empty>
+            </div>
+          ) : (
+            <div className="border rounded-lg p-8 text-center">
+              <Empty>เลือกวันที่ในปฏิทิน</Empty>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}
+
+function BillDetail({ bill, onDelete, deleting }: { bill: BillUploadResponse; onDelete: () => void; deleting: boolean }) {
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex items-start justify-between">
+        <div>
+          <h2 className="text-base font-bold">
+            {new Date(bill.billDate + 'T00:00:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })}
+          </h2>
+          <p className="text-xs text-muted-foreground">ไฟล์: {bill.fileName}</p>
+          {bill.sentAt && (
+            <Badge variant="secondary" className="mt-1 text-xs gap-1 text-green-600">
+              <Check className="size-3" /> ส่ง LINE แล้ว
+            </Badge>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={onDelete} disabled={deleting}>
+            <Trash2 className="size-3.5 mr-1" /> ลบ
+          </Button>
+        </div>
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="border rounded-lg p-3 text-center">
+          <div className="text-lg font-bold num">{fmt(bill.totalSales)}</div>
+          <div className="text-xs text-muted-foreground">ยอดขาย (฿)</div>
+        </div>
+        <div className="border rounded-lg p-3 text-center">
+          <div className="text-lg font-bold num">{fmt(bill.totalProfit)}</div>
+          <div className="text-xs text-muted-foreground">กำไร (฿)</div>
+        </div>
+        <div className="border rounded-lg p-3 text-center">
+          <div className="text-lg font-bold num">{bill.profitPct.toFixed(1)}%</div>
+          <div className="text-xs text-muted-foreground">%กำไร</div>
+        </div>
+      </div>
+
+      {/* Items table */}
+      <div className="border rounded-lg overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>พนักงาน</TableHead>
+              <TableHead className="text-right">ยอดขาย</TableHead>
+              <TableHead className="text-right">ต้นทุน</TableHead>
+              <TableHead className="text-right">กำไร</TableHead>
+              <TableHead className="text-right">%กำไร</TableHead>
+              <TableHead className="w-10">Match</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {bill.items.map((item) => (
+              <TableRow key={item.id}>
+                <TableCell>
+                  <div className="font-medium">{item.repNickname}</div>
+                  <div className="text-xs text-muted-foreground">/{item.rawCode}</div>
+                </TableCell>
+                <TableCell className="text-right num">{fmt(item.salesAmount)}</TableCell>
+                <TableCell className="text-right num">{fmt(item.cost)}</TableCell>
+                <TableCell className="text-right num font-medium">{fmt(item.profit)}</TableCell>
+                <TableCell className="text-right num">{item.profitPct.toFixed(1)}%</TableCell>
+                <TableCell className="text-center">
+                  {item.matchedRepId ? (
+                    <Check className="size-4 text-green-600 mx-auto" />
+                  ) : (
+                    <CircleAlert className="size-4 text-amber-500 mx-auto" />
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+            {/* Total row */}
+            <TableRow className="font-bold bg-muted/50">
+              <TableCell>รวม ({bill.itemCount} คน)</TableCell>
+              <TableCell className="text-right num">{fmt(bill.totalSales)}</TableCell>
+              <TableCell className="text-right num">{fmt(bill.totalCost)}</TableCell>
+              <TableCell className="text-right num">{fmt(bill.totalProfit)}</TableCell>
+              <TableCell className="text-right num">{bill.profitPct.toFixed(1)}%</TableCell>
+              <TableCell />
+            </TableRow>
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}
+
+function toDateKey(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
