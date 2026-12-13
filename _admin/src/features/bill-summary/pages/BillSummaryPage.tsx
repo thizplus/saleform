@@ -123,8 +123,8 @@ export function BillSummaryPage() {
                 sent: sentDates,
               }}
               modifiersClassNames={{
-                uploaded: '[&_button]:bg-primary/15 [&_button]:text-primary [&_button]:font-bold',
-                sent: '[&_button]:bg-green-100 [&_button]:text-green-700 [&_button]:font-bold dark:[&_button]:bg-green-900/30 dark:[&_button]:text-green-400',
+                uploaded: '[&_button]:ring-2 [&_button]:ring-primary/50 [&_button]:text-primary [&_button]:font-bold',
+                sent: '[&_button]:ring-2 [&_button]:ring-green-500 [&_button]:text-green-700 [&_button]:font-bold dark:[&_button]:text-green-400',
               }}
             />
             <div className="flex gap-3 text-xs text-muted-foreground mt-2 px-1">
