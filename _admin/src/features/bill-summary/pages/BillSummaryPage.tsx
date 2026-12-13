@@ -1,14 +1,19 @@
-import { useState, useRef, useMemo } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Upload, Trash2, Send, FileText, Check, CircleAlert } from 'lucide-react'
+import { useState, useRef, useMemo, useEffect } from 'react'
+import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
+import { Upload, Trash2, Send, FileText, Check, CircleAlert, Settings } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import { Calendar } from '@/components/ui/calendar'
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
 import { PageHeader, Empty } from '@/components/shared'
+import { apiClient } from '@/lib/api-client'
+import { ADMIN_ROUTES } from '@/constants/api-routes'
 import { useBillsByMonth, useBillDetail, billKeys } from '../hooks'
 import { billService, type BillUploadResponse } from '../service'
 
@@ -100,6 +105,8 @@ export function BillSummaryPage() {
   return (
     <>
       <PageHeader title="สรุปยอดบิล" description="อัปโหลดไฟล์ TXT จาก Express → ดูยอดรายพนักงาน → ส่งสรุปเข้ากลุ่ม LINE" />
+
+      <BillSettings />
 
       <div className="flex flex-col lg:flex-row gap-6">
         {/* ซ้าย: ปฏิทิน + Upload */}
@@ -268,4 +275,142 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
 
 function toDateKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// ─── Settings Section ───
+
+interface DailySummaryConfig {
+  enabled: boolean
+  time: string
+  groupIds: string[]
+}
+
+interface LineGroup {
+  id: string
+  groupId: string
+  groupName: string
+}
+
+function BillSettings() {
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+
+  const { data: config } = useQuery({
+    queryKey: ['daily-summary-config'],
+    queryFn: async () => {
+      const res = await apiClient.get<{ data: DailySummaryConfig }>(ADMIN_ROUTES.DAILY_SUMMARY)
+      return res.data.data
+    },
+  })
+
+  const { data: groups } = useQuery({
+    queryKey: ['line-groups'],
+    queryFn: async () => {
+      const res = await apiClient.get<{ data: LineGroup[] }>(ADMIN_ROUTES.GROUPS)
+      return res.data.data
+    },
+    enabled: open,
+  })
+
+  const [enabled, setEnabled] = useState(false)
+  const [time, setTime] = useState('18:00')
+  const [groupIds, setGroupIds] = useState<string[]>([])
+
+  useEffect(() => {
+    if (config) {
+      setEnabled(config.enabled)
+      setTime(config.time || '18:00')
+      setGroupIds(config.groupIds?.length ? config.groupIds : [])
+    }
+  }, [config])
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      await apiClient.put(ADMIN_ROUTES.DAILY_SUMMARY, { enabled, time, groupIds })
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['daily-summary-config'] })
+      toast.success('บันทึกการตั้งค่าแล้ว')
+    },
+    onError: () => toast.error('บันทึกไม่สำเร็จ'),
+  })
+
+  function toggleGroup(gid: string) {
+    setGroupIds((prev) =>
+      prev.includes(gid) ? prev.filter((id) => id !== gid) : [...prev, gid]
+    )
+  }
+
+  const selectedCount = groupIds.length
+  const statusText = config
+    ? config.enabled
+      ? `เปิดอยู่ — ส่ง ${config.time} น. | ${selectedCount} กลุ่ม`
+      : 'ปิดอยู่'
+    : 'กำลังโหลด...'
+
+  return (
+    <div className="border rounded-lg">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="w-full flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors"
+      >
+        <div className="flex items-center gap-2">
+          <Settings className="size-4 text-muted-foreground" />
+          <span className="text-sm font-medium">ตั้งค่าส่ง LINE อัตโนมัติ</span>
+        </div>
+        <span className="text-xs text-muted-foreground">{statusText}</span>
+      </button>
+
+      {open && (
+        <div className="border-t px-4 py-4 space-y-4 max-w-lg">
+          {/* เปิด/ปิด */}
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium">ส่งอัตโนมัติ</p>
+              <p className="text-xs text-muted-foreground">ส่งสรุปบิลเข้ากลุ่มตามเวลา</p>
+            </div>
+            <Switch checked={enabled} onCheckedChange={setEnabled} />
+          </div>
+
+          {/* เวลา */}
+          <div className="space-y-1">
+            <Label className="text-sm">เวลาส่ง</Label>
+            <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-32" />
+          </div>
+
+          {/* กลุ่ม LINE */}
+          <div className="space-y-2">
+            <Label className="text-sm">กลุ่ม LINE ({selectedCount} กลุ่ม)</Label>
+            {groups && groups.length > 0 ? (
+              <div className="rounded-lg border divide-y max-h-48 overflow-y-auto">
+                {groups.map((g) => (
+                  <label
+                    key={g.groupId}
+                    className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-muted/50"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={groupIds.includes(g.groupId)}
+                      onChange={() => toggleGroup(g.groupId)}
+                      className="size-4 rounded border-input accent-primary"
+                    />
+                    <span className="text-sm truncate">{g.groupName || g.groupId}</span>
+                  </label>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                ยังไม่มีกลุ่ม — เชิญ Bot เข้ากลุ่ม LINE แล้วส่งข้อความ 1 ครั้ง
+              </p>
+            )}
+          </div>
+
+          <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} size="sm">
+            {saveMutation.isPending ? 'กำลังบันทึก...' : 'บันทึกการตั้งค่า'}
+          </Button>
+        </div>
+      )}
+    </div>
+  )
 }
