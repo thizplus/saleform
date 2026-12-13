@@ -24,6 +24,7 @@ type Handlers struct {
 	AdminUser      *handlers.AdminUserHandler
 	AdminContact   *handlers.AdminContactHandler
 	AdminCustomer  *handlers.AdminCustomerHandler
+	AdminBill      *handlers.AdminBillHandler
 	AdminExport    *handlers.AdminExportHandler
 	AdminCheckIn        *handlers.AdminCheckInHandler
 	AdminDailySummary   *handlers.AdminDailySummaryHandler
@@ -106,6 +107,12 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	admin.Get("/customers", h.AdminCustomer.ListCustomers)
 	admin.Get("/customers/stats", h.AdminCustomer.GetStats)
 	admin.Post("/customers/import", h.AdminCustomer.ImportXLSX)
+
+	// Bill summary
+	admin.Get("/bill-summary", h.AdminBill.ListByMonth)
+	admin.Post("/bill-summary/upload", h.AdminBill.Upload)
+	admin.Get("/bill-summary/:id", h.AdminBill.GetByID)
+	admin.Delete("/bill-summary/:id", h.AdminBill.Delete)
 
 	// Export
 	admin.Get("/export/sites", h.AdminExport.ExportSites)

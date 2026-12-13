@@ -52,6 +52,7 @@ type Container struct {
 	AdminCheckInHandler        *handlers.AdminCheckInHandler
 	AdminContactHandler        *handlers.AdminContactHandler
 	AdminCustomerHandler       *handlers.AdminCustomerHandler
+	AdminBillHandler           *handlers.AdminBillHandler
 	AdminDailySummaryHandler   *handlers.AdminDailySummaryHandler
 	LIFFCheckInHandler         *handlers.LIFFCheckInHandler
 	StatusChecker              *middleware.StatusChecker
@@ -118,6 +119,8 @@ func NewContainer(cfg *config.Config) *Container {
 	c.AdminContactHandler = handlers.NewAdminContactHandler(contactService)
 	customerService := serviceimpl.NewCustomerService(repos.customer)
 	c.AdminCustomerHandler = handlers.NewAdminCustomerHandler(customerService)
+	billService := serviceimpl.NewBillService(repos.billUpload, repos.salesRep)
+	c.AdminBillHandler = handlers.NewAdminBillHandler(billService)
 	c.AdminExportHandler = handlers.NewAdminExportHandler(c.SiteService)
 
 	checkInService := serviceimpl.NewCheckInService(repos.checkIn, repos.salesRep, repos.lineEvent, lineMessenger, cfg.R2.PublicURL)

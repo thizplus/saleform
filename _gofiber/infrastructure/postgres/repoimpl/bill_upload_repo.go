@@ -1,0 +1,67 @@
+package repoimpl
+
+import (
+	"context"
+	"time"
+
+	"line-sales-api/domain/models"
+	"line-sales-api/infrastructure/postgres"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+type billUploadRepository struct {
+	db *gorm.DB
+}
+
+func NewBillUploadRepository(db *gorm.DB) *billUploadRepository {
+	return &billUploadRepository{db: db}
+}
+
+func (r *billUploadRepository) Create(ctx context.Context, upload *models.BillUpload) error {
+	return postgres.GetDB(ctx, r.db).Create(upload).Error
+}
+
+func (r *billUploadRepository) GetByID(ctx context.Context, id uuid.UUID) (*models.BillUpload, error) {
+	var upload models.BillUpload
+	err := postgres.GetDB(ctx, r.db).Preload("Items").First(&upload, id).Error
+	return &upload, err
+}
+
+func (r *billUploadRepository) GetByDate(ctx context.Context, date time.Time) (*models.BillUpload, error) {
+	var upload models.BillUpload
+	err := postgres.GetDB(ctx, r.db).Preload("Items").Where("bill_date = ?", date).First(&upload).Error
+	return &upload, err
+}
+
+func (r *billUploadRepository) ListByMonth(ctx context.Context, year int, month int) ([]models.BillUpload, error) {
+	start := time.Date(year, time.Month(month), 1, 0, 0, 0, 0, time.UTC)
+	end := start.AddDate(0, 1, 0)
+
+	var uploads []models.BillUpload
+	err := postgres.GetDB(ctx, r.db).
+		Where("bill_date >= ? AND bill_date < ?", start, end).
+		Order("bill_date ASC").
+		Find(&uploads).Error
+	return uploads, err
+}
+
+func (r *billUploadRepository) Delete(ctx context.Context, id uuid.UUID) error {
+	db := postgres.GetDB(ctx, r.db)
+	// ลบ items ก่อน
+	db.Where("bill_upload_id = ?", id).Delete(&models.BillItem{})
+	return db.Delete(&models.BillUpload{}, id).Error
+}
+
+func (r *billUploadRepository) UpdateSentAt(ctx context.Context, id uuid.UUID, sentAt time.Time) error {
+	return postgres.GetDB(ctx, r.db).Model(&models.BillUpload{}).Where("id = ?", id).Update("sent_at", sentAt).Error
+}
+
+func (r *billUploadRepository) GetUnsent(ctx context.Context, date time.Time) (*models.BillUpload, error) {
+	var upload models.BillUpload
+	err := postgres.GetDB(ctx, r.db).Preload("Items").
+		Where("bill_date = ? AND sent_at IS NULL", date).
+		First(&upload).Error
+	return &upload, err
+}

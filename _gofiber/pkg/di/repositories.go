@@ -22,6 +22,7 @@ type repositorySet struct {
 	analytics       repositories.AnalyticsRepository
 	checkIn         repositories.CheckInRepository
 	customer        repositories.CustomerRepository
+	billUpload      repositories.BillUploadRepository
 }
 
 func newRepositories(db *gorm.DB) *repositorySet {
@@ -40,5 +41,6 @@ func newRepositories(db *gorm.DB) *repositorySet {
 		analytics:       repoimpl.NewAnalyticsRepository(db),
 		checkIn:         repoimpl.NewCheckInRepository(db),
 		customer:        repoimpl.NewCustomerRepository(db),
+		billUpload:      repoimpl.NewBillUploadRepository(db),
 	}
 }
