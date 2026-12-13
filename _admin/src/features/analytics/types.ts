@@ -110,6 +110,7 @@ export interface RepBrief {
   role: string
   pictureUrl: string
   status: 'active' | 'pending' | 'inactive'
+  isAdmin: boolean
   createdAt: string
 }
 

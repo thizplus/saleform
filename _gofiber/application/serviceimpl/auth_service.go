@@ -152,7 +152,8 @@ func (s *authServiceImpl) LIFFAuth(ctx context.Context, req *dto.LIFFAuthRequest
 	}
 
 	return &dto.LIFFAuthResponse{
-		Token: token,
+		Token:   token,
+		IsAdmin: rep.IsAdmin,
 		Profile: dto.RepProfile{
 			ID:          rep.ID.String(),
 			DisplayName: rep.DisplayName,

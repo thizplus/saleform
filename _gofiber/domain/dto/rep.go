@@ -12,6 +12,7 @@ type RepResponse struct {
 	Area         string    `json:"area"`
 	Role         string    `json:"role"`
 	Status       string    `json:"status"`
+	IsAdmin      bool      `json:"isAdmin"`
 	CreatedAt    time.Time `json:"createdAt"`
 }
 
@@ -21,4 +22,5 @@ type UpdateRepRequest struct {
 	Area         *string `json:"area"`
 	Role         *string `json:"role"`
 	Status       *string `json:"status"`
+	IsAdmin      *bool   `json:"isAdmin"`
 }

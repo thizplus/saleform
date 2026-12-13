@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, MoreHorizontal, X } from 'lucide-react'
+import { Check, MoreHorizontal, Shield, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { OutcomeBar, RepAvatar } from '@/components/shared'
@@ -59,6 +59,11 @@ export function RepCard({ rep, index, analytics }: Props) {
               {rep.area ? rep.area : 'ยังไม่กำหนดพื้นที่'}
               {rep.role === 'surveyor' && (
                 <span className="ml-1.5 inline-block rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">สำรวจ</span>
+              )}
+              {rep.isAdmin && (
+                <span className="ml-1.5 inline-flex items-center gap-0.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+                  <Shield className="size-2.5" />แอดมิน LIFF
+                </span>
               )}
             </div>
           </div>

@@ -10,4 +10,5 @@ type SalesRep struct {
 	Area         string // พื้นที่รับผิดชอบ
 	Role         string `gorm:"not null;default:'sales'"` // sales, surveyor
 	Status       string `gorm:"not null;default:'active'"` // active, inactive, pending
+	IsAdmin      bool   `gorm:"not null;default:false"`    // LIFF admin mode
 }

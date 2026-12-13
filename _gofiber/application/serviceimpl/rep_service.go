@@ -40,6 +40,7 @@ func (s *repServiceImpl) List(ctx context.Context) ([]dto.RepResponse, error) {
 			Area:         r.Area,
 			Role:         role,
 			Status:       r.Status,
+			IsAdmin:      r.IsAdmin,
 			CreatedAt:    r.CreatedAt,
 		})
 	}
@@ -66,6 +67,9 @@ func (s *repServiceImpl) Update(ctx context.Context, id uuid.UUID, req *dto.Upda
 	}
 	if req.Status != nil {
 		rep.Status = *req.Status
+	}
+	if req.IsAdmin != nil {
+		rep.IsAdmin = *req.IsAdmin
 	}
 
 	return s.repRepo.Update(ctx, rep)

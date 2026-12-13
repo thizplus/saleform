@@ -10,6 +10,7 @@ import {
 import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import type { RepBrief } from '@/features/analytics'
 import { useUpdateRep, useAmphoeOptions } from '../hooks'
 
@@ -28,6 +29,7 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
   const [employeeCode, setEmployeeCode] = React.useState('')
   const [area, setArea] = React.useState('')
   const [role, setRole] = React.useState('sales')
+  const [isAdmin, setIsAdmin] = React.useState(false)
 
   // Reset form เมื่อเปิด dialog
   React.useEffect(() => {
@@ -36,6 +38,7 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
       setEmployeeCode(rep.employeeCode || '')
       setArea(rep.area || '')
       setRole(rep.role || 'sales')
+      setIsAdmin(rep.isAdmin || false)
     }
   }, [open, rep])
 
@@ -46,8 +49,8 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
     if (!canSubmit) return
 
     const data = isApprove
-      ? { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role, status: 'active' }
-      : { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role }
+      ? { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role, status: 'active', isAdmin }
+      : { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role, isAdmin }
 
     updateRep.mutate(
       { id: rep.id, data },
@@ -124,6 +127,15 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
                 <SelectItem value="surveyor">สำรวจ (Surveyor)</SelectItem>
               </SelectContent>
             </Select>
+          </div>
+
+          {/* Admin LIFF */}
+          <div className="flex items-center justify-between rounded-lg border p-3">
+            <div>
+              <Label htmlFor="rep-admin" className="text-sm font-medium">แอดมิน LIFF</Label>
+              <p className="text-xs text-muted-foreground">เห็นทุกใบงาน + แก้ไขได้ทั้งหมด</p>
+            </div>
+            <Switch id="rep-admin" checked={isAdmin} onCheckedChange={setIsAdmin} />
           </div>
 
           {/* Area - Amphoe chips */}
