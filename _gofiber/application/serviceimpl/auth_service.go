@@ -141,10 +141,13 @@ func (s *authServiceImpl) LIFFAuth(ctx context.Context, req *dto.LIFFAuthRequest
 	// Count sites for dashboard
 	counts := s.countSites(ctx, rep.ID)
 
-	// Generate JWT — ใช้ role จาก DB (default "sales")
+	// Generate JWT — admin ใน LIFF ใช้ role "admin"
 	jwtRole := rep.Role
 	if jwtRole == "" {
 		jwtRole = "sales"
+	}
+	if rep.IsAdmin {
+		jwtRole = "admin"
 	}
 	token, err := s.generateJWT(rep.ID.String(), jwtRole)
 	if err != nil {
