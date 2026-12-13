@@ -3,8 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import { Search, Phone, ExternalLink, Star } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Pagination, PaginationContent, PaginationItem, PaginationLink,
+  PaginationNext, PaginationPrevious, PaginationEllipsis,
+} from '@/components/ui/pagination'
 import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '@/components/ui/select'
@@ -14,6 +17,7 @@ import {
 import { PageHeader, Empty } from '@/components/shared'
 import { formatPhone, formatThaiDate } from '@/lib/format-th'
 import { useReps } from '@/features/analytics'
+import { Button } from '@/components/ui/button'
 import { useContacts, type ContactListParams } from '../hooks'
 
 export function ContactsPage() {
@@ -147,18 +151,75 @@ export function ContactsPage() {
 
       {/* Pagination */}
       {meta && meta.total > meta.limit && (
-        <div className="flex items-center justify-between text-sm text-muted-foreground">
-          <span>แสดง {contacts.length} จาก {meta.total} รายการ</span>
-          <div className="flex gap-1">
-            <Button variant="outline" size="sm" disabled={meta.page <= 1} onClick={() => handlePage(meta.page - 1)}>
-              ก่อนหน้า
-            </Button>
-            <Button variant="outline" size="sm" disabled={!meta.total || meta.page * meta.limit >= meta.total} onClick={() => handlePage(meta.page + 1)}>
-              ถัดไป
-            </Button>
-          </div>
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">
+            แสดง {(meta.page - 1) * meta.limit + 1}-{Math.min(meta.page * meta.limit, meta.total)} จาก {meta.total} รายการ
+          </span>
+          <ContactPagination
+            page={meta.page}
+            totalPages={Math.ceil(meta.total / meta.limit)}
+            onPageChange={handlePage}
+          />
         </div>
       )}
     </>
+  )
+}
+
+/** Pagination ใช้ shadcn/ui */
+function ContactPagination({ page, totalPages, onPageChange }: { page: number; totalPages: number; onPageChange: (p: number) => void }) {
+  // สร้างช่วงหน้าที่จะแสดง
+  function getPageNumbers() {
+    const pages: (number | 'ellipsis')[] = []
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i)
+    } else {
+      pages.push(1)
+      if (page > 3) pages.push('ellipsis')
+      for (let i = Math.max(2, page - 1); i <= Math.min(totalPages - 1, page + 1); i++) {
+        pages.push(i)
+      }
+      if (page < totalPages - 2) pages.push('ellipsis')
+      pages.push(totalPages)
+    }
+    return pages
+  }
+
+  return (
+    <Pagination>
+      <PaginationContent>
+        <PaginationItem>
+          <PaginationPrevious
+            text="ก่อนหน้า"
+            onClick={(e) => { e.preventDefault(); if (page > 1) onPageChange(page - 1) }}
+            className={page <= 1 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+          />
+        </PaginationItem>
+        {getPageNumbers().map((p, i) =>
+          p === 'ellipsis' ? (
+            <PaginationItem key={`e${i}`}>
+              <PaginationEllipsis />
+            </PaginationItem>
+          ) : (
+            <PaginationItem key={p}>
+              <PaginationLink
+                isActive={p === page}
+                onClick={(e) => { e.preventDefault(); onPageChange(p) }}
+                className="cursor-pointer"
+              >
+                {p}
+              </PaginationLink>
+            </PaginationItem>
+          ),
+        )}
+        <PaginationItem>
+          <PaginationNext
+            text="ถัดไป"
+            onClick={(e) => { e.preventDefault(); if (page < totalPages) onPageChange(page + 1) }}
+            className={page >= totalPages ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+          />
+        </PaginationItem>
+      </PaginationContent>
+    </Pagination>
   )
 }
