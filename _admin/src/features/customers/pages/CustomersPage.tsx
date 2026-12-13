@@ -1,4 +1,5 @@
-import { useState, useRef } from 'react'
+import { useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Search, Upload, Phone, FileSpreadsheet } from 'lucide-react'
 import { toast } from 'sonner'
@@ -24,8 +25,24 @@ import { customerService } from '../service'
 export function CustomersPage() {
   const queryClient = useQueryClient()
   const fileRef = useRef<HTMLInputElement>(null)
-  const [params, setParams] = useState<CustomerListParams>({ page: 1, limit: 50 })
-  const [search, setSearch] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const params: CustomerListParams = {
+    q: searchParams.get('q') || undefined,
+    repCode: searchParams.get('repCode') || undefined,
+    page: Number(searchParams.get('page')) || 1,
+    limit: 50,
+  }
+  const search = searchParams.get('q') || ''
+
+  function setParams(updater: (prev: CustomerListParams) => CustomerListParams) {
+    const next = updater(params)
+    const sp = new URLSearchParams()
+    if (next.q) sp.set('q', next.q)
+    if (next.repCode) sp.set('repCode', next.repCode)
+    if (next.page && next.page > 1) sp.set('page', String(next.page))
+    setSearchParams(sp, { replace: true })
+  }
 
   const { data, isLoading } = useCustomers(params)
   const { data: stats } = useCustomerStats()

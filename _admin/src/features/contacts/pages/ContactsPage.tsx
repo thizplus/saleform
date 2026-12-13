@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, Phone, ExternalLink, Star } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -23,8 +22,24 @@ import { useContacts, type ContactListParams } from '../hooks'
 export function ContactsPage() {
   const navigate = useNavigate()
   const { data: reps } = useReps()
-  const [params, setParams] = useState<ContactListParams>({ page: 1, limit: 50 })
-  const [search, setSearch] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const params: ContactListParams = {
+    q: searchParams.get('q') || undefined,
+    repId: searchParams.get('repId') || undefined,
+    page: Number(searchParams.get('page')) || 1,
+    limit: 50,
+  }
+  const search = searchParams.get('q') || ''
+
+  function setParams(updater: (prev: ContactListParams) => ContactListParams) {
+    const next = updater(params)
+    const sp = new URLSearchParams()
+    if (next.q) sp.set('q', next.q)
+    if (next.repId) sp.set('repId', next.repId)
+    if (next.page && next.page > 1) sp.set('page', String(next.page))
+    setSearchParams(sp, { replace: true })
+  }
 
   const { data, isLoading } = useContacts(params)
   const contacts = data?.data ?? []
