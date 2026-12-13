@@ -37,6 +37,14 @@ func (s *groupServiceImpl) List(ctx context.Context) ([]dto.GroupResponse, error
 	return result, nil
 }
 
+func (s *groupServiceImpl) Delete(ctx context.Context, id uuid.UUID) error {
+	_, err := s.groupRepo.GetByID(ctx, id)
+	if err != nil {
+		return errors.New("group not found")
+	}
+	return s.groupRepo.Delete(ctx, id)
+}
+
 func (s *groupServiceImpl) Update(ctx context.Context, id uuid.UUID, req *dto.UpdateGroupRequest) error {
 	group, err := s.groupRepo.GetByID(ctx, id)
 	if err != nil {

@@ -75,6 +75,7 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	admin.Patch("/reps/:id", h.AdminRep.UpdateRep)
 	admin.Get("/groups", h.AdminRep.ListGroups)
 	admin.Patch("/groups/:id", h.AdminRep.UpdateGroup)
+	admin.Delete("/groups/:id", h.AdminRep.DeleteGroup)
 	admin.Get("/options", h.AdminOptions.GetOptions)
 	admin.Put("/options", h.AdminOptions.UpdateOptions)
 

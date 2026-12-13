@@ -94,6 +94,17 @@ export function DailySummarySettingsPage() {
     onError: (err) => toast.error(err instanceof Error ? err.message : 'ส่งไม่สำเร็จ'),
   })
 
+  const deleteGroupMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiClient.delete(`${ADMIN_ROUTES.GROUPS}/${id}`)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['line-groups'] })
+      toast.success('ลบกลุ่มสำเร็จ')
+    },
+    onError: () => toast.error('ลบกลุ่มไม่สำเร็จ'),
+  })
+
   if (isLoading) {
     return <p className="text-sm text-muted-foreground text-center py-12">กำลังโหลด...</p>
   }
@@ -163,6 +174,19 @@ export function DailySummarySettingsPage() {
                       <p className="text-sm font-medium truncate">{g.groupName || 'ไม่มีชื่อกลุ่ม'}</p>
                       <p className="text-xs text-muted-foreground font-mono truncate">{g.groupId}</p>
                     </div>
+                    <button
+                      type="button"
+                      className="text-xs text-destructive hover:underline shrink-0"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        if (confirm(`ลบกลุ่ม "${g.groupName || g.groupId}" ?`)) {
+                          setGroupIds((prev) => prev.filter((id) => id !== g.groupId))
+                          deleteGroupMutation.mutate(g.id)
+                        }
+                      }}
+                    >
+                      ลบ
+                    </button>
                   </label>
                 ))}
               </div>

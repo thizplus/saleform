@@ -38,6 +38,10 @@ func (r *lineGroupRepository) Update(ctx context.Context, group *models.LineGrou
 	return postgres.GetDB(ctx, r.db).Save(group).Error
 }
 
+func (r *lineGroupRepository) Delete(ctx context.Context, id uuid.UUID) error {
+	return postgres.GetDB(ctx, r.db).Delete(&models.LineGroup{}, id).Error
+}
+
 func (r *lineGroupRepository) List(ctx context.Context) ([]models.LineGroup, error) {
 	var groups []models.LineGroup
 	err := postgres.GetDB(ctx, r.db).Order("created_at DESC").Find(&groups).Error

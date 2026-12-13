@@ -411,14 +411,21 @@ func (s *DailySummaryService) SendDailySummary(ctx context.Context, groupIDs []s
 	}
 
 	// ส่งทุก group — ไม่หยุดถ้า group ใด group หนึ่ง fail
+	var successCount int
 	var lastErr error
 	for _, gid := range groupIDs {
 		if err := s.lineMessenger.PushMessage(ctx, gid, messages...); err != nil {
 			logger.WarnContext(ctx, "Failed to push daily summary to group", "group_id", gid, "error", err)
 			lastErr = err
 		} else {
+			successCount++
 			logger.InfoContext(ctx, "Daily summary pushed", "group_id", gid, "rep_count", len(repSummaries))
 		}
+	}
+
+	// ถ้าส่งสำเร็จอย่างน้อย 1 group ถือว่า OK
+	if successCount > 0 {
+		return nil
 	}
 	return lastErr
 }

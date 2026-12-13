@@ -11,4 +11,5 @@ import (
 type GroupService interface {
 	List(ctx context.Context) ([]dto.GroupResponse, error)
 	Update(ctx context.Context, id uuid.UUID, req *dto.UpdateGroupRequest) error
+	Delete(ctx context.Context, id uuid.UUID) error
 }

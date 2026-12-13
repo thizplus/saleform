@@ -78,3 +78,18 @@ func (h *AdminRepHandler) UpdateGroup(c *fiber.Ctx) error {
 
 	return utils.SuccessResponse(c, fiber.Map{"updated": true})
 }
+
+func (h *AdminRepHandler) DeleteGroup(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return utils.BadRequestResponse(c, "Invalid ID")
+	}
+
+	if err := h.groupService.Delete(ctx, id); err != nil {
+		logger.ErrorContext(ctx, "Failed to delete group", "error", err)
+		return utils.BadRequestResponse(c, err.Error())
+	}
+
+	return utils.SuccessResponse(c, fiber.Map{"deleted": true})
+}
