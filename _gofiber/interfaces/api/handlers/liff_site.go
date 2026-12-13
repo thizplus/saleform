@@ -225,7 +225,8 @@ func (h *LIFFSiteHandler) GetMyStats(c *fiber.Ctx) error {
 
 func isAdminRole(c *fiber.Ctx) bool {
 	role, _ := c.Locals("role").(string)
-	return role == "admin" || role == "office" || role == "viewer"
+	isAdmin, _ := c.Locals("isAdmin").(bool)
+	return role == "admin" || role == "office" || role == "viewer" || isAdmin
 }
 
 func getRepID(c *fiber.Ctx) *uuid.UUID {

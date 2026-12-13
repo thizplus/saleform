@@ -13,8 +13,9 @@ import (
 )
 
 type JWTClaims struct {
-	UserID string `json:"userId"`
-	Role   string `json:"role"` // sales, surveyor, admin, office, viewer
+	UserID  string `json:"userId"`
+	Role    string `json:"role"`    // sales, surveyor, admin, office, viewer
+	IsAdmin bool   `json:"isAdmin"` // SalesRep ที่เป็น LIFF admin
 	jwt.RegisteredClaims
 }
 
@@ -54,7 +55,7 @@ func AuthMiddleware(cfg config.JWTConfig, requiredRole string, checker ...*Statu
 			allowed := false
 			switch requiredRole {
 			case "sales":
-				// sales + surveyor ใช้ LIFF ได้เหมือนกัน
+				// sales + surveyor ใช้ LIFF ได้ + SalesRep admin ก็ใช้ LIFF ได้
 				allowed = claims.Role == "sales" || claims.Role == "surveyor"
 			case "admin":
 				// admin: ทำได้ทุกอย่าง
@@ -95,6 +96,7 @@ func AuthMiddleware(cfg config.JWTConfig, requiredRole string, checker ...*Statu
 
 		c.Locals("userID", claims.UserID)
 		c.Locals("role", claims.Role)
+		c.Locals("isAdmin", claims.IsAdmin)
 
 		return c.Next()
 	}

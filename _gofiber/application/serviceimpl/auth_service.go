@@ -141,15 +141,12 @@ func (s *authServiceImpl) LIFFAuth(ctx context.Context, req *dto.LIFFAuthRequest
 	// Count sites for dashboard
 	counts := s.countSites(ctx, rep.ID)
 
-	// Generate JWT — admin ใน LIFF ใช้ role "admin"
+	// Generate JWT — role เดิม + isAdmin flag
 	jwtRole := rep.Role
 	if jwtRole == "" {
 		jwtRole = "sales"
 	}
-	if rep.IsAdmin {
-		jwtRole = "admin"
-	}
-	token, err := s.generateJWT(rep.ID.String(), jwtRole)
+	token, err := s.generateJWTWithAdmin(rep.ID.String(), jwtRole, rep.IsAdmin)
 	if err != nil {
 		return nil, errors.New("failed to generate token")
 	}
@@ -249,12 +246,17 @@ func (s *authServiceImpl) verifyLINEIDToken(ctx context.Context, idToken string)
 }
 
 func (s *authServiceImpl) generateJWT(userID, role string) (string, error) {
+	return s.generateJWTWithAdmin(userID, role, false)
+}
+
+func (s *authServiceImpl) generateJWTWithAdmin(userID, role string, isAdmin bool) (string, error) {
 	now := time.Now()
 	claims := jwt.MapClaims{
-		"userId": userID,
-		"role":   role,
-		"iat":    now.Unix(),
-		"exp":    now.Add(time.Duration(s.jwtCfg.ExpireHours) * time.Hour).Unix(),
+		"userId":  userID,
+		"role":    role,
+		"isAdmin": isAdmin,
+		"iat":     now.Unix(),
+		"exp":     now.Add(time.Duration(s.jwtCfg.ExpireHours) * time.Hour).Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString([]byte(s.jwtCfg.Secret))
