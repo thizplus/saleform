@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Shield, Eye } from 'lucide-react'
+import { Plus, Shield, Eye, Building } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatThaiDate } from '@/lib/format-th'
 import { Button } from '@/components/ui/button'
@@ -85,8 +85,8 @@ export function UsersPage() {
                   <TableCell className="text-muted-foreground">{user.email}</TableCell>
                   <TableCell>
                     <Badge variant="secondary" className="text-xs gap-1">
-                      {user.role === 'admin' ? <Shield className="size-3" /> : <Eye className="size-3" />}
-                      {user.role === 'admin' ? 'แอดมิน' : 'ผู้ดู'}
+                      {user.role === 'admin' ? <Shield className="size-3" /> : user.role === 'office' ? <Building className="size-3" /> : <Eye className="size-3" />}
+                      {user.role === 'admin' ? 'แอดมิน' : user.role === 'office' ? 'ออฟฟิศ' : 'ผู้ดู'}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-muted-foreground text-xs num">
@@ -167,7 +167,8 @@ function AddUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="admin">แอดมิน (แก้ไขได้ทุกอย่าง)</SelectItem>
+                <SelectItem value="admin">แอดมิน (จัดการทั้งหมด)</SelectItem>
+                <SelectItem value="office">ออฟฟิศ (ดูรายงาน, จัดการงาน)</SelectItem>
                 <SelectItem value="viewer">ผู้ดู (ดูอย่างเดียว)</SelectItem>
               </SelectContent>
             </Select>

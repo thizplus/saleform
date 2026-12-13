@@ -6,10 +6,13 @@ import {
   flexRender,
   createColumnHelper,
 } from '@tanstack/react-table'
-import { Search } from 'lucide-react'
+import { Search, UserCheck } from 'lucide-react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { formatThaiDate } from '@/lib/format-th'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectTrigger,
@@ -25,9 +28,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { useSiteList } from '../hooks'
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+} from '@/components/ui/dialog'
+import { useSiteList, siteKeys } from '../hooks'
+import { siteService } from '../service'
 import { useReps } from '@/features/analytics/hooks'
 import { useOptions } from '@/features/options'
+import { useAuthStore } from '@/stores/auth'
 import type { SiteBrief, SiteListParams } from '../service'
 
 const STATUS_LABELS: Record<string, string> = {
@@ -74,7 +82,18 @@ const columns = [
   }),
   columnHelper.accessor('ownerName', {
     header: 'เซลล์',
-    size: 100,
+    cell: (info) => {
+      const role = info.row.original.ownerRole
+      return (
+        <span>
+          {info.getValue()}
+          {role === 'surveyor' && (
+            <span className="ml-1 text-[10px] px-1 py-0.5 rounded bg-muted text-muted-foreground">สำรวจ</span>
+          )}
+        </span>
+      )
+    },
+    size: 120,
   }),
   columnHelper.accessor('amphoe', {
     header: 'อำเภอ',
@@ -128,11 +147,50 @@ const columns = [
 
 export function SitesPage() {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const { user } = useAuthStore()
+  const isAdmin = user?.role === 'admin'
   const [params, setParams] = useState<SiteListParams>({ page: 1, limit: 50 })
   const [searchInput, setSearchInput] = useState('')
   const { data, isLoading } = useSiteList(params)
   const { data: reps } = useReps()
   const { data: options } = useOptions()
+
+  // Bulk assign
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [assignOpen, setAssignOpen] = useState(false)
+  const [assignRepId, setAssignRepId] = useState('')
+
+  const bulkAssignMutation = useMutation({
+    mutationFn: () => siteService.bulkAssign([...selected], assignRepId),
+    onSuccess: (result) => {
+      toast.success(`มอบงานแล้ว ${result.assigned} งาน`)
+      setSelected(new Set())
+      setAssignOpen(false)
+      setAssignRepId('')
+      queryClient.invalidateQueries({ queryKey: siteKeys.all })
+    },
+    onError: () => toast.error('ไม่สามารถมอบงานได้'),
+  })
+
+  function toggleSelect(code: string) {
+    setSelected((prev) => {
+      const next = new Set(prev)
+      if (next.has(code)) next.delete(code)
+      else next.add(code)
+      return next
+    })
+  }
+
+  function toggleSelectAll() {
+    if (!data?.sites) return
+    const allCodes = data.sites.map((s) => s.siteCode)
+    if (selected.size === allCodes.length) {
+      setSelected(new Set())
+    } else {
+      setSelected(new Set(allCodes))
+    }
+  }
 
   const table = useReactTable({
     data: data?.sites ?? [],
@@ -156,6 +214,10 @@ export function SitesPage() {
 
   function handleStageChange(stage: string) {
     setParams((p) => ({ ...p, stage: stage === 'all' ? undefined : stage, page: 1 }))
+  }
+
+  function handleRepRoleChange(role: string) {
+    setParams((p) => ({ ...p, repRole: role === 'all' ? undefined : role, page: 1 }))
   }
 
   const currentPage = params.page || 1
@@ -244,6 +306,27 @@ export function SitesPage() {
             </SelectContent>
           </Select>
         )}
+
+        <Select
+          value={params.repRole || 'all'}
+          onValueChange={handleRepRoleChange}
+        >
+          <SelectTrigger className="w-36 h-9">
+            <SelectValue placeholder="ทุก role" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">ทุก role</SelectItem>
+            <SelectItem value="sales">เซลล์</SelectItem>
+            <SelectItem value="surveyor">สำรวจ</SelectItem>
+          </SelectContent>
+        </Select>
+
+        {isAdmin && selected.size > 0 && (
+          <Button size="sm" onClick={() => setAssignOpen(true)} className="gap-1">
+            <UserCheck className="size-4" />
+            มอบงาน ({selected.size})
+          </Button>
+        )}
       </div>
 
       {/* Data Table */}
@@ -252,6 +335,14 @@ export function SitesPage() {
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
+                {isAdmin && (
+                  <TableHead className="w-10">
+                    <Checkbox
+                      checked={data?.sites?.length ? selected.size === data.sites.length : false}
+                      onCheckedChange={toggleSelectAll}
+                    />
+                  </TableHead>
+                )}
                 {headerGroup.headers.map((header) => (
                   <TableHead
                     key={header.id}
@@ -266,21 +357,29 @@ export function SitesPage() {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={columns.length} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={columns.length + (isAdmin ? 1 : 0)} className="text-center py-12 text-muted-foreground">
                   กำลังโหลด...
                 </TableCell>
               </TableRow>
             ) : !table.getRowModel().rows.length ? (
               <TableRow>
-                <TableCell colSpan={columns.length} className="text-center py-12 text-muted-foreground">
+                <TableCell colSpan={columns.length + (isAdmin ? 1 : 0)} className="text-center py-12 text-muted-foreground">
                   ไม่พบข้อมูล
                 </TableCell>
               </TableRow>
             ) : (
               table.getRowModel().rows.map((row) => (
-                <TableRow key={row.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/sites/${row.original.siteCode}`)}>
+                <TableRow key={row.id} className="cursor-pointer hover:bg-muted/50">
+                  {isAdmin && (
+                    <TableCell className="py-2" onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
+                        checked={selected.has(row.original.siteCode)}
+                        onCheckedChange={() => toggleSelect(row.original.siteCode)}
+                      />
+                    </TableCell>
+                  )}
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} className="py-2 text-sm">
+                    <TableCell key={cell.id} className="py-2 text-sm" onClick={() => navigate(`/sites/${row.original.siteCode}`)}>
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
@@ -318,6 +417,36 @@ export function SitesPage() {
           </div>
         </div>
       )}
+
+      {/* Bulk Assign Dialog */}
+      <Dialog open={assignOpen} onOpenChange={setAssignOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>มอบงาน</DialogTitle>
+            <DialogDescription>เลือกเซลล์ที่จะรับงาน {selected.size} งาน</DialogDescription>
+          </DialogHeader>
+          <Select value={assignRepId} onValueChange={setAssignRepId}>
+            <SelectTrigger>
+              <SelectValue placeholder="เลือกเซลล์..." />
+            </SelectTrigger>
+            <SelectContent>
+              {reps?.filter((r) => r.status === 'active' && r.role !== 'surveyor').map((r) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.nickname || r.displayName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <DialogFooter>
+            <Button
+              onClick={() => bulkAssignMutation.mutate()}
+              disabled={!assignRepId || bulkAssignMutation.isPending}
+            >
+              {bulkAssignMutation.isPending ? 'กำลังมอบงาน...' : 'มอบงาน'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

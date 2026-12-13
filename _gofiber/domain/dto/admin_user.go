@@ -15,7 +15,7 @@ type CreateAdminUserRequest struct {
 	Email       string `json:"email" validate:"required,email"`
 	Password    string `json:"password" validate:"required,min=6"`
 	DisplayName string `json:"displayName" validate:"required"`
-	Role        string `json:"role" validate:"required,oneof=admin viewer"`
+	Role        string `json:"role" validate:"required,oneof=admin office viewer"`
 }
 
 type UpdateAdminUserRequest struct {

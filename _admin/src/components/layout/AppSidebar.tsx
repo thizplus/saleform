@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 
+// adminOnly: เฉพาะ admin เท่านั้น (office/viewer ไม่เห็น)
 const NAV = [
   {
     label: 'รายงาน',
@@ -38,10 +39,10 @@ const NAV = [
     label: 'จัดการ',
     items: [
       { to: '/check-ins', icon: CalendarCheck, label: 'เช็คอิน' },
-      { to: '/reps', icon: Users, label: 'เซลล์', badgeKey: 'pendingReps' as const },
+      { to: '/reps', icon: Users, label: 'เซลล์', badgeKey: 'pendingReps' as const, adminOnly: true },
       { to: '/daily-summary', icon: MessageSquare, label: 'สรุปประจำวัน' },
-      { to: '/options', icon: Settings, label: 'ตั้งค่าตัวเลือก' },
-      { to: '/users', icon: UserCog, label: 'ผู้ใช้ระบบ' },
+      { to: '/options', icon: Settings, label: 'ตั้งค่าตัวเลือก', adminOnly: true },
+      { to: '/users', icon: UserCog, label: 'ผู้ใช้ระบบ', adminOnly: true },
     ],
   },
 ]
@@ -99,12 +100,17 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent>
-        {NAV.map((g) => (
+        {NAV.map((g) => {
+          const visibleItems = g.items.filter((item) =>
+            !('adminOnly' in item && item.adminOnly) || user?.role === 'admin'
+          )
+          if (!visibleItems.length) return null
+          return (
           <SidebarGroup key={g.label}>
             <SidebarGroupLabel className="text-sidebar-foreground/50">{g.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
-                {g.items.map((item) => {
+                {visibleItems.map((item) => {
                   const badgeCount = 'badgeKey' in item ? badges[item.badgeKey as keyof typeof badges] : undefined
                   const active = isActive(item.to)
                   return (
@@ -129,7 +135,8 @@ export function AppSidebar() {
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-        ))}
+          )
+        })}
       </SidebarContent>
 
       <SidebarFooter>
@@ -149,7 +156,9 @@ export function AppSidebar() {
                 </Avatar>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold text-sidebar-foreground">{user?.displayName}</span>
-                  <span className="truncate text-xs text-sidebar-foreground/60">{user?.role}</span>
+                  <span className="truncate text-xs text-sidebar-foreground/60">
+                    {user?.role === 'admin' ? 'แอดมิน' : user?.role === 'office' ? 'ออฟฟิศ' : 'ผู้ดู'}
+                  </span>
                 </div>
                 <ChevronsUpDown className="ml-auto size-4 text-sidebar-foreground/40" />
               </DropdownMenuTrigger>

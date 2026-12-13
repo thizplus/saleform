@@ -43,6 +43,8 @@ import {
 import { useSiteDetail, siteKeys } from '../hooks'
 import { siteService } from '../service'
 import { useOptions } from '@/features/options'
+import { useReps } from '@/features/analytics/hooks'
+import { useAuthStore } from '@/stores/auth'
 import type { DropdownOptions } from '@/features/options/service'
 import type { ReportBrief, PhotoBrief } from '../service'
 
@@ -66,6 +68,9 @@ export function SiteDetailPage() {
   const queryClient = useQueryClient()
   const { data: site, isLoading } = useSiteDetail(code || '')
   const { data: options } = useOptions()
+  const { data: reps } = useReps()
+  const { user } = useAuthStore()
+  const isAdmin = user?.role === 'admin'
   const [editOpen, setEditOpen] = useState(false)
   const [noteOpen, setNoteOpen] = useState(false)
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null)
@@ -144,6 +149,30 @@ export function SiteDetailPage() {
             <span className="num font-medium">{site.siteCode}</span>
             <span className="mx-1.5">·</span>
             เซลล์: {site.ownerName}
+            {isAdmin && reps && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button className="ml-1 text-xs text-primary hover:underline">(เปลี่ยน)</button>
+                </PopoverTrigger>
+                <PopoverContent className="w-48 p-2">
+                  <p className="text-xs font-medium mb-2">มอบงานให้</p>
+                  <div className="space-y-1 max-h-48 overflow-y-auto">
+                    {reps.filter((r) => r.status === 'active' && r.id !== site.ownerId).map((r) => (
+                      <button
+                        key={r.id}
+                        className="w-full text-left text-sm px-2 py-1.5 rounded hover:bg-muted"
+                        onClick={() => {
+                          updateMutation.mutate({ ownerRepId: r.id })
+                        }}
+                      >
+                        {r.nickname || r.displayName}
+                        {r.role === 'surveyor' && <span className="ml-1 text-[10px] text-muted-foreground">(สำรวจ)</span>}
+                      </button>
+                    ))}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )}
             <span className="mx-1.5">·</span>
             สร้าง {formatThaiDate(site.createdAt)}
           </p>

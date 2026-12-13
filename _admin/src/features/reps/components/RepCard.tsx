@@ -57,6 +57,9 @@ export function RepCard({ rep, index, analytics }: Props) {
             <div className="truncate text-sm text-muted-foreground">LINE: {rep.displayName}</div>
             <div className="truncate text-xs text-muted-foreground">
               {rep.area ? rep.area : 'ยังไม่กำหนดพื้นที่'}
+              {rep.role === 'surveyor' && (
+                <span className="ml-1.5 inline-block rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">สำรวจ</span>
+              )}
             </div>
           </div>
           {rep.status === 'active' && (

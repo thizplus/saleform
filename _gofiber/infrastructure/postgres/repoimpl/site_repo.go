@@ -82,6 +82,10 @@ func (r *siteRepository) List(ctx context.Context, filter repositories.SiteFilte
 		search := "%" + filter.Search + "%"
 		db = db.Where("customer_name ILIKE ? OR phone ILIKE ? OR site_code ILIKE ?", search, search, search)
 	}
+	if filter.RepRole != "" {
+		// JOIN sales_reps เพื่อ filter ตาม role
+		db = db.Where("owner_rep_id IN (SELECT id FROM sales_reps WHERE role = ?)", filter.RepRole)
+	}
 
 	var total int64
 	db.Count(&total)

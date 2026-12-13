@@ -107,6 +107,7 @@ export interface RepBrief {
   displayName: string
   employeeCode: string
   area: string
+  role: string
   pictureUrl: string
   status: 'active' | 'pending' | 'inactive'
   createdAt: string

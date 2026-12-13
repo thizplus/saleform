@@ -16,6 +16,8 @@ export interface SiteBrief {
   nextFollowUpDate: string | null
   lastReportAt: string | null
   ownerName: string
+  ownerId: string
+  ownerRole: string
   reportCount: number
   lastNote: string
   createdAt: string
@@ -44,6 +46,7 @@ export interface SiteListParams {
   repId?: string
   amphoe?: string
   stage?: string
+  repRole?: string
   page?: number
   limit?: number
 }
@@ -123,6 +126,11 @@ export const siteService = {
 
   async updateReport(code: string, reportId: string, data: { note?: string; stage?: string; jobType?: string; jobDetail?: string }) {
     const res = await apiClient.patch<{ data: { updated: boolean } }>(`${ADMIN_ROUTES.SITE_BY_CODE(code)}/reports/${reportId}`, data)
+    return res.data.data
+  },
+
+  async bulkAssign(siteCodes: string[], repId: string) {
+    const res = await apiClient.post<{ data: { assigned: number } }>(`${ADMIN_ROUTES.SITES}/bulk-assign`, { siteCodes, repId })
     return res.data.data
   },
 }

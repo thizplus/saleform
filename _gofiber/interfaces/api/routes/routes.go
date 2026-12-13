@@ -70,14 +70,15 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	admin.Get("/sites/:code", h.AdminSite.GetSite)
 	admin.Patch("/sites/:code", h.AdminSite.UpdateSite)
 	admin.Post("/sites/:code/notes", h.AdminSite.AddNote)
+	admin.Post("/sites/bulk-assign", h.AdminSite.BulkAssign)
 	admin.Patch("/sites/:code/reports/:reportId", h.AdminSite.UpdateReport)
 	admin.Get("/reps", h.AdminRep.ListReps)
-	admin.Patch("/reps/:id", h.AdminRep.UpdateRep)
+	admin.Patch("/reps/:id", middleware.AdminOnlyMiddleware(), h.AdminRep.UpdateRep)
 	admin.Get("/groups", h.AdminRep.ListGroups)
-	admin.Patch("/groups/:id", h.AdminRep.UpdateGroup)
-	admin.Delete("/groups/:id", h.AdminRep.DeleteGroup)
+	admin.Patch("/groups/:id", middleware.AdminOnlyMiddleware(), h.AdminRep.UpdateGroup)
+	admin.Delete("/groups/:id", middleware.AdminOnlyMiddleware(), h.AdminRep.DeleteGroup)
 	admin.Get("/options", h.AdminOptions.GetOptions)
-	admin.Put("/options", h.AdminOptions.UpdateOptions)
+	admin.Put("/options", middleware.AdminOnlyMiddleware(), h.AdminOptions.UpdateOptions)
 
 	// Analytics
 	analytics := admin.Group("/analytics")
@@ -89,10 +90,11 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	analytics.Get("/activity", h.AdminAnalytics.Activity)
 	analytics.Get("/recent-activity", h.AdminAnalytics.RecentActivity)
 
-	// Users
-	admin.Get("/users", h.AdminUser.ListUsers)
-	admin.Post("/users", h.AdminUser.CreateUser)
-	admin.Patch("/users/:id", h.AdminUser.UpdateUser)
+	// Users (admin only)
+	adminOnly := admin.Group("", middleware.AdminOnlyMiddleware())
+	adminOnly.Get("/users", h.AdminUser.ListUsers)
+	adminOnly.Post("/users", h.AdminUser.CreateUser)
+	adminOnly.Patch("/users/:id", h.AdminUser.UpdateUser)
 
 	// Export
 	admin.Get("/export/sites", h.AdminExport.ExportSites)

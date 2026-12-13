@@ -545,13 +545,14 @@ func (s *siteServiceImpl) GetByCode(ctx context.Context, code string, viewerRepI
 
 func (s *siteServiceImpl) List(ctx context.Context, repID *uuid.UUID, filter *dto.SiteListFilter) (*dto.SiteListResponse, error) {
 	repoFilter := repositories.SiteFilter{
-		Tab:    filter.Tab,
-		Search: filter.Search,
-		Status: filter.Status,
-		Amphoe: filter.Amphoe,
-		Stage:  filter.Stage,
-		Page:   filter.Page,
-		Limit:  filter.Limit,
+		Tab:     filter.Tab,
+		Search:  filter.Search,
+		Status:  filter.Status,
+		Amphoe:  filter.Amphoe,
+		Stage:   filter.Stage,
+		RepRole: filter.RepRole,
+		Page:    filter.Page,
+		Limit:   filter.Limit,
 	}
 
 	if filter.RepID != "" {
@@ -578,8 +579,12 @@ func (s *siteServiceImpl) List(ctx context.Context, repID *uuid.UUID, filter *dt
 	for _, site := range sites {
 		owner, _ := s.salesRepRepo.GetByID(ctx, site.OwnerRepID)
 		ownerName := ""
+		ownerRole := "sales"
 		if owner != nil {
 			ownerName = owner.DisplayName
+			if owner.Role != "" {
+				ownerRole = owner.Role
+			}
 		}
 		var followUpStr *string
 		if site.NextFollowUpDate != nil {
@@ -614,6 +619,8 @@ func (s *siteServiceImpl) List(ctx context.Context, repID *uuid.UUID, filter *dt
 			LastReportAt:     site.LastReportAt,
 			IsMine:           isMine,
 			OwnerName:        ownerName,
+			OwnerID:          site.OwnerRepID.String(),
+			OwnerRole:        ownerRole,
 			ReportCount:      site.ReportCount,
 			LastNote:         lastNote,
 			CreatedAt:        site.CreatedAt,
@@ -961,6 +968,19 @@ func (s *siteServiceImpl) Update(ctx context.Context, code string, req *dto.Upda
 	if req.Competitor != nil {
 		site.Competitor = *req.Competitor
 	}
+	if req.OwnerRepID != nil && *req.OwnerRepID != "" {
+		newOwnerID, parseErr := uuid.Parse(*req.OwnerRepID)
+		if parseErr != nil {
+			return errors.New("invalid owner rep ID")
+		}
+		// ตรวจว่า rep มีจริง
+		newOwner, err := s.salesRepRepo.GetByID(ctx, newOwnerID)
+		if err != nil || newOwner == nil {
+			return errors.New("rep not found")
+		}
+		site.OwnerRepID = newOwnerID
+		logger.InfoContext(ctx, "Site owner changed", "code", code, "new_owner", newOwnerID)
+	}
 	if req.ExpectedOrderDate != nil {
 		if *req.ExpectedOrderDate == "" {
 			site.ExpectedOrderDate = nil
@@ -1234,6 +1254,35 @@ func periodToSince(period string) time.Time {
 	default: // month
 		return time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, loc)
 	}
+}
+
+// BulkAssign — Admin เปลี่ยนเจ้าของหลาย site พร้อมกัน
+func (s *siteServiceImpl) BulkAssign(ctx context.Context, req *dto.BulkAssignRequest) (int, error) {
+	repID, err := uuid.Parse(req.RepID)
+	if err != nil {
+		return 0, errors.New("invalid rep ID")
+	}
+
+	// ตรวจว่า rep มีจริงและ active
+	rep, err := s.salesRepRepo.GetByID(ctx, repID)
+	if err != nil || rep == nil {
+		return 0, errors.New("rep not found")
+	}
+
+	count := 0
+	for _, code := range req.SiteCodes {
+		site, err := s.siteRepo.GetByCode(ctx, code)
+		if err != nil {
+			continue
+		}
+		site.OwnerRepID = repID
+		if err := s.siteRepo.Update(ctx, site); err == nil {
+			count++
+		}
+	}
+
+	logger.InfoContext(ctx, "Bulk assign completed", "rep_id", repID, "count", count, "total", len(req.SiteCodes))
+	return count, nil
 }
 
 func haversineDistance(lat1, lng1, lat2, lng2 float64) float64 {

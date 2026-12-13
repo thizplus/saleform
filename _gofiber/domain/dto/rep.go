@@ -10,6 +10,7 @@ type RepResponse struct {
 	Nickname     string    `json:"nickname"`
 	EmployeeCode string    `json:"employeeCode"`
 	Area         string    `json:"area"`
+	Role         string    `json:"role"`
 	Status       string    `json:"status"`
 	CreatedAt    time.Time `json:"createdAt"`
 }
@@ -18,5 +19,6 @@ type UpdateRepRequest struct {
 	Nickname     *string `json:"nickname"`
 	EmployeeCode *string `json:"employeeCode"`
 	Area         *string `json:"area"`
+	Role         *string `json:"role"`
 	Status       *string `json:"status"`
 }

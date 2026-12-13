@@ -5,6 +5,6 @@ type AdminUser struct {
 	Email        string `gorm:"uniqueIndex;not null"`
 	PasswordHash string `gorm:"not null"`
 	DisplayName  string `gorm:"not null"`
-	Role         string `gorm:"not null;default:'admin'"` // admin, viewer
+	Role         string `gorm:"not null;default:'admin'"` // admin, office, viewer
 	IsActive     bool   `gorm:"not null;default:true"`
 }

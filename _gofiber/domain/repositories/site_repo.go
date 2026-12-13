@@ -32,6 +32,7 @@ type SiteFilter struct {
 	Stage     string
 	Search    string // search by name, phone, code
 	Tab       string // due_today, overdue, following, all
+	RepRole   string // filter ตาม role เซลล์: sales, surveyor
 	Page      int
 	Limit     int
 }

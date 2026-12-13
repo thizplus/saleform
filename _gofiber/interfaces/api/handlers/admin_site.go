@@ -83,6 +83,26 @@ func (h *AdminSiteHandler) AddNote(c *fiber.Ctx) error {
 	return utils.CreatedResponse(c, fiber.Map{"created": true})
 }
 
+func (h *AdminSiteHandler) BulkAssign(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+
+	var req dto.BulkAssignRequest
+	if err := c.BodyParser(&req); err != nil {
+		return utils.BadRequestResponse(c, "Invalid request body")
+	}
+	if err := utils.ValidateStruct(&req); err != nil {
+		return utils.ValidationErrorResponse(c, utils.GetValidationErrors(err))
+	}
+
+	count, err := h.siteService.BulkAssign(ctx, &req)
+	if err != nil {
+		logger.ErrorContext(ctx, "Bulk assign failed", "error", err)
+		return utils.BadRequestResponse(c, err.Error())
+	}
+
+	return utils.SuccessResponse(c, fiber.Map{"assigned": count})
+}
+
 func (h *AdminSiteHandler) UpdateReport(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 	reportID := c.Params("reportId")

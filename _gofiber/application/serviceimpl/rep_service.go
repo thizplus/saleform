@@ -26,6 +26,10 @@ func (s *repServiceImpl) List(ctx context.Context) ([]dto.RepResponse, error) {
 
 	result := make([]dto.RepResponse, 0, len(reps))
 	for _, r := range reps {
+		role := r.Role
+		if role == "" {
+			role = "sales"
+		}
 		result = append(result, dto.RepResponse{
 			ID:           r.ID.String(),
 			LineUserID:   r.LineUserID,
@@ -34,6 +38,7 @@ func (s *repServiceImpl) List(ctx context.Context) ([]dto.RepResponse, error) {
 			Nickname:     r.Nickname,
 			EmployeeCode: r.EmployeeCode,
 			Area:         r.Area,
+			Role:         role,
 			Status:       r.Status,
 			CreatedAt:    r.CreatedAt,
 		})
@@ -55,6 +60,9 @@ func (s *repServiceImpl) Update(ctx context.Context, id uuid.UUID, req *dto.Upda
 	}
 	if req.Area != nil {
 		rep.Area = *req.Area
+	}
+	if req.Role != nil {
+		rep.Role = *req.Role
 	}
 	if req.Status != nil {
 		rep.Status = *req.Status

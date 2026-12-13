@@ -7,6 +7,9 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
   DialogDescription, DialogFooter,
 } from '@/components/ui/dialog'
+import {
+  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
+} from '@/components/ui/select'
 import type { RepBrief } from '@/features/analytics'
 import { useUpdateRep, useAmphoeOptions } from '../hooks'
 
@@ -24,6 +27,7 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
   const [nickname, setNickname] = React.useState('')
   const [employeeCode, setEmployeeCode] = React.useState('')
   const [area, setArea] = React.useState('')
+  const [role, setRole] = React.useState('sales')
 
   // Reset form เมื่อเปิด dialog
   React.useEffect(() => {
@@ -31,6 +35,7 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
       setNickname(rep.nickname || rep.displayName || '')
       setEmployeeCode(rep.employeeCode || '')
       setArea(rep.area || '')
+      setRole(rep.role || 'sales')
     }
   }, [open, rep])
 
@@ -41,8 +46,8 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
     if (!canSubmit) return
 
     const data = isApprove
-      ? { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), status: 'active' }
-      : { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim() }
+      ? { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role, status: 'active' }
+      : { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role }
 
     updateRep.mutate(
       { id: rep.id, data },
@@ -105,6 +110,20 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
               onChange={e => setEmployeeCode(e.target.value)}
               placeholder="เช่น S001"
             />
+          </div>
+
+          {/* Role */}
+          <div className="space-y-1.5">
+            <Label>บทบาท</Label>
+            <Select value={role} onValueChange={setRole}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="sales">เซลล์</SelectItem>
+                <SelectItem value="surveyor">สำรวจ (Surveyor)</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Area - Amphoe chips */}

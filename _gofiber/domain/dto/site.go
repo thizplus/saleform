@@ -96,10 +96,11 @@ type SiteListFilter struct {
 	Page   int    `query:"page"`
 	Limit  int    `query:"limit"`
 	// Admin filters
-	Status string `query:"status"`
-	RepID  string `query:"repId"`
-	Amphoe string `query:"amphoe"`
-	Stage  string `query:"stage"`
+	Status  string `query:"status"`
+	RepID   string `query:"repId"`
+	Amphoe  string `query:"amphoe"`
+	Stage   string `query:"stage"`
+	RepRole string `query:"repRole"` // filter ตาม role เซลล์: sales, surveyor
 }
 
 type SiteListResponse struct {
@@ -135,6 +136,8 @@ type SiteBrief struct {
 	ThumbURL         string     `json:"thumbUrl"`
 	IsMine           bool       `json:"isMine"`
 	OwnerName        string     `json:"ownerName"`
+	OwnerID          string     `json:"ownerId"`
+	OwnerRole        string     `json:"ownerRole"`
 	ReportCount      int        `json:"reportCount"`
 	LastNote         string     `json:"lastNote,omitempty"`
 	CreatedAt        time.Time  `json:"createdAt"`
@@ -278,5 +281,12 @@ type UpdateSiteRequest struct {
 	ExpectedOrderDate *string `json:"expectedOrderDate"` // YYYY-MM-DD หรือ "" เพื่อลบ
 	LostReason        *string        `json:"lostReason"`
 	Competitor        *string        `json:"competitor"`
+	OwnerRepID        *string        `json:"ownerRepId"` // assign งานให้เซลล์คนอื่น
 	Contacts          []ContactInput `json:"contacts,omitempty"`
+}
+
+// Bulk assign sites ให้เซลล์
+type BulkAssignRequest struct {
+	SiteCodes []string `json:"siteCodes" validate:"required,min=1"`
+	RepID     string   `json:"repId" validate:"required"`
 }

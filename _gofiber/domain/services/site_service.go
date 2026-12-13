@@ -21,4 +21,5 @@ type SiteService interface {
 	Update(ctx context.Context, code string, req *dto.UpdateSiteRequest) error
 	AdminAddNote(ctx context.Context, code string, req *dto.AdminAddNoteRequest) error
 	AdminUpdateReport(ctx context.Context, reportID string, req *dto.AdminUpdateReportRequest) error
+	BulkAssign(ctx context.Context, req *dto.BulkAssignRequest) (int, error)
 }

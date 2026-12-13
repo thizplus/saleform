@@ -118,8 +118,12 @@ func (s *authServiceImpl) LIFFAuth(ctx context.Context, req *dto.LIFFAuthRequest
 	// Count sites for dashboard
 	counts := s.countSites(ctx, rep.ID)
 
-	// Generate JWT
-	token, err := s.generateJWT(rep.ID.String(), "sales")
+	// Generate JWT — ใช้ role จาก DB (default "sales")
+	jwtRole := rep.Role
+	if jwtRole == "" {
+		jwtRole = "sales"
+	}
+	token, err := s.generateJWT(rep.ID.String(), jwtRole)
 	if err != nil {
 		return nil, errors.New("failed to generate token")
 	}

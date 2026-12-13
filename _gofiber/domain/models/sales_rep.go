@@ -8,5 +8,6 @@ type SalesRep struct {
 	Nickname     string // ชื่อเล่นที่ admin ตั้ง
 	EmployeeCode string // รหัสเซลล์ (admin กำหนด)
 	Area         string // พื้นที่รับผิดชอบ
+	Role         string `gorm:"not null;default:'sales'"` // sales, surveyor
 	Status       string `gorm:"not null;default:'active'"` // active, inactive, pending
 }
