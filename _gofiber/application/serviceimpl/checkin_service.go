@@ -8,6 +8,7 @@ import (
 
 	"line-sales-api/domain/dto"
 	"line-sales-api/domain/models"
+	"line-sales-api/domain/ports"
 	"line-sales-api/domain/repositories"
 	"line-sales-api/pkg/logger"
 
@@ -15,20 +16,26 @@ import (
 )
 
 type checkInServiceImpl struct {
-	checkInRepo repositories.CheckInRepository
-	repRepo     repositories.SalesRepRepository
-	r2PublicURL string
+	checkInRepo   repositories.CheckInRepository
+	repRepo       repositories.SalesRepRepository
+	lineEventRepo repositories.LineEventRepository
+	lineMessenger ports.LineMessenger
+	r2PublicURL   string
 }
 
 func NewCheckInService(
 	checkInRepo repositories.CheckInRepository,
 	repRepo repositories.SalesRepRepository,
+	lineEventRepo repositories.LineEventRepository,
+	lineMessenger ports.LineMessenger,
 	r2PublicURL string,
 ) *checkInServiceImpl {
 	return &checkInServiceImpl{
-		checkInRepo: checkInRepo,
-		repRepo:     repRepo,
-		r2PublicURL: r2PublicURL,
+		checkInRepo:   checkInRepo,
+		repRepo:       repRepo,
+		lineEventRepo: lineEventRepo,
+		lineMessenger: lineMessenger,
+		r2PublicURL:   r2PublicURL,
 	}
 }
 
@@ -188,6 +195,26 @@ func (s *checkInServiceImpl) EveningSummary(ctx context.Context, repID uuid.UUID
 		}
 	}
 	chatMessages := BuildEveningSummaryMessages(repName, checkIn.LicensePlate, req.CallCount)
+
+	// Push message เข้าทุก LINE group ที่ sale อยู่ (ไม่พึ่ง LIFF context)
+	if s.lineMessenger != nil && rep != nil && rep.LineUserID != "" {
+		groupIDs, err := s.lineEventRepo.FindAllGroupIDsByUser(ctx, rep.LineUserID)
+		if err == nil && len(groupIDs) > 0 {
+			var msgs []any
+			for _, m := range chatMessages {
+				msgs = append(msgs, m)
+			}
+			for _, gid := range groupIDs {
+				if err := s.lineMessenger.PushMessage(ctx, gid, msgs...); err != nil {
+					logger.WarnContext(ctx, "Failed to push evening summary to group", "group_id", gid, "error", err)
+				} else {
+					logger.InfoContext(ctx, "Evening summary pushed to group", "rep_id", repID, "group_id", gid)
+				}
+			}
+		} else {
+			logger.WarnContext(ctx, "Cannot resolve group IDs for evening summary", "rep_id", repID)
+		}
+	}
 
 	return &dto.EveningSummaryResponse{
 		ID:                checkIn.ID.String(),

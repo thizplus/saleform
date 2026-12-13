@@ -56,6 +56,16 @@ func (r *lineEventRepository) FindGroupIDByUser(ctx context.Context, lineUserID 
 	return groupID, err
 }
 
+func (r *lineEventRepository) FindAllGroupIDsByUser(ctx context.Context, lineUserID string) ([]string, error) {
+	var groupIDs []string
+	err := postgres.GetDB(ctx, r.db).
+		Model(&models.LineEvent{}).
+		Select("DISTINCT group_id").
+		Where("user_id = ? AND group_id != '' AND group_id LIKE 'C%'", lineUserID).
+		Scan(&groupIDs).Error
+	return groupIDs, err
+}
+
 func (r *lineEventRepository) MarkProcessed(ctx context.Context, id uuid.UUID, bundleID *uuid.UUID) error {
 	return postgres.GetDB(ctx, r.db).
 		Model(&models.LineEvent{}).

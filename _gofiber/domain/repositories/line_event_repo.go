@@ -15,4 +15,5 @@ type LineEventRepository interface {
 	GetUnprocessed(ctx context.Context, limit int) ([]models.LineEvent, error)
 	MarkProcessed(ctx context.Context, id uuid.UUID, bundleID *uuid.UUID) error
 	FindGroupIDByUser(ctx context.Context, lineUserID string) (string, error)
+	FindAllGroupIDsByUser(ctx context.Context, lineUserID string) ([]string, error)
 }

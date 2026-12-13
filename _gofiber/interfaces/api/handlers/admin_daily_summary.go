@@ -41,9 +41,9 @@ func (h *AdminDailySummaryHandler) GetConfig(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
 			"success": true,
 			"data": serviceimpl.DailySummaryConfig{
-				Enabled: false,
-				Time:    "18:00",
-				GroupID: "",
+				Enabled:  false,
+				Time:     "18:00",
+				GroupIDs: []string{},
 			},
 		})
 	}
@@ -53,11 +53,16 @@ func (h *AdminDailySummaryHandler) GetConfig(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
 			"success": true,
 			"data": serviceimpl.DailySummaryConfig{
-				Enabled: false,
-				Time:    "18:00",
-				GroupID: "",
+				Enabled:  false,
+				Time:     "18:00",
+				GroupIDs: []string{},
 			},
 		})
+	}
+
+	// migrate config เดิมที่มีแค่ groupId → groupIds
+	if config.GroupID != "" && len(config.GroupIDs) == 0 {
+		config.GroupIDs = []string{config.GroupID}
 	}
 
 	return c.JSON(fiber.Map{"success": true, "data": config})
@@ -101,11 +106,16 @@ func (h *AdminDailySummaryHandler) TestSend(c *fiber.Ctx) error {
 	}
 
 	var config serviceimpl.DailySummaryConfig
-	if err := json.Unmarshal([]byte(cfg.Value), &config); err != nil || config.GroupID == "" {
+	if err := json.Unmarshal([]byte(cfg.Value), &config); err != nil {
+		return c.Status(400).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": "ยังไม่ได้ตั้งค่า"}})
+	}
+
+	groupIDs := config.ResolvedGroupIDs()
+	if len(groupIDs) == 0 {
 		return c.Status(400).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": "ยังไม่ได้ตั้งค่า group ID"}})
 	}
 
-	if err := h.summaryService.SendDailySummary(context.Background(), config.GroupID); err != nil {
+	if err := h.summaryService.SendDailySummary(context.Background(), groupIDs); err != nil {
 		logger.ErrorContext(ctx, "Test send failed", "error", err)
 		return c.Status(500).JSON(fiber.Map{"success": false, "error": fiber.Map{"message": err.Error()}})
 	}

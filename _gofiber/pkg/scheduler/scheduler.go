@@ -61,8 +61,14 @@ func (s *Scheduler) Reload() {
 	}
 
 	cfg := s.loadConfig()
-	if cfg == nil || !cfg.Enabled || cfg.Time == "" || cfg.GroupID == "" {
+	if cfg == nil || !cfg.Enabled || cfg.Time == "" {
 		slog.Info("Daily summary disabled or not configured")
+		return
+	}
+
+	groupIDs := cfg.ResolvedGroupIDs()
+	if len(groupIDs) == 0 {
+		slog.Info("Daily summary has no group IDs configured")
 		return
 	}
 
@@ -74,13 +80,12 @@ func (s *Scheduler) Reload() {
 	}
 
 	cronExpr := fmt.Sprintf("%d %d * * *", minute, hour)
-	groupID := cfg.GroupID
 
 	id, err := s.cron.AddFunc(cronExpr, func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		slog.Info("Running daily summary push", "group_id", groupID)
-		if err := s.summaryService.SendDailySummary(ctx, groupID); err != nil {
+		slog.Info("Running daily summary push", "group_count", len(groupIDs))
+		if err := s.summaryService.SendDailySummary(ctx, groupIDs); err != nil {
 			slog.Error("Daily summary push failed", "error", err)
 		}
 	})
@@ -90,7 +95,7 @@ func (s *Scheduler) Reload() {
 	}
 
 	s.entryID = id
-	slog.Info("Daily summary scheduled", "time", cfg.Time, "cron", cronExpr, "group_id", cfg.GroupID)
+	slog.Info("Daily summary scheduled", "time", cfg.Time, "cron", cronExpr, "group_count", len(groupIDs))
 }
 
 func (s *Scheduler) loadConfig() *serviceimpl.DailySummaryConfig {

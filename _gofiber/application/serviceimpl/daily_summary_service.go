@@ -16,9 +16,21 @@ import (
 
 // DailySummaryConfig เก็บ config สำหรับ daily summary push
 type DailySummaryConfig struct {
-	Enabled bool   `json:"enabled"`
-	Time    string `json:"time"`    // เวลาส่ง เช่น "18:00"
-	GroupID string `json:"groupId"` // LINE group ID ที่จะส่ง
+	Enabled  bool     `json:"enabled"`
+	Time     string   `json:"time"`               // เวลาส่ง เช่น "18:00"
+	GroupID  string   `json:"groupId,omitempty"`   // backward compat — config เดิม
+	GroupIDs []string `json:"groupIds,omitempty"`  // หลาย group
+}
+
+// ResolvedGroupIDs คืน group IDs ที่ต้องส่ง (backward compatible กับ config เดิม)
+func (c *DailySummaryConfig) ResolvedGroupIDs() []string {
+	if len(c.GroupIDs) > 0 {
+		return c.GroupIDs
+	}
+	if c.GroupID != "" {
+		return []string{c.GroupID}
+	}
+	return nil
 }
 
 // DailySummaryData ข้อมูลสรุปรายวัน
@@ -369,10 +381,13 @@ func (s *DailySummaryService) queryRepData(ctx context.Context, repID uuid.UUID,
 	return data
 }
 
-// SendDailySummary รวมข้อมูลแล้วส่ง push message (แยกรายคน + ทีมรวม MTD)
-func (s *DailySummaryService) SendDailySummary(ctx context.Context, groupID string) error {
+// SendDailySummary รวมข้อมูลแล้วส่ง push message ไปทุก group (แยกรายคน + ทีมรวม MTD)
+func (s *DailySummaryService) SendDailySummary(ctx context.Context, groupIDs []string) error {
 	if s.lineMessenger == nil {
 		return fmt.Errorf("LINE messenger not configured")
+	}
+	if len(groupIDs) == 0 {
+		return fmt.Errorf("no group IDs configured")
 	}
 
 	loc, _ := time.LoadLocation("Asia/Bangkok")
@@ -395,13 +410,17 @@ func (s *DailySummaryService) SendDailySummary(ctx context.Context, groupID stri
 		return nil
 	}
 
-	if err := s.lineMessenger.PushMessage(ctx, groupID, messages...); err != nil {
-		logger.ErrorContext(ctx, "Failed to push daily summary", "error", err, "group_id", groupID)
-		return fmt.Errorf("push message: %w", err)
+	// ส่งทุก group — ไม่หยุดถ้า group ใด group หนึ่ง fail
+	var lastErr error
+	for _, gid := range groupIDs {
+		if err := s.lineMessenger.PushMessage(ctx, gid, messages...); err != nil {
+			logger.WarnContext(ctx, "Failed to push daily summary to group", "group_id", gid, "error", err)
+			lastErr = err
+		} else {
+			logger.InfoContext(ctx, "Daily summary pushed", "group_id", gid, "rep_count", len(repSummaries))
+		}
 	}
-
-	logger.InfoContext(ctx, "Daily summary pushed (per-rep)", "group_id", groupID, "rep_count", len(repSummaries))
-	return nil
+	return lastErr
 }
 
 // BuildRepDailySummaryMessage สร้างข้อความสรุปแยกรายคน + MTD ทีมรวม

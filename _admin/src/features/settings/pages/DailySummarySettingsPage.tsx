@@ -5,14 +5,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { apiClient } from '@/lib/api-client'
 import { ADMIN_ROUTES } from '@/constants/api-routes'
 
 interface DailySummaryConfig {
   enabled: boolean
   time: string
-  groupId: string
+  groupId?: string
+  groupIds: string[]
 }
 
 interface LineGroup {
@@ -49,19 +49,34 @@ export function DailySummarySettingsPage() {
 
   const [enabled, setEnabled] = useState(false)
   const [time, setTime] = useState('18:00')
-  const [groupId, setGroupId] = useState('')
+  const [groupIds, setGroupIds] = useState<string[]>([])
+  const [manualGroupId, setManualGroupId] = useState('')
 
   useEffect(() => {
     if (data) {
       setEnabled(data.enabled)
       setTime(data.time || '18:00')
-      setGroupId(data.groupId || '')
+      setGroupIds(data.groupIds?.length ? data.groupIds : data.groupId ? [data.groupId] : [])
     }
   }, [data])
 
+  function toggleGroup(gid: string) {
+    setGroupIds((prev) =>
+      prev.includes(gid) ? prev.filter((id) => id !== gid) : [...prev, gid]
+    )
+  }
+
+  function addManualGroup() {
+    const gid = manualGroupId.trim()
+    if (gid && !groupIds.includes(gid)) {
+      setGroupIds((prev) => [...prev, gid])
+      setManualGroupId('')
+    }
+  }
+
   const saveMutation = useMutation({
     mutationFn: async () => {
-      await apiClient.put(ADMIN_ROUTES.DAILY_SUMMARY, { enabled, time, groupId })
+      await apiClient.put(ADMIN_ROUTES.DAILY_SUMMARY, { enabled, time, groupIds })
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['daily-summary-config'] })
@@ -114,35 +129,79 @@ export function DailySummarySettingsPage() {
           <p className="text-xs text-muted-foreground">ส่งทุกวันตามเวลานี้ (เวลาไทย)</p>
         </div>
 
-        {/* Group ID — เลือกจาก dropdown หรือพิมพ์เอง */}
-        <div className="space-y-1.5">
-          <Label>กลุ่ม LINE</Label>
+        {/* Group IDs — เลือกได้หลายกลุ่ม */}
+        <div className="space-y-2">
+          <Label>กลุ่ม LINE ({groupIds.length} กลุ่มที่เลือก)</Label>
           {hasGroups ? (
-            <Select value={groupId} onValueChange={setGroupId}>
-              <SelectTrigger>
-                <SelectValue placeholder="เลือกกลุ่ม LINE" />
-              </SelectTrigger>
-              <SelectContent>
+            <div className="space-y-2">
+              {groups.length > 1 && (
+                <button
+                  type="button"
+                  className="text-xs text-primary hover:underline"
+                  onClick={() =>
+                    setGroupIds(
+                      groupIds.length === groups.length ? [] : groups.map((g) => g.groupId)
+                    )
+                  }
+                >
+                  {groupIds.length === groups.length ? 'ยกเลิกทั้งหมด' : 'เลือกทั้งหมด'}
+                </button>
+              )}
+              <div className="rounded-lg border divide-y">
                 {groups.map((g) => (
-                  <SelectItem key={g.groupId} value={g.groupId}>
-                    {g.groupName || g.groupId}
-                  </SelectItem>
+                  <label
+                    key={g.groupId}
+                    className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-muted/50"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={groupIds.includes(g.groupId)}
+                      onChange={() => toggleGroup(g.groupId)}
+                      className="size-4 rounded border-input accent-primary"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{g.groupName || 'ไม่มีชื่อกลุ่ม'}</p>
+                      <p className="text-xs text-muted-foreground font-mono truncate">{g.groupId}</p>
+                    </div>
+                  </label>
                 ))}
-              </SelectContent>
-            </Select>
+              </div>
+            </div>
           ) : (
-            <Input
-              value={groupId}
-              onChange={(e) => setGroupId(e.target.value)}
-              placeholder="Cxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-              className="font-mono text-sm"
-            />
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">
+                ยังไม่มีกลุ่ม — เชิญ Bot เข้ากลุ่ม LINE แล้วส่งข้อความ 1 ครั้ง ระบบจะจับกลุ่มอัตโนมัติ
+              </p>
+              <div className="flex gap-2">
+                <Input
+                  value={manualGroupId}
+                  onChange={(e) => setManualGroupId(e.target.value)}
+                  placeholder="Cxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                  className="font-mono text-sm"
+                  onKeyDown={(e) => e.key === 'Enter' && addManualGroup()}
+                />
+                <Button variant="outline" size="sm" onClick={addManualGroup} disabled={!manualGroupId.trim()}>
+                  เพิ่ม
+                </Button>
+              </div>
+              {groupIds.length > 0 && (
+                <div className="space-y-1">
+                  {groupIds.map((gid) => (
+                    <div key={gid} className="flex items-center gap-2 text-xs font-mono bg-muted rounded px-2 py-1">
+                      <span className="flex-1 truncate">{gid}</span>
+                      <button
+                        type="button"
+                        className="text-destructive hover:underline"
+                        onClick={() => setGroupIds((prev) => prev.filter((id) => id !== gid))}
+                      >
+                        ลบ
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
-          <p className="text-xs text-muted-foreground">
-            {hasGroups
-              ? 'เลือกกลุ่มที่ Bot เข้าร่วมแล้ว'
-              : 'ยังไม่มีกลุ่ม — เชิญ Bot เข้ากลุ่ม LINE แล้วส่งข้อความ 1 ครั้ง ระบบจะจับกลุ่มอัตโนมัติ'}
-          </p>
         </div>
 
         {/* Actions */}
@@ -156,7 +215,7 @@ export function DailySummarySettingsPage() {
           <Button
             variant="outline"
             onClick={() => testMutation.mutate()}
-            disabled={testMutation.isPending || !groupId}
+            disabled={testMutation.isPending || groupIds.length === 0}
           >
             {testMutation.isPending ? 'กำลังส่ง...' : 'ส่งทดสอบ'}
           </Button>

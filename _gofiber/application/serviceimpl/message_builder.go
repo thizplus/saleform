@@ -341,8 +341,7 @@ func BuildEveningSummaryMessages(repName, licensePlate string, callCount int) []
 	var messages []map[string]any
 
 	var lines []string
-	lines = append(lines, "📊 สรุปงานประจำวัน")
-	lines = append(lines, fmt.Sprintf("👤 %s", repName))
+	lines = append(lines, fmt.Sprintf("✅ %s สรุปปิดงานประจำวันเรียบร้อยแล้ว", repName))
 	lines = append(lines, "─────────────")
 	lines = append(lines, fmt.Sprintf("🚗 ทะเบียน: %s", licensePlate))
 	lines = append(lines, fmt.Sprintf("📞 โทรติดตาม: %d ราย", callCount))
