@@ -242,7 +242,7 @@ func (s *billServiceImpl) SendToLINE(ctx context.Context, id uuid.UUID) error {
 	}
 
 	// ดึง group IDs จาก config
-	appConfig, _ := s.configRepo.Get(ctx, "daily_summary")
+	appConfig, _ := s.configRepo.Get(ctx, "daily_summary_config")
 	var groupIDs []string
 	if appConfig != nil {
 		var config DailySummaryConfig
