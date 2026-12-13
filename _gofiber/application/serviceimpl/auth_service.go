@@ -59,7 +59,30 @@ func (s *authServiceImpl) LIFFAuth(ctx context.Context, req *dto.LIFFAuthRequest
 		return nil, errors.New("invalid ID token")
 	}
 
-	// Find or create sales rep
+	// 1. เช็ค admin_users ก่อน — ถ้า LINE ผูกกับ admin → admin mode
+	adminUser, _ := s.adminRepo.GetByLineUserID(ctx, claims.Sub)
+	if adminUser != nil && adminUser.IsActive {
+		token, err := s.generateJWT(adminUser.ID.String(), adminUser.Role)
+		if err != nil {
+			return nil, errors.New("failed to generate token")
+		}
+		logger.InfoContext(ctx, "Admin LIFF login", "admin_id", adminUser.ID, "name", adminUser.DisplayName)
+		return &dto.LIFFAuthResponse{
+			Token: token,
+			Profile: dto.RepProfile{
+				ID:          adminUser.ID.String(),
+				DisplayName: adminUser.DisplayName,
+				PictureURL:  claims.Picture,
+				Nickname:    adminUser.DisplayName,
+				Area:        "",
+				Status:      "active",
+				Registered:  true,
+			},
+			IsAdmin: true,
+		}, nil
+	}
+
+	// 2. เช็ค sales_reps — flow ปกติ
 	rep, err := s.salesRepRepo.GetByLineUserID(ctx, claims.Sub)
 	if err != nil {
 		// Create new rep (pending status)

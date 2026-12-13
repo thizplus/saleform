@@ -11,6 +11,7 @@ export interface RepProfile {
   phone: string
   status: 'pending' | 'active' | 'inactive'
   registered: boolean
+  isAdmin?: boolean
   counts: {
     dueToday: number
     overdue: number

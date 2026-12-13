@@ -38,6 +38,10 @@ func (r *salesRepRepository) Update(ctx context.Context, rep *models.SalesRep) e
 	return postgres.GetDB(ctx, r.db).Save(rep).Error
 }
 
+func (r *salesRepRepository) Delete(ctx context.Context, id uuid.UUID) error {
+	return postgres.GetDB(ctx, r.db).Delete(&models.SalesRep{}, id).Error
+}
+
 func (r *salesRepRepository) List(ctx context.Context) ([]models.SalesRep, error) {
 	var reps []models.SalesRep
 	err := postgres.GetDB(ctx, r.db).Order("display_name ASC").Find(&reps).Error

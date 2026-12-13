@@ -13,11 +13,12 @@ import (
 )
 
 type AdminUserHandler struct {
-	userRepo repositories.AdminUserRepository
+	userRepo    repositories.AdminUserRepository
+	salesRepRepo repositories.SalesRepRepository
 }
 
-func NewAdminUserHandler(repo repositories.AdminUserRepository) *AdminUserHandler {
-	return &AdminUserHandler{userRepo: repo}
+func NewAdminUserHandler(repo repositories.AdminUserRepository, salesRepRepo repositories.SalesRepRepository) *AdminUserHandler {
+	return &AdminUserHandler{userRepo: repo, salesRepRepo: salesRepRepo}
 }
 
 func (h *AdminUserHandler) ListUsers(c *fiber.Ctx) error {
@@ -36,6 +37,7 @@ func (h *AdminUserHandler) ListUsers(c *fiber.Ctx) error {
 			DisplayName: u.DisplayName,
 			Role:        u.Role,
 			IsActive:    u.IsActive,
+			LineUserID:  u.LineUserID,
 			CreatedAt:   u.CreatedAt,
 		}
 	}
@@ -117,6 +119,20 @@ func (h *AdminUserHandler) UpdateUser(c *fiber.Ctx) error {
 		}
 		user.PasswordHash = string(hash)
 	}
+	// ผูก LINE account
+	if req.LineUserID != nil {
+		if *req.LineUserID == "" {
+			// ยกเลิกผูก
+			user.LineUserID = ""
+		} else {
+			// ผูกใหม่ — ลบ SalesRep ที่ตรงกัน (ถ้ามี)
+			user.LineUserID = *req.LineUserID
+			if rep, _ := h.salesRepRepo.GetByLineUserID(ctx, *req.LineUserID); rep != nil {
+				_ = h.salesRepRepo.Delete(ctx, rep.ID)
+				logger.InfoContext(ctx, "Deleted SalesRep linked to admin", "rep_id", rep.ID, "admin_id", id)
+			}
+		}
+	}
 
 	if err := h.userRepo.Update(ctx, user); err != nil {
 		logger.ErrorContext(ctx, "Failed to update user", "error", err)
@@ -124,4 +140,30 @@ func (h *AdminUserHandler) UpdateUser(c *fiber.Ctx) error {
 	}
 
 	return utils.SuccessResponse(c, fiber.Map{"updated": true})
+}
+
+// ListPendingLineUsers — รายการ LINE users ที่ยังไม่ผูกกับ admin (สำหรับ dropdown)
+func (h *AdminUserHandler) ListPendingLineUsers(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+
+	reps, err := h.salesRepRepo.List(ctx)
+	if err != nil {
+		return utils.InternalErrorResponse(c, "Failed to list reps")
+	}
+
+	// filter เฉพาะ pending (ยังไม่อนุมัติ)
+	result := make([]dto.PendingLineUser, 0)
+	for _, r := range reps {
+		if r.Status != "pending" {
+			continue
+		}
+		result = append(result, dto.PendingLineUser{
+			ID:          r.ID.String(),
+			LineUserID:  r.LineUserID,
+			DisplayName: r.DisplayName,
+			PictureURL:  r.PictureURL,
+		})
+	}
+
+	return utils.SuccessResponse(c, result)
 }

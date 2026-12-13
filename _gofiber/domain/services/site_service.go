@@ -17,7 +17,10 @@ type SiteService interface {
 	GetMyStats(ctx context.Context, repID uuid.UUID, period string) (*dto.MyStatsResponse, error)
 	// LIFF — แก้ไขข้อมูลงาน (ไม่สร้าง report)
 	LIFFUpdate(ctx context.Context, repID uuid.UUID, code string, req *dto.LIFFUpdateSiteRequest) error
-	// Admin
+	// Admin ใช้ LIFF — ไม่เช็ค ownership
+	AdminLIFFUpdate(ctx context.Context, code string, req *dto.LIFFUpdateSiteRequest) error
+	AdminFollowUp(ctx context.Context, code string, req *dto.CreateFollowUpRequest) (*dto.CreateFollowUpResponse, error)
+	// Admin Dashboard
 	Update(ctx context.Context, code string, req *dto.UpdateSiteRequest) error
 	AdminAddNote(ctx context.Context, code string, req *dto.AdminAddNoteRequest) error
 	AdminUpdateReport(ctx context.Context, reportID string, req *dto.AdminUpdateReportRequest) error

@@ -21,14 +21,19 @@ func NewLIFFSiteHandler(ss services.SiteService) *LIFFSiteHandler {
 
 func (h *LIFFSiteHandler) ListSites(c *fiber.Ctx) error {
 	ctx := c.UserContext()
-	repID := getRepID(c)
 
 	var filter dto.SiteListFilter
 	if err := c.QueryParser(&filter); err != nil {
 		return utils.BadRequestResponse(c, "Invalid query parameters")
 	}
 
-	resp, err := h.siteService.List(ctx, repID, &filter)
+	// Admin ใน LIFF เห็นทุกใบงาน
+	var ownerID *uuid.UUID
+	if !isAdminRole(c) {
+		ownerID = getRepID(c)
+	}
+
+	resp, err := h.siteService.List(ctx, ownerID, &filter)
 	if err != nil {
 		logger.ErrorContext(ctx, "Failed to list sites", "error", err)
 		return utils.InternalErrorResponse(c, "Failed to list sites")
@@ -40,11 +45,21 @@ func (h *LIFFSiteHandler) ListSites(c *fiber.Ctx) error {
 func (h *LIFFSiteHandler) GetSite(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 	code := c.Params("code")
-	repID := getRepID(c)
 
-	resp, err := h.siteService.GetByCode(ctx, code, repID)
+	// Admin เห็นทุกงาน (ส่ง nil เพื่อ canEdit=true + เห็นทุก site)
+	var viewerID *uuid.UUID
+	if !isAdminRole(c) {
+		viewerID = getRepID(c)
+	}
+
+	resp, err := h.siteService.GetByCode(ctx, code, viewerID)
 	if err != nil {
 		return utils.NotFoundResponse(c, "Site not found")
+	}
+
+	// Admin canEdit ทุกงาน
+	if isAdminRole(c) {
+		resp.CanEdit = true
 	}
 
 	return utils.SuccessResponse(c, resp)
@@ -52,6 +67,12 @@ func (h *LIFFSiteHandler) GetSite(c *fiber.Ctx) error {
 
 func (h *LIFFSiteHandler) CreateSite(c *fiber.Ctx) error {
 	ctx := c.UserContext()
+
+	// Admin ไม่สร้างงาน
+	if isAdminRole(c) {
+		return utils.ForbiddenResponse(c, "Admin ไม่สามารถสร้างงานใหม่ได้")
+	}
+
 	repID := getRepID(c)
 	if repID == nil {
 		return utils.UnauthorizedResponse(c, "Invalid user")
@@ -120,10 +141,6 @@ func (h *LIFFSiteHandler) CheckDuplicate(c *fiber.Ctx) error {
 func (h *LIFFSiteHandler) CreateFollowUp(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 	code := c.Params("code")
-	repID := getRepID(c)
-	if repID == nil {
-		return utils.UnauthorizedResponse(c, "Invalid user")
-	}
 
 	var req dto.CreateFollowUpRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -131,6 +148,21 @@ func (h *LIFFSiteHandler) CreateFollowUp(c *fiber.Ctx) error {
 	}
 	if err := utils.ValidateStruct(&req); err != nil {
 		return utils.ValidationErrorResponse(c, utils.GetValidationErrors(err))
+	}
+
+	// Admin ใช้ service แบบ admin (ไม่เช็ค ownership)
+	if isAdminRole(c) {
+		resp, err := h.siteService.AdminFollowUp(ctx, code, &req)
+		if err != nil {
+			logger.WarnContext(ctx, "Admin follow-up failed", "error", err, "site_code", code)
+			return utils.BadRequestResponse(c, err.Error())
+		}
+		return utils.CreatedResponse(c, resp)
+	}
+
+	repID := getRepID(c)
+	if repID == nil {
+		return utils.UnauthorizedResponse(c, "Invalid user")
 	}
 
 	resp, err := h.siteService.AddFollowUp(ctx, *repID, code, &req)
@@ -145,14 +177,24 @@ func (h *LIFFSiteHandler) CreateFollowUp(c *fiber.Ctx) error {
 func (h *LIFFSiteHandler) UpdateSite(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 	code := c.Params("code")
-	repID := getRepID(c)
-	if repID == nil {
-		return utils.UnauthorizedResponse(c, "Invalid user")
-	}
 
 	var req dto.LIFFUpdateSiteRequest
 	if err := c.BodyParser(&req); err != nil {
 		return utils.BadRequestResponse(c, "Invalid request body")
+	}
+
+	// Admin แก้ไขได้ทุกงาน — ใช้ admin Update (ไม่เช็ค ownership)
+	if isAdminRole(c) {
+		if err := h.siteService.AdminLIFFUpdate(ctx, code, &req); err != nil {
+			logger.WarnContext(ctx, "Admin LIFF update failed", "error", err, "site_code", code)
+			return utils.BadRequestResponse(c, err.Error())
+		}
+		return utils.SuccessResponse(c, fiber.Map{"updated": true})
+	}
+
+	repID := getRepID(c)
+	if repID == nil {
+		return utils.UnauthorizedResponse(c, "Invalid user")
 	}
 
 	if err := h.siteService.LIFFUpdate(ctx, *repID, code, &req); err != nil {
@@ -179,6 +221,11 @@ func (h *LIFFSiteHandler) GetMyStats(c *fiber.Ctx) error {
 	}
 
 	return utils.SuccessResponse(c, stats)
+}
+
+func isAdminRole(c *fiber.Ctx) bool {
+	role, _ := c.Locals("role").(string)
+	return role == "admin" || role == "office" || role == "viewer"
 }
 
 func getRepID(c *fiber.Ctx) *uuid.UUID {

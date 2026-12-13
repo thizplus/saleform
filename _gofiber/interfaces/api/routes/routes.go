@@ -95,6 +95,7 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	adminOnly.Get("/users", h.AdminUser.ListUsers)
 	adminOnly.Post("/users", h.AdminUser.CreateUser)
 	adminOnly.Patch("/users/:id", h.AdminUser.UpdateUser)
+	adminOnly.Get("/users/pending-line", h.AdminUser.ListPendingLineUsers)
 
 	// Export
 	admin.Get("/export/sites", h.AdminExport.ExportSites)

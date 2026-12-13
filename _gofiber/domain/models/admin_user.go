@@ -7,4 +7,5 @@ type AdminUser struct {
 	DisplayName  string `gorm:"not null"`
 	Role         string `gorm:"not null;default:'admin'"` // admin, office, viewer
 	IsActive     bool   `gorm:"not null;default:true"`
+	LineUserID   string `gorm:"uniqueIndex"` // ผูก LINE account (optional)
 }

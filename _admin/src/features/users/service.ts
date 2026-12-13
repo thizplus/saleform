@@ -7,7 +7,16 @@ export interface AdminUser {
   displayName: string
   role: string
   isActive: boolean
+  lineUserId?: string
+  lineName?: string
   createdAt: string
+}
+
+export interface PendingLineUser {
+  id: string
+  lineUserId: string
+  displayName: string
+  pictureUrl: string
 }
 
 export const userService = {
@@ -23,6 +32,11 @@ export const userService = {
 
   async update(id: string, data: Record<string, unknown>) {
     const res = await apiClient.patch<{ data: { updated: boolean } }>(ADMIN_ROUTES.USER_BY_ID(id), data)
+    return res.data.data
+  },
+
+  async listPendingLineUsers(): Promise<PendingLineUser[]> {
+    const res = await apiClient.get<{ data: PendingLineUser[] }>(`${ADMIN_ROUTES.USERS}/pending-line`)
     return res.data.data
   },
 }

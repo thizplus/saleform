@@ -49,3 +49,20 @@ func (r *adminUserRepository) List(ctx context.Context) ([]models.AdminUser, err
 func (r *adminUserRepository) Update(ctx context.Context, user *models.AdminUser) error {
 	return postgres.GetDB(ctx, r.db).Save(user).Error
 }
+
+func (r *adminUserRepository) GetByLineUserID(ctx context.Context, lineUserID string) (*models.AdminUser, error) {
+	var user models.AdminUser
+	err := postgres.GetDB(ctx, r.db).Where("line_user_id = ?", lineUserID).First(&user).Error
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+
+func (r *adminUserRepository) ListLinkedLineUserIDs(ctx context.Context) ([]string, error) {
+	var ids []string
+	err := postgres.GetDB(ctx, r.db).Model(&models.AdminUser{}).
+		Where("line_user_id != '' AND line_user_id IS NOT NULL").
+		Pluck("line_user_id", &ids).Error
+	return ids, err
+}

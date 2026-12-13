@@ -111,7 +111,7 @@ func NewContainer(cfg *config.Config) *Container {
 
 	analyticsService := serviceimpl.NewAnalyticsService(repos.analytics, repos.salesRep)
 	c.AdminAnalyticsHandler = handlers.NewAdminAnalyticsHandler(analyticsService)
-	c.AdminUserHandler = handlers.NewAdminUserHandler(repos.adminUser)
+	c.AdminUserHandler = handlers.NewAdminUserHandler(repos.adminUser, repos.salesRep)
 	c.AdminExportHandler = handlers.NewAdminExportHandler(c.SiteService)
 
 	checkInService := serviceimpl.NewCheckInService(repos.checkIn, repos.salesRep, repos.lineEvent, lineMessenger, cfg.R2.PublicURL)

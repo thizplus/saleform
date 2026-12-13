@@ -906,6 +906,73 @@ func (s *siteServiceImpl) LIFFUpdate(ctx context.Context, repID uuid.UUID, code 
 	return nil
 }
 
+// AdminLIFFUpdate — Admin แก้ไขงานผ่าน LIFF โดยไม่เช็ค ownership
+func (s *siteServiceImpl) AdminLIFFUpdate(ctx context.Context, code string, req *dto.LIFFUpdateSiteRequest) error {
+	site, err := s.siteRepo.GetByCode(ctx, code)
+	if err != nil {
+		return errors.New("site not found")
+	}
+
+	if req.CustomerName != nil {
+		site.CustomerName = *req.CustomerName
+	}
+	if req.ContractorName != nil {
+		site.ContractorName = *req.ContractorName
+	}
+	if req.Amphoe != nil {
+		site.Amphoe = *req.Amphoe
+	}
+	if req.Stage != nil {
+		site.Stage = *req.Stage
+	}
+	if req.NextFollowUpDate != nil {
+		if *req.NextFollowUpDate == "none" || *req.NextFollowUpDate == "" {
+			site.NextFollowUpDate = nil
+		} else {
+			parsed, parseErr := time.Parse("2006-01-02", *req.NextFollowUpDate)
+			if parseErr != nil {
+				return errors.New("รูปแบบวันที่ไม่ถูกต้อง (YYYY-MM-DD)")
+			}
+			site.NextFollowUpDate = &parsed
+		}
+	}
+
+	if err := s.siteRepo.Update(ctx, site); err != nil {
+		return err
+	}
+
+	if req.Contacts != nil {
+		_ = s.contactRepo.DeleteBySiteID(ctx, site.ID)
+		for i, c := range req.Contacts {
+			contact := &models.Contact{
+				BaseModel:   models.BaseModel{ID: uuid.New()},
+				SiteID:      site.ID,
+				Name:        c.Name,
+				Phone:       normalizePhone(c.Phone),
+				ContactType: c.ContactType,
+				Authority:   c.Authority,
+				Role:        c.Role,
+				IsPrimary:   i == 0,
+			}
+			_ = s.contactRepo.Create(ctx, contact)
+		}
+	}
+
+	logger.InfoContext(ctx, "Admin LIFF site updated", "code", code)
+	return nil
+}
+
+// AdminFollowUp — Admin เพิ่ม follow-up ผ่าน LIFF โดยไม่เช็ค ownership
+func (s *siteServiceImpl) AdminFollowUp(ctx context.Context, code string, req *dto.CreateFollowUpRequest) (*dto.CreateFollowUpResponse, error) {
+	site, err := s.siteRepo.GetByCode(ctx, code)
+	if err != nil {
+		return nil, errors.New("site not found")
+	}
+
+	// ใช้เจ้าของงานเป็น repID สำหรับ follow-up
+	return s.AddFollowUp(ctx, site.OwnerRepID, code, req)
+}
+
 func (s *siteServiceImpl) Update(ctx context.Context, code string, req *dto.UpdateSiteRequest) error {
 	site, err := s.siteRepo.GetByCode(ctx, code)
 	if err != nil {

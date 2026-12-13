@@ -11,6 +11,7 @@ type LIFFAuthRequest struct {
 type LIFFAuthResponse struct {
 	Token   string      `json:"token"`
 	Profile RepProfile  `json:"profile"`
+	IsAdmin bool        `json:"isAdmin"`
 }
 
 type RepProfile struct {

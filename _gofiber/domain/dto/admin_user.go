@@ -8,6 +8,8 @@ type AdminUserResponse struct {
 	DisplayName string    `json:"displayName"`
 	Role        string    `json:"role"`
 	IsActive    bool      `json:"isActive"`
+	LineUserID  string    `json:"lineUserId,omitempty"`
+	LineName    string    `json:"lineName,omitempty"` // ชื่อ LINE (ดึงจาก SalesRep)
 	CreatedAt   time.Time `json:"createdAt"`
 }
 
@@ -23,4 +25,13 @@ type UpdateAdminUserRequest struct {
 	Role        *string `json:"role"`
 	IsActive    *bool   `json:"isActive"`
 	Password    *string `json:"password"`
+	LineUserID  *string `json:"lineUserId"` // ผูก LINE account
+}
+
+// Pending LINE users สำหรับ dropdown ใน Admin Dashboard
+type PendingLineUser struct {
+	ID          string `json:"id"` // SalesRep ID
+	LineUserID  string `json:"lineUserId"`
+	DisplayName string `json:"displayName"`
+	PictureURL  string `json:"pictureUrl"`
 }

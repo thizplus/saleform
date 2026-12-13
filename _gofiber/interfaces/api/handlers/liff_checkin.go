@@ -67,6 +67,15 @@ func (h *LIFFCheckInHandler) EveningSummary(c *fiber.Ctx) error {
 
 func (h *LIFFCheckInHandler) GetStatus(c *fiber.Ctx) error {
 	ctx := c.UserContext()
+
+	// Admin ไม่ต้อง check-in
+	if isAdminRole(c) {
+		return utils.SuccessResponse(c, fiber.Map{
+			"checkedIn":          true,
+			"eveningSummaryDone": true,
+		})
+	}
+
 	repID := getRepID(c)
 	if repID == nil {
 		return utils.UnauthorizedResponse(c, "Invalid user")

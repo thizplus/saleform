@@ -87,7 +87,8 @@ export function useBootstrapAuth(): BootstrapResult {
       // ส่ง ID token ไป backend
       const data = await authService.liffAuth({ idToken })
       if (data.token) {
-        setAuth(data.token, data.profile)
+        const profile = { ...data.profile, isAdmin: data.isAdmin || false }
+        setAuth(data.token, profile)
         setStatus('ready')
       } else {
         // ไม่ได้ token กลับมา → ดูสถานะ profile

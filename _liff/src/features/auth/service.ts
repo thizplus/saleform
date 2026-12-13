@@ -5,6 +5,7 @@ import type { RepProfile } from '@/stores/auth'
 export interface LIFFAuthResponse {
   token: string
   profile: RepProfile
+  isAdmin?: boolean
 }
 
 export interface LIFFAuthParams {

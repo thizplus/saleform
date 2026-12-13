@@ -16,6 +16,7 @@ type TabValue = 'due_today' | 'overdue' | 'following' | 'all'
 export function HomePage() {
   const navigate = useNavigate()
   const profile = useAuthStore((s) => s.profile)
+  const isAdmin = profile?.isAdmin
   const counts = profile?.counts
 
   const [activeTab, setActiveTab] = useState<TabValue>('due_today')
@@ -54,9 +55,11 @@ export function HomePage() {
           )}
           <div className="flex-1 min-w-0">
             <p className="text-sm font-bold truncate">{profile?.nickname || profile?.displayName}</p>
-            {profile?.area && (
+            {isAdmin ? (
+              <p className="text-xs text-primary font-medium">ผู้ดูแลระบบ</p>
+            ) : profile?.area ? (
               <p className="text-xs text-muted-foreground truncate">{profile.area}</p>
-            )}
+            ) : null}
           </div>
           {counts?.todayReports !== undefined && counts.todayReports > 0 && (
             <span className="h-6 px-2 rounded-full bg-success-soft text-success-ink text-xs font-bold flex items-center gap-1 num">
@@ -132,9 +135,11 @@ export function HomePage() {
               {activeTab === 'due_today' ? 'ไม่มีงานต้องติดตาม' :
                'ไม่มีงาน'}
             </p>
-            <Button variant="outline" onClick={() => navigate('/new')}>
-              รายงานงานใหม่
-            </Button>
+            {!isAdmin && (
+              <Button variant="outline" onClick={() => navigate('/new')}>
+                รายงานงานใหม่
+              </Button>
+            )}
           </div>
         ) : (
           data.sites.map((site) => (
@@ -160,15 +165,17 @@ export function HomePage() {
 
       {/* Floating action buttons */}
       <div className="fixed bottom-0 inset-x-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-2">
-        <Button
-          onClick={() => navigate('/new')}
-          size="xl"
-          className="w-full gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
-        >
-          <Plus className="size-5" />
-          รายงานงานใหม่
-        </Button>
-        {showEveningSummary && (
+        {!isAdmin && (
+          <Button
+            onClick={() => navigate('/new')}
+            size="xl"
+            className="w-full gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            <Plus className="size-5" />
+            รายงานงานใหม่
+          </Button>
+        )}
+        {!isAdmin && showEveningSummary && (
           <Button
             onClick={() => navigate('/evening-summary')}
             variant="outline"

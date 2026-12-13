@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Shield, Eye, Building } from 'lucide-react'
+import { Plus, Shield, Eye, Building, Link, Unlink } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { formatThaiDate } from '@/lib/format-th'
 import { Button } from '@/components/ui/button'
@@ -32,12 +33,14 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog'
 import { useUsers, userKeys } from '../hooks'
-import { userService } from '../service'
+import { userService, type PendingLineUser } from '../service'
 
 export function UsersPage() {
   const queryClient = useQueryClient()
   const { data: users, isLoading } = useUsers()
   const [addOpen, setAddOpen] = useState(false)
+  const [linkOpen, setLinkOpen] = useState(false)
+  const [linkUserId, setLinkUserId] = useState('')
 
   const toggleMutation = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
@@ -45,6 +48,14 @@ export function UsersPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: userKeys.all })
       toast.success('อัปเดตแล้ว')
+    },
+  })
+
+  const unlinkMutation = useMutation({
+    mutationFn: (id: string) => userService.update(id, { lineUserId: '' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all })
+      toast.success('ยกเลิกผูก LINE แล้ว')
     },
   })
 
@@ -65,6 +76,7 @@ export function UsersPage() {
               <TableHead>ชื่อ</TableHead>
               <TableHead>อีเมล</TableHead>
               <TableHead>สิทธิ์</TableHead>
+              <TableHead>LINE</TableHead>
               <TableHead>สร้างเมื่อ</TableHead>
               <TableHead className="text-center">สถานะ</TableHead>
             </TableRow>
@@ -72,11 +84,11 @@ export function UsersPage() {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">กำลังโหลด...</TableCell>
+                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">กำลังโหลด...</TableCell>
               </TableRow>
             ) : !users?.length ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">ยังไม่มีผู้ใช้</TableCell>
+                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">ยังไม่มีผู้ใช้</TableCell>
               </TableRow>
             ) : (
               users.map((user) => (
@@ -88,6 +100,31 @@ export function UsersPage() {
                       {user.role === 'admin' ? <Shield className="size-3" /> : user.role === 'office' ? <Building className="size-3" /> : <Eye className="size-3" />}
                       {user.role === 'admin' ? 'แอดมิน' : user.role === 'office' ? 'ออฟฟิศ' : 'ผู้ดู'}
                     </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {user.lineUserId ? (
+                      <div className="flex items-center gap-1">
+                        <Badge variant="outline" className="text-xs gap-1 text-green-600 border-green-300">
+                          <Link className="size-3" />
+                          ผูกแล้ว
+                        </Badge>
+                        <Button
+                          variant="ghost" size="xs"
+                          onClick={() => { if (confirm('ยกเลิกผูก LINE?')) unlinkMutation.mutate(user.id) }}
+                          disabled={unlinkMutation.isPending}
+                        >
+                          <Unlink className="size-3" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="ghost" size="xs" className="text-xs gap-1"
+                        onClick={() => { setLinkUserId(user.id); setLinkOpen(true) }}
+                      >
+                        <Link className="size-3" />
+                        ผูก LINE
+                      </Button>
+                    )}
                   </TableCell>
                   <TableCell className="text-muted-foreground text-xs num">
                     {formatThaiDate(user.createdAt)}
@@ -109,10 +146,8 @@ export function UsersPage() {
         </Table>
       </div>
 
-      <AddUserDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-      />
+      <AddUserDialog open={addOpen} onOpenChange={setAddOpen} />
+      <LinkLineDialog open={linkOpen} onOpenChange={setLinkOpen} userId={linkUserId} />
     </div>
   )
 }
@@ -185,6 +220,66 @@ function AddUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
             เพิ่มผู้ใช้
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function LinkLineDialog({ open, onOpenChange, userId }: { open: boolean; onOpenChange: (v: boolean) => void; userId: string }) {
+  const queryClient = useQueryClient()
+  const { data: pendingUsers, isLoading } = useQuery({
+    queryKey: ['pending-line-users'],
+    queryFn: () => userService.listPendingLineUsers(),
+    enabled: open,
+  })
+
+  const linkMutation = useMutation({
+    mutationFn: (lineUserId: string) => userService.update(userId, { lineUserId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all })
+      queryClient.invalidateQueries({ queryKey: ['pending-line-users'] })
+      queryClient.invalidateQueries({ queryKey: ['sidebar-badge'] })
+      toast.success('ผูก LINE สำเร็จ')
+      onOpenChange(false)
+    },
+    onError: () => toast.error('ไม่สามารถผูก LINE ได้'),
+  })
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>ผูก LINE Account</DialogTitle>
+          <DialogDescription>เลือก LINE user ที่เปิด LIFF แล้ว (pending) เพื่อผูกกับแอดมินคนนี้</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2 max-h-64 overflow-y-auto">
+          {isLoading ? (
+            <p className="text-sm text-muted-foreground text-center py-4">กำลังโหลด...</p>
+          ) : !pendingUsers?.length ? (
+            <p className="text-sm text-muted-foreground text-center py-4">
+              ไม่มี LINE user ที่รอผูก — ให้แอดมินเปิด LIFF ก่อน
+            </p>
+          ) : (
+            pendingUsers.map((u) => (
+              <button
+                key={u.id}
+                className="w-full flex items-center gap-3 p-2.5 rounded-lg border hover:bg-muted text-left"
+                onClick={() => linkMutation.mutate(u.lineUserId)}
+                disabled={linkMutation.isPending}
+              >
+                {u.pictureUrl ? (
+                  <img src={u.pictureUrl} alt="" className="size-10 rounded-full" />
+                ) : (
+                  <div className="size-10 rounded-full bg-muted" />
+                )}
+                <div>
+                  <p className="text-sm font-medium">{u.displayName}</p>
+                  <p className="text-xs text-muted-foreground">LINE User (pending)</p>
+                </div>
+              </button>
+            ))
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   )

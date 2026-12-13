@@ -10,10 +10,12 @@ import {
 } from '@/features/auth'
 import { CheckInPage } from '@/features/checkin'
 import { AppRoutes } from '@/routes/AppRoutes'
+import { useAuthStore } from '@/stores/auth'
 
 export default function App() {
   const { status, retry } = useBootstrapAuth()
   const [checkedIn, setCheckedIn] = useState(false)
+  const isAdmin = useAuthStore((s) => s.profile?.isAdmin)
 
   // Auth states — แสดงหน้าจอตาม status
   if (status === 'loading' || status === 'slow' || status === 'error') {
@@ -32,12 +34,12 @@ export default function App() {
     return <InactivePage />
   }
 
-  // Check-in gate — เช็คอินก่อนเริ่มงาน
-  if (!checkedIn) {
+  // Check-in gate — Admin ไม่ต้อง check-in
+  if (!isAdmin && !checkedIn) {
     return <CheckInPage onDone={() => setCheckedIn(true)} />
   }
 
-  // status === 'ready' + checked in → แสดงแอปจริง
+  // status === 'ready' + (admin หรือ checked in) → แสดงแอปจริง
   return (
     <BrowserRouter>
       <AppRoutes />
