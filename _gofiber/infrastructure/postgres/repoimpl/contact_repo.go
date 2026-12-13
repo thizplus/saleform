@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"line-sales-api/domain/models"
+	"line-sales-api/domain/repositories"
 	"line-sales-api/infrastructure/postgres"
 
 	"github.com/google/uuid"
@@ -40,4 +41,33 @@ func (r *contactRepository) Delete(ctx context.Context, id uuid.UUID) error {
 
 func (r *contactRepository) DeleteBySiteID(ctx context.Context, siteID uuid.UUID) error {
 	return postgres.GetDB(ctx, r.db).Where("site_id = ?", siteID).Delete(&models.Contact{}).Error
+}
+
+func (r *contactRepository) ListWithSite(ctx context.Context, filter repositories.ContactListFilter) ([]repositories.ContactWithSite, int64, error) {
+	db := postgres.GetDB(ctx, r.db)
+
+	query := db.Table("contacts").
+		Select("contacts.*, sites.site_code, sites.customer_name, sites.owner_rep_id, sales_reps.nickname as rep_nickname, sales_reps.display_name as rep_display_name").
+		Joins("JOIN sites ON sites.id = contacts.site_id AND sites.deleted_at IS NULL").
+		Joins("LEFT JOIN sales_reps ON sales_reps.id = sites.owner_rep_id AND sales_reps.deleted_at IS NULL").
+		Where("contacts.deleted_at IS NULL")
+
+	if filter.RepID != nil {
+		query = query.Where("sites.owner_rep_id = ?", *filter.RepID)
+	}
+	if filter.Search != "" {
+		s := "%" + filter.Search + "%"
+		query = query.Where("contacts.name ILIKE ? OR contacts.phone ILIKE ? OR sites.customer_name ILIKE ? OR sites.site_code ILIKE ?", s, s, s, s)
+	}
+
+	var total int64
+	query.Count(&total)
+
+	var results []repositories.ContactWithSite
+	limit := filter.Limit
+	if limit <= 0 {
+		limit = 50
+	}
+	err := query.Order("contacts.created_at DESC").Limit(limit).Offset(filter.Offset).Find(&results).Error
+	return results, total, err
 }

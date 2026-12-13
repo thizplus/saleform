@@ -11,6 +11,7 @@ import { LostPage } from '@/features/lost'
 import { RepsPage } from '@/features/reps'
 import { OptionsPage } from '@/features/options'
 import { UsersPage } from '@/features/users'
+import { ContactsPage } from '@/features/contacts'
 import { CheckInsPage } from '@/features/checkins'
 import { DailySummarySettingsPage } from '@/features/settings'
 
@@ -39,6 +40,7 @@ export function AppRoutes() {
         <Route path="/sites" element={<SitesPage />} />
         <Route path="/sites/:code" element={<SiteDetailPage />} />
         <Route path="/follow-ups" element={<FollowUpsPage />} />
+        <Route path="/contacts" element={<ContactsPage />} />
         <Route path="/reps" element={<RepsPage />} />
         <Route path="/options" element={<OptionsPage />} />
         <Route path="/users" element={<UsersPage />} />

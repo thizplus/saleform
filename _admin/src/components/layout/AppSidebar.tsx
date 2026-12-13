@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
-  BarChart3, Building2, CalendarCheck, CalendarClock, LayoutDashboard, MapPinned, MessageSquare, SearchX, Settings, UserCog, Users,
+  BarChart3, Building2, CalendarCheck, CalendarClock, Contact, LayoutDashboard, MapPinned, MessageSquare, SearchX, Settings, UserCog, Users,
   LogOut, ChevronsUpDown,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
@@ -33,6 +33,7 @@ const NAV = [
     items: [
       { to: '/sites', icon: Building2, label: 'หน้างาน' },
       { to: '/follow-ups', icon: CalendarClock, label: 'ต้องติดตาม', badgeKey: 'overdue' as const },
+      { to: '/contacts', icon: Contact, label: 'ผู้ติดต่อ' },
     ],
   },
   {

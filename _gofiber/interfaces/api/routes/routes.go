@@ -22,6 +22,7 @@ type Handlers struct {
 	AdminOptions   *handlers.AdminOptionsHandler
 	AdminAnalytics *handlers.AdminAnalyticsHandler
 	AdminUser      *handlers.AdminUserHandler
+	AdminContact   *handlers.AdminContactHandler
 	AdminExport    *handlers.AdminExportHandler
 	AdminCheckIn        *handlers.AdminCheckInHandler
 	AdminDailySummary   *handlers.AdminDailySummaryHandler
@@ -96,6 +97,9 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	adminOnly.Post("/users", h.AdminUser.CreateUser)
 	adminOnly.Patch("/users/:id", h.AdminUser.UpdateUser)
 	adminOnly.Get("/users/pending-line", h.AdminUser.ListPendingLineUsers)
+
+	// Contacts
+	admin.Get("/contacts", h.AdminContact.ListContacts)
 
 	// Export
 	admin.Get("/export/sites", h.AdminExport.ExportSites)
