@@ -294,13 +294,22 @@ func (s *billServiceImpl) buildBillMessage(upload *models.BillUpload) map[string
 	lines = append(lines, fmt.Sprintf("📊 สรุปยอดบิล %d %s %02d", upload.BillDate.Day(), monthName, buddhistYear))
 	lines = append(lines, "")
 
-	// รายพนักงาน
+	// รายพนักงาน — เฉพาะที่ match กับระบบเท่านั้น
+	matchedCount := 0
 	for _, item := range upload.Items {
+		if item.MatchedRepID == nil {
+			continue
+		}
+		matchedCount++
 		name := item.RawName
 		sales := float64(item.SalesAmount) / 100
 
 		lines = append(lines, fmt.Sprintf("👤 %s /%s", name, item.RawCode))
 		lines = append(lines, fmt.Sprintf("   💰 ยอด %s ฿ (%.1f%%)", formatMoney(sales), item.ProfitPct))
+	}
+
+	if matchedCount == 0 {
+		lines = append(lines, "— ไม่พบพนักงานที่ตรงกับระบบ —")
 	}
 
 	// รวม
