@@ -338,20 +338,23 @@ func composeAddress(tambon, amphoe, province string) string {
 
 // BuildEveningSummaryMessages สร้างข้อความสรุปงานประจำวันส่งเข้ากลุ่ม LINE
 func BuildEveningSummaryMessages(repName, licensePlate string, callCount int) []map[string]any {
-	var messages []map[string]any
+	loc, _ := time.LoadLocation("Asia/Bangkok")
+	now := time.Now().In(loc)
+	buddhistYear := (now.Year() + 543) % 100
 
 	var lines []string
-	lines = append(lines, fmt.Sprintf("✅ %s สรุปปิดงานประจำวันเรียบร้อยแล้ว", repName))
+	lines = append(lines, fmt.Sprintf("✅ คนสวย %s ส่งรายงานประจำวันเรียบร้อยค่ะ 😊", repName))
+	lines = append(lines, fmt.Sprintf("📅 วันที่ %02d/%02d/%02d", now.Day(), now.Month(), buddhistYear))
 	lines = append(lines, "─────────────")
 	lines = append(lines, fmt.Sprintf("🚗 ทะเบียน: %s", licensePlate))
-	lines = append(lines, fmt.Sprintf("📞 โทรติดตาม: %d ราย", callCount))
+	if callCount > 0 {
+		lines = append(lines, fmt.Sprintf("📞 โทรติดตาม: %d ราย", callCount))
+	}
 
-	messages = append(messages, map[string]any{
+	return []map[string]any{{
 		"type": "text",
 		"text": strings.Join(lines, "\n"),
-	})
-
-	return messages
+	}}
 }
 
 // formatThaiDateShort formats as DD/MM/YYYY+543 (Buddhist year)

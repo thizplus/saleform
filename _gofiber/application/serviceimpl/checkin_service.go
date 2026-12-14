@@ -185,7 +185,7 @@ func (s *checkInServiceImpl) EveningSummary(ctx context.Context, repID uuid.UUID
 
 	logger.InfoContext(ctx, "Evening summary saved", "rep_id", repID, "evening_mileage", req.Mileage)
 
-	// สร้าง chat messages สำหรับส่งเข้ากลุ่ม LINE
+	// สร้าง chat messages สำหรับ LIFF ส่งเข้ากลุ่ม (ส่งจาก frontend เท่านั้น — ไม่ push จาก backend เพื่อไม่ให้ซ้ำ)
 	rep, _ := s.repRepo.GetByID(ctx, repID)
 	repName := ""
 	if rep != nil {
@@ -195,26 +195,6 @@ func (s *checkInServiceImpl) EveningSummary(ctx context.Context, repID uuid.UUID
 		}
 	}
 	chatMessages := BuildEveningSummaryMessages(repName, checkIn.LicensePlate, req.CallCount)
-
-	// Push message เข้าทุก LINE group ที่ sale อยู่ (ไม่พึ่ง LIFF context)
-	if s.lineMessenger != nil && rep != nil && rep.LineUserID != "" {
-		groupIDs, err := s.lineEventRepo.FindAllGroupIDsByUser(ctx, rep.LineUserID)
-		if err == nil && len(groupIDs) > 0 {
-			var msgs []any
-			for _, m := range chatMessages {
-				msgs = append(msgs, m)
-			}
-			for _, gid := range groupIDs {
-				if err := s.lineMessenger.PushMessage(ctx, gid, msgs...); err != nil {
-					logger.WarnContext(ctx, "Failed to push evening summary to group", "group_id", gid, "error", err)
-				} else {
-					logger.InfoContext(ctx, "Evening summary pushed to group", "rep_id", repID, "group_id", gid)
-				}
-			}
-		} else {
-			logger.WarnContext(ctx, "Cannot resolve group IDs for evening summary", "rep_id", repID)
-		}
-	}
 
 	return &dto.EveningSummaryResponse{
 		ID:                checkIn.ID.String(),
