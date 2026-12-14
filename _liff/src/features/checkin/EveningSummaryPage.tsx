@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Car, Gauge, Phone } from 'lucide-react'
+import { Minus, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { AppBar, BottomBar, Section } from '@/components/shared'
 import { useCheckInStatus, useEveningSummary } from './hooks'
 import { sendChatMessages } from '@/lib/liff-helpers'
 
@@ -14,29 +15,29 @@ export function EveningSummaryPage() {
   const summaryMutation = useEveningSummary()
 
   const [mileage, setMileage] = useState('')
-  const [callCount, setCallCount] = useState('')
+  const [callCount, setCallCount] = useState(0)
   const [submitting, setSubmitting] = useState(false)
 
   const canSubmit = mileage.trim() && !submitting
+  const morningMileage = status?.today?.mileage
+  const dailyKm = morningMileage && mileage ? parseInt(mileage) - morningMileage : null
+
+  const thaiDateShort = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })
 
   async function handleSubmit() {
     if (!canSubmit) return
     setSubmitting(true)
-
     try {
       const result = await summaryMutation.mutateAsync({
         mileage: parseInt(mileage, 10),
-        callCount: parseInt(callCount || '0', 10),
+        callCount,
         billCount: 0,
         oldCustomerAmount: 0,
         newCustomerAmount: 0,
       })
-
-      // ส่ง message เข้ากลุ่ม LINE
       if (result.chatMessages?.length) {
         await sendChatMessages(result.chatMessages)
       }
-
       toast.success('บันทึกสรุปงานประจำวันสำเร็จ!')
       navigate('/')
     } catch (err) {
@@ -47,70 +48,70 @@ export function EveningSummaryPage() {
   }
 
   return (
-    <div className="min-h-dvh bg-background flex flex-col">
-      <header className="sticky top-0 z-10 bg-background border-b px-4 h-12 flex items-center gap-3">
-        <button onClick={() => navigate(-1)} className="p-1" aria-label="กลับ">
-          <ArrowLeft className="size-5" />
-        </button>
-        <h1 className="text-base font-bold flex-1">สรุปงานประจำวัน</h1>
-      </header>
+    <div className="min-h-dvh bg-background flex flex-col pb-20">
+      <AppBar title="สรุปงานประจำวัน" subtitle={thaiDateShort} />
 
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
-        {/* ทะเบียนรถที่ใช้วันนี้ */}
-        {status?.today?.licensePlate && (
-          <div className="flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2.5">
-            <Car className="size-4 text-muted-foreground" />
-            <span className="text-sm text-muted-foreground">ทะเบียนรถวันนี้:</span>
-            <span className="text-sm font-bold">{status.today.licensePlate}</span>
+      <div className="flex-1 flex flex-col gap-2 mt-2">
+        {/* รถและระยะทาง */}
+        <Section title="รถและระยะทาง">
+          {status?.today?.licensePlate && (
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground">ทะเบียนรถวันนี้</span>
+              <Badge variant="default">{status.today.licensePlate}</Badge>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <label className="text-sm font-semibold">เลขไมล์ตอนเย็น *</label>
+            <Input
+              type="text" inputMode="numeric"
+              value={mileage}
+              onChange={(e) => setMileage(e.target.value.replace(/\D/g, ''))}
+              placeholder={morningMileage ? `ไมล์เช้า: ${morningMileage.toLocaleString()}` : 'เลขไมล์'}
+              className="h-12 text-xl num font-semibold"
+            />
           </div>
-        )}
 
-        {/* เลขไมล์ */}
-        <div className="space-y-1.5">
-          <Label className="flex items-center gap-1.5">
-            <Gauge className="size-4" /> เลขไมล์ตอนเย็น *
-          </Label>
-          <Input
-            type="text"
-            inputMode="numeric"
-            value={mileage}
-            onChange={(e) => setMileage(e.target.value.replace(/\D/g, ''))}
-            placeholder={status?.today?.mileage ? `ไมล์เช้า: ${status.today.mileage.toLocaleString()}` : 'เลขไมล์'}
-            className="h-12 text-base num"
-          />
-          {status?.today?.mileage ? (
-            <p className="text-xs text-muted-foreground">
-              ไมล์เช้า: <span className="num font-medium">{status.today.mileage.toLocaleString()}</span>
-              {mileage && parseInt(mileage) > status.today.mileage && (
-                <> · วิ่งวันนี้ <span className="num font-bold text-primary">{(parseInt(mileage) - status.today.mileage).toLocaleString()}</span> กม.</>
-              )}
-            </p>
-          ) : null}
-        </div>
+          <div className="flex items-center justify-between text-sm">
+            {morningMileage ? (
+              <span className="text-muted-foreground">ไมล์เช้า <b className="num">{morningMileage.toLocaleString()}</b></span>
+            ) : <span />}
+            {dailyKm != null && dailyKm > 0 && (
+              <span className="bg-muted rounded-[10px] px-3 py-1.5 text-sm">
+                วิ่งวันนี้ <b className="num text-primary">{dailyKm.toLocaleString()} กม.</b>
+              </span>
+            )}
+          </div>
+        </Section>
 
-        {/* โทรติดตามกี่ราย */}
-        <div className="space-y-1.5">
-          <Label className="flex items-center gap-1.5">
-            <Phone className="size-4" /> โทรติดตามลูกค้ากี่ราย
-          </Label>
-          <Input
-            type="text"
-            inputMode="numeric"
-            value={callCount}
-            onChange={(e) => setCallCount(e.target.value.replace(/\D/g, ''))}
-            placeholder="0"
-            className="h-12 text-base num"
-          />
-        </div>
-
+        {/* การติดตามลูกค้า — Stepper */}
+        <Section title="การติดตามลูกค้า" description="ไม่ต้องกรอกยอดบิล — ใช้จากไฟล์บิลที่แอดมินอัปโหลด">
+          <div className="space-y-2">
+            <label className="text-sm font-semibold">จำนวนโทรวันนี้</label>
+            <div className="grid grid-cols-[52px_1fr_52px] h-[52px] border border-border rounded-[10px] overflow-hidden">
+              <button type="button"
+                onClick={() => setCallCount((c) => Math.max(0, c - 1))}
+                className="flex items-center justify-center bg-muted text-primary text-xl font-bold active:bg-muted-foreground/20">
+                <Minus className="size-5" />
+              </button>
+              <div className="flex items-center justify-center text-xl num font-semibold border-x border-border">
+                {callCount}
+              </div>
+              <button type="button"
+                onClick={() => setCallCount((c) => c + 1)}
+                className="flex items-center justify-center bg-muted text-primary text-xl font-bold active:bg-muted-foreground/20">
+                <Plus className="size-5" />
+              </button>
+            </div>
+          </div>
+        </Section>
       </div>
 
-      {/* Submit */}
-      <div className="fixed bottom-0 inset-x-0 bg-background/95 backdrop-blur border-t px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-        <Button onClick={handleSubmit} disabled={!canSubmit} size="xl" className="w-full">
-          {submitting ? 'กำลังบันทึก...' : 'บันทึกสรุปงาน'}
+      <BottomBar>
+        <Button onClick={handleSubmit} disabled={!canSubmit} size="lg" className="w-full">
+          {submitting ? 'กำลังบันทึก...' : 'บันทึกสรุปงานและปิดวัน'}
         </Button>
-      </div>
+      </BottomBar>
     </div>
   )
 }

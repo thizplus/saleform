@@ -1,18 +1,20 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, TrendingUp, Target, CircleCheck, Percent, AlertTriangle } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { AppBar, SegmentedTabs, Section } from '@/components/shared'
 import { useAuthStore } from '@/stores/auth'
 import { useMyStats } from '../hooks'
 
 type Period = 'week' | 'month' | 'year'
 
-const PERIOD_OPTIONS: { value: Period; label: string }[] = [
+const PERIOD_TABS = [
   { value: 'week', label: 'สัปดาห์นี้' },
   { value: 'month', label: 'เดือนนี้' },
   { value: 'year', label: 'ปีนี้' },
 ]
 
-/** L10 — ผลงานของฉัน (compact) */
+/** L10 — ผลงานของฉัน */
 export function MyStatsPage() {
   const navigate = useNavigate()
   const profile = useAuthStore((s) => s.profile)
@@ -21,192 +23,146 @@ export function MyStatsPage() {
 
   return (
     <div className="min-h-dvh bg-background flex flex-col">
-      {/* Header */}
-      <header className="sticky top-0 z-10 bg-background border-b px-4 h-12 flex items-center gap-3">
-        <button onClick={() => window.history.length > 1 ? navigate(-1) : navigate('/')} className="p-1" aria-label="กลับ">
-          <ArrowLeft className="size-5" />
-        </button>
-        <h1 className="text-sm font-bold">ผลงานของฉัน</h1>
-      </header>
+      <AppBar
+        title="ผลงานของฉัน"
+        subtitle={profile?.area || undefined}
+        onBack={() => window.history.length > 1 ? navigate(-1) : navigate('/')}
+      />
 
-      <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
-        {/* Profile compact */}
-        <div className="flex items-center gap-2.5">
-          {profile?.pictureUrl && (
-            <img src={profile.pictureUrl} alt="" className="size-10 rounded-full" />
-          )}
-          <div className="min-w-0">
-            <p className="text-sm font-bold truncate">{profile?.nickname || profile?.displayName}</p>
-            <p className="text-xs text-muted-foreground truncate">
-              {profile?.area || 'ไม่ระบุพื้นที่'}
-            </p>
-          </div>
-        </div>
-
-        {/* Period selector */}
-        <div className="grid grid-cols-3 gap-0.5 p-0.5 rounded-lg bg-muted">
-          {PERIOD_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              onClick={() => setPeriod(opt.value)}
-              className={`py-1.5 rounded-md text-xs font-bold transition-colors ${
-                period === opt.value
-                  ? 'bg-background text-foreground shadow-sm'
-                  : 'text-muted-foreground'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+      <div className="flex-1 flex flex-col gap-2 mt-2">
+        {/* Period tabs */}
+        <Section>
+          <SegmentedTabs
+            tabs={PERIOD_TABS}
+            value={period}
+            onChange={(v) => setPeriod(v as Period)}
+          />
+        </Section>
 
         {isLoading ? (
-          <div className="grid grid-cols-2 gap-2">
-            {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="border rounded-xl p-3 animate-pulse">
-                <div className="h-3 bg-muted rounded w-12 mb-2" />
-                <div className="h-6 bg-muted rounded w-8" />
-              </div>
-            ))}
-          </div>
+          <Section>
+            <div className="grid grid-cols-2 gap-px border-b border-divider">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="p-4 animate-pulse">
+                  <div className="h-3 bg-muted rounded w-12 mb-2" />
+                  <div className="h-7 bg-muted rounded w-10" />
+                </div>
+              ))}
+            </div>
+          </Section>
         ) : stats ? (
           <>
-            {/* Hero stats — 2x2 grid compact */}
-            <div className="grid grid-cols-2 gap-2">
-              <StatCard
-                icon={TrendingUp}
-                label="วิ่งงาน"
-                value={stats.running}
-                iconClass="text-primary"
-                sub={stats.teamAvgRunning != null ? `ทีมเฉลี่ย ${stats.teamAvgRunning}` : undefined}
-              />
-              <StatCard
-                icon={Target}
-                label="งานใหม่"
-                value={stats.newJobs}
-                iconClass="text-primary"
-                sub={stats.teamAvgNewJobs != null ? `ทีมเฉลี่ย ${stats.teamAvgNewJobs}` : undefined}
-              />
-              <StatCard
-                icon={CircleCheck}
-                label="จบได้"
-                value={stats.outcomes.won}
-                iconClass="text-success"
-                sub={stats.completed > 0 ? `จาก ${stats.completed} งานที่จบ` : undefined}
-              />
-              <StatCard
-                icon={Percent}
-                label="อัตราปิด"
-                value={`${stats.closeRate}%`}
-                iconClass="text-success"
-                sub={stats.teamCloseRate != null ? `ทีม ${stats.teamCloseRate}%` : undefined}
-              />
-            </div>
+            {/* Stats 2x2 grid — lines separate, no borders */}
+            <Section>
+              <div className="grid grid-cols-2">
+                <StatCell label="วิ่งงาน" value={stats.running} sub={stats.teamAvgRunning != null ? `ทีมเฉลี่ย ${stats.teamAvgRunning}` : undefined} />
+                <StatCell label="งานใหม่" value={stats.newJobs} sub={stats.teamAvgNewJobs != null ? `ทีมเฉลี่ย ${stats.teamAvgNewJobs}` : undefined} border="left" />
+                <StatCell label="จบได้" value={stats.outcomes.won} sub={stats.completed > 0 ? `จาก ${stats.completed} งานที่จบ` : undefined} border="top" />
+                <StatCell label="อัตราปิด" value={`${stats.closeRate}%`} sub={stats.teamCloseRate != null ? `ทีม ${stats.teamCloseRate}%` : undefined} border="both" />
+              </div>
+            </Section>
 
             {/* Outcome bar */}
-            <section className="space-y-1.5">
-              <h3 className="text-xs font-bold text-muted-foreground">ผลลัพธ์งาน</h3>
-              <OutcomeBar
-                won={stats.outcomes.won}
-                following={stats.outcomes.following}
-                lost={stats.outcomes.lost}
-              />
+            <Section title="ผลลัพธ์งาน">
+              <OutcomeBar won={stats.outcomes.won} following={stats.outcomes.following} lost={stats.outcomes.lost} />
               <div className="flex justify-between text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <span className="inline-block size-2 rounded-full bg-success" />
                   จบได้ <span className="num font-bold">{stats.outcomes.won}</span>
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="inline-block size-2 rounded-full bg-primary" />
+                  <span className="inline-block size-2 rounded-full" style={{ backgroundColor: '#C8D1E0' }} />
                   ตามต่อ <span className="num font-bold">{stats.outcomes.following}</span>
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="inline-block size-2 rounded-full bg-danger" />
+                  <span className="inline-block size-2 rounded-full bg-destructive" />
                   จบที่อื่น <span className="num font-bold">{stats.outcomes.lost}</span>
                 </span>
               </div>
-            </section>
+            </Section>
 
             {/* On-time rate */}
             {stats.onTimeRate != null && (
-              <section className="border rounded-xl p-3">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs text-muted-foreground">ตามตรงเวลา</p>
-                  <p className="text-xl font-black num">{stats.onTimeRate}%</p>
+              <Section>
+                <div className="flex items-center gap-4">
+                  {/* Ring */}
+                  <div className="relative size-[68px] shrink-0">
+                    <svg viewBox="0 0 68 68" className="size-full -rotate-90">
+                      <circle cx="34" cy="34" r="28" fill="none" stroke="var(--border)" strokeWidth="6" />
+                      <circle cx="34" cy="34" r="28" fill="none" stroke="var(--primary)" strokeWidth="6"
+                        strokeDasharray={`${(stats.onTimeRate / 100) * 176} 176`} strokeLinecap="round" />
+                    </svg>
+                    <span className="absolute inset-0 flex items-center justify-center text-sm num font-bold">{stats.onTimeRate}%</span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold">ติดตามตรงเวลา</p>
+                    {stats.overdue > 0 && (
+                      <span className="inline-flex items-center gap-1 mt-1 text-xs font-semibold text-destructive bg-destructive/10 rounded-[6px] px-2 py-0.5">
+                        เลยกำหนด {stats.overdue} งาน
+                      </span>
+                    )}
+                  </div>
+                  {stats.overdue > 0 && (
+                    <Button variant="outline" size="sm" onClick={() => navigate('/?tab=due_today')}>
+                      ดูงาน
+                    </Button>
+                  )}
                 </div>
-                <div className="mt-1.5 h-1.5 bg-muted rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-primary rounded-full transition-all"
-                    style={{ width: `${Math.min(stats.onTimeRate, 100)}%` }}
-                  />
-                </div>
-              </section>
+              </Section>
             )}
 
-            {/* Overdue warning */}
-            {stats.overdue > 0 && (
-              <div className="flex items-center gap-2 rounded-xl border border-warning-soft bg-warning-soft/30 px-3 py-2.5">
-                <AlertTriangle className="size-4 text-warning-ink shrink-0" />
-                <p className="text-xs text-warning-ink font-bold">
-                  เลยกำหนดอยู่ <span className="num">{stats.overdue}</span> งาน
-                </p>
-              </div>
+            {/* Overdue warning (standalone) */}
+            {stats.overdue > 0 && stats.onTimeRate == null && (
+              <Section>
+                <div className="flex items-center gap-2 rounded-[10px] bg-destructive/10 px-3 py-2.5">
+                  <AlertTriangle className="size-4 text-destructive shrink-0" />
+                  <p className="text-xs text-destructive font-bold">
+                    เลยกำหนดอยู่ <span className="num">{stats.overdue}</span> งาน
+                  </p>
+                </div>
+              </Section>
             )}
           </>
         ) : (
-          <div className="text-center py-12">
-            <p className="text-sm text-muted-foreground">ไม่มีข้อมูลผลงาน</p>
-          </div>
+          <Section>
+            <div className="text-center py-12">
+              <p className="text-sm text-muted-foreground">ไม่มีข้อมูลผลงาน</p>
+            </div>
+          </Section>
         )}
       </div>
     </div>
   )
 }
 
-/** การ์ดตัวเลข compact */
-function StatCard({
-  icon: Icon,
-  label,
-  value,
-  iconClass,
-  sub,
-}: {
-  icon: typeof TrendingUp
-  label: string
-  value: number | string
-  iconClass: string
-  sub?: string
+/** ช่องตัวเลขใน 2x2 grid — คั่นเส้น */
+function StatCell({ label, value, sub, border }: {
+  label: string; value: number | string; sub?: string
+  border?: 'left' | 'top' | 'both'
 }) {
   return (
-    <div className="border rounded-xl p-3">
-      <div className="flex items-center gap-1 mb-0.5">
-        <Icon className={`size-3.5 ${iconClass}`} />
-        <span className="text-xs text-muted-foreground">{label}</span>
-      </div>
-      <p className="text-xl font-black num leading-tight">{value}</p>
-      {sub && <p className="text-[11px] text-muted-foreground mt-0.5">{sub}</p>}
+    <div className={`p-4 ${
+      border === 'left' ? 'border-l border-divider' :
+      border === 'top' ? 'border-t border-divider' :
+      border === 'both' ? 'border-l border-t border-divider' : ''
+    }`}>
+      <p className="text-[13px] text-muted-foreground mb-1">{label}</p>
+      <p className="text-[28px] font-bold num leading-tight">{value}</p>
+      {sub && <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>}
     </div>
   )
 }
 
-/** แถบผลลัพธ์ stacked */
+/** แถบผลลัพธ์ — 3 ส่วน */
 function OutcomeBar({ won, following, lost }: { won: number; following: number; lost: number }) {
   const total = won + following + lost
-  if (total === 0) {
-    return <div className="h-2.5 bg-muted rounded-full" />
-  }
+  if (total === 0) return <div className="h-3.5 bg-muted rounded-full" />
 
   return (
-    <div className="h-2.5 rounded-full overflow-hidden flex">
-      {won > 0 && (
-        <div className="bg-success h-full" style={{ width: `${(won / total) * 100}%` }} />
-      )}
-      {following > 0 && (
-        <div className="bg-primary h-full" style={{ width: `${(following / total) * 100}%` }} />
-      )}
-      {lost > 0 && (
-        <div className="bg-danger h-full" style={{ width: `${(lost / total) * 100}%` }} />
-      )}
+    <div className="h-3.5 rounded-full overflow-hidden flex">
+      {won > 0 && <div className="bg-success h-full" style={{ width: `${(won / total) * 100}%` }} />}
+      {following > 0 && <div className="h-full" style={{ width: `${(following / total) * 100}%`, backgroundColor: '#C8D1E0' }} />}
+      {lost > 0 && <div className="bg-destructive h-full" style={{ width: `${(lost / total) * 100}%` }} />}
     </div>
   )
 }
