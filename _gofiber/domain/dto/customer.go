@@ -1,16 +1,18 @@
 package dto
 
-import "time"
+import (
+	"line-sales-api/domain/models"
+	"time"
+)
 
 type CustomerItem struct {
-	ID      string    `json:"id"`
-	Code    string    `json:"code"`
-	Name    string    `json:"name"`
-	Phone   string    `json:"phone"`
-	Phone2  string    `json:"phone2"`
-	RepCode string    `json:"repCode"`
-	Note    string    `json:"note"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	ID      string                `json:"id"`
+	Code    string                `json:"code"`
+	Name    string                `json:"name"`
+	Phones  []models.CustomerPhone `json:"phones"`
+	RepCode string                `json:"repCode"`
+	Note    string                `json:"note"`
+	UpdatedAt time.Time           `json:"updatedAt"`
 }
 
 type CustomerListFilter struct {

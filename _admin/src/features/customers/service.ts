@@ -1,12 +1,17 @@
 import { apiClient } from '@/lib/api-client'
 import { ADMIN_ROUTES } from '@/constants/api-routes'
 
+export interface CustomerPhone {
+  phone: string
+  name: string
+  isPrimary: boolean
+}
+
 export interface CustomerItem {
   id: string
   code: string
   name: string
-  phone: string
-  phone2: string
+  phones: CustomerPhone[]
   repCode: string
   note: string
   updatedAt: string

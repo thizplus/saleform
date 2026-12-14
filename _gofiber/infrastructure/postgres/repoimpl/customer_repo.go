@@ -25,7 +25,7 @@ func (r *customerRepository) Upsert(ctx context.Context, customer *models.Custom
 	return postgres.GetDB(ctx, r.db).
 		Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "code"}},
-			DoUpdates: clause.AssignmentColumns([]string{"name", "phone", "phone2", "rep_code", "note", "updated_at"}),
+			DoUpdates: clause.AssignmentColumns([]string{"name", "phones", "rep_code", "note", "updated_at"}),
 		}).
 		Create(customer).Error
 }
@@ -33,7 +33,6 @@ func (r *customerRepository) Upsert(ctx context.Context, customer *models.Custom
 func (r *customerRepository) BulkUpsert(ctx context.Context, customers []models.Customer) (int, int, error) {
 	db := postgres.GetDB(ctx, r.db)
 
-	// ดึง codes ที่มีอยู่แล้ว
 	codes := make([]string, len(customers))
 	for i, c := range customers {
 		codes[i] = c.Code
@@ -46,7 +45,6 @@ func (r *customerRepository) BulkUpsert(ctx context.Context, customers []models.
 	}
 
 	created, updated := 0, 0
-	// Upsert ทีละ batch (500 rows)
 	batchSize := 500
 	for i := 0; i < len(customers); i += batchSize {
 		end := i + batchSize
@@ -57,7 +55,7 @@ func (r *customerRepository) BulkUpsert(ctx context.Context, customers []models.
 
 		err := db.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "code"}},
-			DoUpdates: clause.AssignmentColumns([]string{"name", "phone", "phone2", "rep_code", "note", "updated_at"}),
+			DoUpdates: clause.AssignmentColumns([]string{"name", "phones", "rep_code", "note", "updated_at"}),
 		}).Create(&batch).Error
 		if err != nil {
 			return created, updated, err
@@ -79,7 +77,7 @@ func (r *customerRepository) List(ctx context.Context, filter repositories.Custo
 
 	if filter.Search != "" {
 		s := "%" + strings.ToLower(filter.Search) + "%"
-		db = db.Where("LOWER(code) LIKE ? OR LOWER(name) LIKE ? OR phone LIKE ?", s, s, s)
+		db = db.Where("LOWER(code) LIKE ? OR LOWER(name) LIKE ? OR phones::text LIKE ?", s, s, s)
 	}
 	if filter.RepCode != "" {
 		db = db.Where("rep_code = ?", filter.RepCode)
@@ -106,7 +104,10 @@ func (r *customerRepository) GetByCode(ctx context.Context, code string) (*model
 
 func (r *customerRepository) GetByPhone(ctx context.Context, phone string) (*models.Customer, error) {
 	var customer models.Customer
-	err := postgres.GetDB(ctx, r.db).Where("phone = ? OR phone2 LIKE ?", phone, "%"+phone+"%").First(&customer).Error
+	// ค้นหาในทุกเบอร์ใน JSONB array
+	err := postgres.GetDB(ctx, r.db).
+		Where("phones @> ?", `[{"phone":"`+phone+`"}]`).
+		First(&customer).Error
 	return &customer, err
 }
 
@@ -116,21 +117,6 @@ func (r *customerRepository) Count(ctx context.Context) (int64, error) {
 	return count, err
 }
 
-// normalizePhone ลบ -, spaces, วงเล็บ ออก เหลือแค่ตัวเลข
-func normalizePhone(raw string) string {
-	if raw == "" {
-		return ""
-	}
-	var b strings.Builder
-	for _, c := range raw {
-		if c >= '0' && c <= '9' {
-			b.WriteRune(c)
-		}
-	}
-	return b.String()
-}
-
 func init() {
-	// ensure uuid import is used
 	_ = uuid.New
 }

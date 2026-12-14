@@ -141,7 +141,6 @@ export function CustomersPage() {
               <TableHead className="w-20">รหัส</TableHead>
               <TableHead>ชื่อ</TableHead>
               <TableHead>เบอร์โทร</TableHead>
-              <TableHead>เบอร์สำรอง</TableHead>
               <TableHead className="w-20">พนง.</TableHead>
               <TableHead>หมายเหตุ</TableHead>
             </TableRow>
@@ -180,14 +179,19 @@ export function CustomersPage() {
                   </TableCell>
                   <TableCell className="font-medium">{c.name}</TableCell>
                   <TableCell>
-                    {c.phone ? (
-                      <a href={`tel:${c.phone}`} className="flex items-center gap-1 text-primary text-xs num hover:underline">
-                        <Phone className="size-3" />
-                        {formatPhone(c.phone)}
-                      </a>
-                    ) : '-'}
+                    <div className="space-y-0.5">
+                      {c.phones?.length > 0 ? c.phones.map((p, i) => (
+                        <div key={i} className="flex items-center gap-1">
+                          <a href={`tel:${p.phone}`} className="text-primary text-xs num hover:underline flex items-center gap-0.5">
+                            <Phone className="size-3" />
+                            {formatPhone(p.phone)}
+                          </a>
+                          {p.name && <span className="text-[10px] text-muted-foreground">({p.name})</span>}
+                          {p.isPrimary && <span className="text-[10px] text-primary font-medium">หลัก</span>}
+                        </div>
+                      )) : '-'}
+                    </div>
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{c.phone2 || '-'}</TableCell>
                   <TableCell>
                     <Badge variant="outline" className="text-xs num">{c.repCode}</Badge>
                   </TableCell>

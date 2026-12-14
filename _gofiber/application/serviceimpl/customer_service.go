@@ -2,6 +2,7 @@ package serviceimpl
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
@@ -40,9 +41,8 @@ func (s *customerServiceImpl) ImportXLSX(ctx context.Context, reader io.Reader) 
 		return nil, fmt.Errorf("ไฟล์ไม่มีข้อมูล (พบแค่ %d แถว)", len(rows))
 	}
 
-	// Skip header row (row 0)
 	var customers []models.Customer
-	for i, row := range rows[1:] {
+	for _, row := range rows[1:] {
 		if len(row) < 3 {
 			continue
 		}
@@ -54,14 +54,24 @@ func (s *customerServiceImpl) ImportXLSX(ctx context.Context, reader io.Reader) 
 		if len(row) > 1 {
 			name = strings.TrimSpace(row[1])
 		}
-		phone := ""
+
+		// สร้าง phones array จาก column C (primary) + D (secondary)
+		var phones []models.CustomerPhone
 		if len(row) > 2 {
-			phone = normalizePhoneStr(row[2])
+			phone, phoneName := parsePhoneWithName(row[2])
+			if phone != "" {
+				phones = append(phones, models.CustomerPhone{Phone: phone, Name: phoneName, IsPrimary: true})
+			}
 		}
-		phone2 := ""
 		if len(row) > 3 {
-			phone2 = strings.TrimSpace(row[3])
+			phone2, phone2Name := parsePhoneWithName(row[3])
+			if phone2 != "" {
+				phones = append(phones, models.CustomerPhone{Phone: phone2, Name: phone2Name, IsPrimary: false})
+			}
 		}
+
+		phonesJSON, _ := json.Marshal(phones)
+
 		repCode := ""
 		if len(row) > 4 {
 			repCode = strings.TrimSpace(row[4])
@@ -75,25 +85,22 @@ func (s *customerServiceImpl) ImportXLSX(ctx context.Context, reader io.Reader) 
 			BaseModel: models.BaseModel{ID: uuid.New()},
 			Code:      code,
 			Name:      name,
-			Phone:     phone,
-			Phone2:    phone2,
+			Phones:    string(phonesJSON),
 			RepCode:   repCode,
 			Note:      note,
 		})
-
-		_ = i // suppress unused
 	}
 
 	if len(customers) == 0 {
 		return nil, fmt.Errorf("ไม่พบข้อมูลลูกค้าในไฟล์")
 	}
 
-	// Deduplicate by code — เก็บรายการล่าสุด (แถวหลังทับแถวก่อน)
+	// Deduplicate by code
 	seen := make(map[string]int, len(customers))
 	deduped := make([]models.Customer, 0, len(customers))
 	for _, c := range customers {
 		if idx, ok := seen[c.Code]; ok {
-			deduped[idx] = c // ทับของเดิม
+			deduped[idx] = c
 		} else {
 			seen[c.Code] = len(deduped)
 			deduped = append(deduped, c)
@@ -138,12 +145,15 @@ func (s *customerServiceImpl) List(ctx context.Context, filter *dto.CustomerList
 
 	items := make([]dto.CustomerItem, 0, len(rows))
 	for _, r := range rows {
+		var phones []models.CustomerPhone
+		if r.Phones != "" {
+			_ = json.Unmarshal([]byte(r.Phones), &phones)
+		}
 		items = append(items, dto.CustomerItem{
 			ID:        r.ID.String(),
 			Code:      r.Code,
 			Name:      r.Name,
-			Phone:     r.Phone,
-			Phone2:    r.Phone2,
+			Phones:    phones,
 			RepCode:   r.RepCode,
 			Note:      r.Note,
 			UpdatedAt: r.UpdatedAt,
@@ -162,14 +172,17 @@ func (s *customerServiceImpl) Count(ctx context.Context) (int64, error) {
 	return s.customerRepo.Count(ctx)
 }
 
-// normalizePhoneStr ดึงเฉพาะตัวเลขจาก string เบอร์โทร
-func normalizePhoneStr(raw string) string {
+// parsePhoneWithName แยก "0833826546(ช่างดาม)" → phone="0833826546", name="ช่างดาม"
+func parsePhoneWithName(raw string) (phone string, name string) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return ""
+		return "", ""
 	}
-	// ถ้ามีวงเล็บ เช่น "0803827647(คุณทิพย์)" → เอาแค่ส่วนก่อนวงเล็บ
 	if idx := strings.Index(raw, "("); idx > 0 {
+		end := strings.Index(raw, ")")
+		if end > idx {
+			name = strings.TrimSpace(raw[idx+1 : end])
+		}
 		raw = raw[:idx]
 	}
 	var b strings.Builder
@@ -178,5 +191,5 @@ func normalizePhoneStr(raw string) string {
 			b.WriteRune(c)
 		}
 	}
-	return b.String()
+	return b.String(), name
 }
