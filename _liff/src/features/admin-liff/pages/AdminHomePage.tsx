@@ -44,9 +44,7 @@ export function AdminHomePage() {
   return (
     <div className="min-h-dvh bg-background flex flex-col">
       {/* Hero Header กรมท่า */}
-      <HeroHeader>
-        <p className="text-xs text-[#C9D6EA]">ผู้ดูแลระบบ · ดูงานทั้งทีม</p>
-      </HeroHeader>
+      <HeroHeader subtitle="ผู้ดูแลระบบ · ดูงานทั้งทีม" />
 
       {/* Tabs + Search */}
       <div className="bg-card px-4 pt-3 pb-3 space-y-2 mt-2">
