@@ -22,7 +22,7 @@ const badgeVariants = cva(
         success: "bg-success text-white border-transparent",
         warning: "bg-primary text-white border-transparent",
         danger: "bg-destructive text-white border-transparent",
-        today: "bg-primary text-primary-foreground border-transparent",
+        today: "bg-[#EA580C] text-white border-transparent",
         neutral: "bg-muted-foreground text-white border-transparent",
         info: "bg-primary text-white border-transparent",
       },
