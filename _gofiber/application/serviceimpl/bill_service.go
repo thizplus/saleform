@@ -461,12 +461,21 @@ func (s *billServiceImpl) loadCustomerCodes(ctx context.Context) map[string]bool
 	if s.customerRepo == nil {
 		return m
 	}
-	customers, _, err := s.customerRepo.List(ctx, repositories.CustomerListFilter{Limit: 10000})
-	if err != nil {
-		return m
-	}
-	for _, c := range customers {
-		m[c.Code] = true
+	// ดึงทั้งหมดทีละ batch เพื่อหลีก limit cap
+	offset := 0
+	batchSize := 100
+	for {
+		customers, _, err := s.customerRepo.List(ctx, repositories.CustomerListFilter{Limit: batchSize, Offset: offset})
+		if err != nil || len(customers) == 0 {
+			break
+		}
+		for _, c := range customers {
+			m[c.Code] = true
+		}
+		if len(customers) < batchSize {
+			break
+		}
+		offset += batchSize
 	}
 	return m
 }
