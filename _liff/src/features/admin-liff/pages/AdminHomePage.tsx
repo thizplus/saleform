@@ -1,5 +1,4 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { RefreshCw, Search, Shield } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { useAuthStore } from '@/stores/auth'
@@ -13,21 +12,26 @@ type TabValue = 'due_today' | 'following' | 'all'
 export function AdminHomePage() {
   const navigate = useNavigate()
   const profile = useAuthStore((s) => s.profile)
+  const [searchParams, setSearchParams] = useSearchParams()
 
-  const [activeTab, setActiveTab] = useState<TabValue>('all')
-  const [search, setSearch] = useState('')
-  const [params, setParams] = useState<SiteListParams>({ tab: 'all', page: 1, limit: 50 })
+  const activeTab = (searchParams.get('tab') || 'all') as TabValue
+  const search = searchParams.get('q') || ''
+  const params: SiteListParams = { tab: activeTab, q: search || undefined, page: 1, limit: 50 }
 
   const { data, isLoading, refetch } = useSiteList(params, true)
 
   function handleTabChange(tab: TabValue) {
-    setActiveTab(tab)
-    setParams((prev) => ({ ...prev, tab, page: 1 }))
+    const sp = new URLSearchParams()
+    if (tab !== 'all') sp.set('tab', tab)
+    if (search) sp.set('q', search)
+    setSearchParams(sp, { replace: true })
   }
 
   function handleSearch(q: string) {
-    setSearch(q)
-    setParams((prev) => ({ ...prev, q: q || undefined, page: 1 }))
+    const sp = new URLSearchParams()
+    if (activeTab !== 'all') sp.set('tab', activeTab)
+    if (q) sp.set('q', q)
+    setSearchParams(sp, { replace: true })
   }
 
   const tabs: { value: TabValue; label: string }[] = [
