@@ -99,23 +99,10 @@ export function NewReportPage() {
   const [uploadSteps, setUploadSteps] = useState<UploadStep[]>([])
   const [showProgress, setShowProgress] = useState(false)
   const [noContact, setNoContact] = useState(false)
-  const [kbOpen, setKbOpen] = useState(false)
   const [gpsDups, setGpsDups] = useState<DuplicateMatch[]>([])
   const [gpsDupsDismissed, setGpsDupsDismissed] = useState(false)
   const [showGpsDups, setShowGpsDups] = useState(false)
   const idempotencyKeyRef = useRef(crypto.randomUUID())
-
-  // ซ่อน bottom bar เมื่อแป้นพิมพ์เปิด
-  useEffect(() => {
-    const typing = (el: EventTarget | null) =>
-      el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'file'].includes(el.type))
-    const onIn = (e: FocusEvent) => { if (typing(e.target)) setKbOpen(true) }
-    let t: ReturnType<typeof setTimeout>
-    const onOut = () => { clearTimeout(t); t = setTimeout(() => setKbOpen(typing(document.activeElement)), 120) }
-    document.addEventListener('focusin', onIn)
-    document.addEventListener('focusout', onOut)
-    return () => { clearTimeout(t); document.removeEventListener('focusin', onIn); document.removeEventListener('focusout', onOut) }
-  }, [])
 
   // ตรวจซ้ำ GPS
   useEffect(() => {
@@ -533,7 +520,7 @@ export function NewReportPage() {
       </div>
 
       {/* Bottom Bar */}
-      <BottomBar className={`transition-transform duration-200 ${kbOpen ? 'translate-y-full' : ''}`}
+      <BottomBar
         hint={step === 4 && missing.length > 0 ? (
           <p className="text-xs"><span className="text-muted-foreground">ยังขาด</span> <b className="text-destructive">{missing.join(' · ')}</b></p>
         ) : step === 4 && canSubmit ? (

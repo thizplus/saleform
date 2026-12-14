@@ -61,18 +61,6 @@ export function UpdateSitePage() {
   const [progressSheetOpen, setProgressSheetOpen] = useState(false)
   const [noteSheetOpen, setNoteSheetOpen] = useState(false)
   const [detailSheetOpen, setDetailSheetOpen] = useState(false)
-  const [kbOpen, setKbOpen] = useState(false)
-
-  useEffect(() => {
-    const typing = (el: EventTarget | null) =>
-      el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'file'].includes(el.type))
-    const onIn = (e: FocusEvent) => { if (typing(e.target)) setKbOpen(true) }
-    let t: ReturnType<typeof setTimeout>
-    const onOut = () => { clearTimeout(t); t = setTimeout(() => setKbOpen(typing(document.activeElement)), 120) }
-    document.addEventListener('focusin', onIn)
-    document.addEventListener('focusout', onOut)
-    return () => { clearTimeout(t); document.removeEventListener('focusin', onIn); document.removeEventListener('focusout', onOut) }
-  }, [])
 
   useEffect(() => {
     if (site?.contacts && !contactsLoaded) {
@@ -426,7 +414,7 @@ export function UpdateSitePage() {
       </Drawer>
 
       {/* Sticky submit */}
-      <BottomBar className={`transition-transform duration-200 ${kbOpen ? 'translate-y-full' : ''}`}>
+      <BottomBar>
         <Button onClick={handleSubmit} disabled={submitting || !canSubmit} size="lg" className="w-full">
           {submitting ? 'กำลังบันทึก...' : 'บันทึกและส่งเข้ากลุ่ม'}
         </Button>
