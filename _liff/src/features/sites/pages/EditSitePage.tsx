@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { AppBar, BottomBar, ChoiceChip, Section } from '@/components/shared'
 import { ContactListEditor } from '@/features/report-new/components/ContactListEditor'
 import { FollowUpDateChips } from '@/features/report-new/components/FollowUpDateChips'
 import { useOptions } from '@/features/report-new/hooks'
@@ -30,7 +30,6 @@ export function EditSitePage() {
   const [loaded, setLoaded] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
-  // Pre-fill จากข้อมูลเดิม
   useEffect(() => {
     if (site && !loaded) {
       setCustomerName(site.customerName || '')
@@ -38,11 +37,7 @@ export function EditSitePage() {
       setStage(site.stage || '')
       setNextFollowUpDate(site.nextFollowUpDate || 'none')
       const mapped: ContactInput[] = (site.contacts || []).map((c) => ({
-        name: c.name || '',
-        phone: c.phone || '',
-        contactType: c.contactType || '',
-        authority: c.authority || '',
-        role: c.role || '',
+        name: c.name || '', phone: c.phone || '', contactType: c.contactType || '', authority: c.authority || '', role: c.role || '',
       }))
       setContacts(mapped.length > 0 ? mapped : [{ name: '', phone: '', contactType: '', authority: '', role: '' }])
       setLoaded(true)
@@ -54,22 +49,15 @@ export function EditSitePage() {
   async function handleSubmit() {
     if (!code) return
     setSubmitting(true)
-
     try {
       const validContacts = contacts.filter((c) => c.name.trim() || c.phone.trim())
-
       await siteService.updateSite(code, {
-        customerName,
-        amphoe,
-        stage,
+        customerName, amphoe, stage,
         nextFollowUpDate: nextFollowUpDate === 'none' ? 'none' : nextFollowUpDate || undefined,
         contacts: validContacts.length > 0 ? validContacts : undefined,
       })
-
-      // Invalidate cache เพื่อ refresh ข้อมูล
       queryClient.invalidateQueries({ queryKey: siteKeys.detail(code) })
       queryClient.invalidateQueries({ queryKey: siteKeys.all })
-
       toast.success('บันทึกเรียบร้อยแล้ว')
       navigate(`/sites/${code}`, { replace: true })
     } catch (err) {
@@ -82,12 +70,13 @@ export function EditSitePage() {
   if (isLoading) {
     return (
       <div className="min-h-dvh bg-background flex flex-col">
-        <header className="sticky top-0 z-10 bg-background border-b px-4 py-3 flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="p-1"><ArrowLeft className="size-5" /></button>
-          <div className="h-5 bg-muted rounded w-32 animate-pulse" />
-        </header>
-        <div className="flex-1 px-4 py-4 space-y-4">
-          {[1, 2, 3].map((i) => <div key={i} className="h-16 bg-muted rounded-xl animate-pulse" />)}
+        <AppBar title="แก้ไขข้อมูล" onBack={() => navigate(-1)} />
+        <div className="flex-1 space-y-2 mt-2">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="bg-card px-4 py-4">
+              <div className="h-16 bg-muted rounded-[10px] animate-pulse" />
+            </div>
+          ))}
         </div>
       </div>
     )
@@ -103,94 +92,67 @@ export function EditSitePage() {
   }
 
   return (
-    <div className="min-h-dvh bg-background flex flex-col">
-      {/* Header */}
-      <header className="sticky top-0 z-10 bg-background border-b px-4 py-3">
-        <div className="flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="p-1" aria-label="กลับ">
-            <ArrowLeft className="size-5" />
-          </button>
-          <div>
-            <h1 className="text-base font-bold">แก้ไขข้อมูล <span className="num">#{code}</span></h1>
-            <p className="text-sm text-muted-foreground">{site.customerName}</p>
+    <div className="min-h-dvh bg-background flex flex-col pb-20">
+      <AppBar
+        title={`แก้ไขข้อมูล #${code}`}
+        subtitle={site.customerName}
+        onBack={() => navigate(-1)}
+      />
+
+      <div className="flex-1 flex flex-col gap-2 mt-2">
+        {/* Section 1: ข้อมูลงาน */}
+        <Section title="ข้อมูลงาน">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="customerName" className="text-sm font-semibold">ชื่องาน / ลูกค้า</Label>
+              <Input id="customerName" value={customerName} onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="ชื่อลูกค้า / โปรเจค" className="h-12 text-base" />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="amphoe" className="text-sm font-semibold">อำเภอ</Label>
+              <Input id="amphoe" value={amphoe} onChange={(e) => setAmphoe(e.target.value)}
+                placeholder="อำเภอ" className="h-12 text-base" />
+            </div>
           </div>
-        </div>
-      </header>
+        </Section>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6 pb-32">
-        {/* ชื่องาน */}
-        <section className="space-y-2">
-          <Label htmlFor="customerName" className="text-sm font-bold">ชื่องาน / ลูกค้า</Label>
-          <Input
-            id="customerName"
-            value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
-            placeholder="ชื่อลูกค้า / โปรเจค"
-            className="h-12 text-base"
-          />
-        </section>
-
-        {/* อำเภอ */}
-        <section className="space-y-2">
-          <Label htmlFor="amphoe" className="text-sm font-bold">อำเภอ</Label>
-          <Input
-            id="amphoe"
-            value={amphoe}
-            onChange={(e) => setAmphoe(e.target.value)}
-            placeholder="อำเภอ"
-            className="h-12 text-base"
-          />
-        </section>
-
-        {/* ผู้ติดต่อ */}
-        <section className="space-y-2">
-          <Label className="text-sm font-bold">ผู้ติดต่อ</Label>
+        {/* Section 2: ผู้ติดต่อ */}
+        <Section title="ผู้ติดต่อ">
           <ContactListEditor contacts={contacts} onChange={setContacts} />
-        </section>
+        </Section>
 
-        {/* ขั้นตอน */}
+        {/* Section 3: ติดตาม (เฉพาะ following) */}
         {site.status === 'following' && (
-          <>
-            <section className="space-y-2">
-              <Label className="text-sm font-bold">ขั้นตอนตอนนี้</Label>
-              <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
-                {stages.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => setStage(stage === s ? '' : s)}
-                    className={`shrink-0 h-10 px-4 rounded-full text-sm font-bold border transition-colors ${
-                      stage === s
-                        ? 'bg-primary text-primary-foreground border-primary'
-                        : 'bg-background text-foreground border-input hover:bg-muted'
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
+          <Section title="การติดตาม" description="แสดงเฉพาะงานที่กำลังติดตาม · แก้ไขข้อมูลไม่สร้างรายงานใหม่">
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">ขั้นตอนตอนนี้</Label>
+                <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+                  {stages.map((s) => (
+                    <ChoiceChip key={s} selected={stage === s} onClick={() => setStage(stage === s ? '' : s)}>
+                      {s}
+                    </ChoiceChip>
+                  ))}
+                </div>
               </div>
-            </section>
-
-            {/* วันติดตาม */}
-            <section className="space-y-2">
-              <Label className="text-sm font-bold">วันติดตามถัดไป</Label>
-              <FollowUpDateChips value={nextFollowUpDate} onChange={setNextFollowUpDate} />
-            </section>
-          </>
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold">วันติดตามถัดไป</Label>
+                <FollowUpDateChips value={nextFollowUpDate} onChange={setNextFollowUpDate} />
+              </div>
+            </div>
+          </Section>
         )}
       </div>
 
-      {/* Sticky submit */}
-      <div className="fixed bottom-0 inset-x-0 bg-background/95 backdrop-blur border-t px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-        <Button
-          onClick={handleSubmit}
-          disabled={submitting}
-          size="xl"
-          className="w-full"
-        >
+      {/* Bottom Bar — ยกเลิก + บันทึก (1:2) */}
+      <BottomBar>
+        <Button variant="outline" size="lg" onClick={() => navigate(-1)} className="flex-1">
+          ยกเลิก
+        </Button>
+        <Button size="lg" onClick={handleSubmit} disabled={submitting} className="flex-[2]">
           {submitting ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}
         </Button>
-      </div>
+      </BottomBar>
     </div>
   )
 }

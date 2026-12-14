@@ -6,8 +6,8 @@ export function ReportTimeline({ reports, onPhotoClick }: { reports: ReportBrief
   if (!reports.length) return null
 
   return (
-    <div className="px-4 pt-6">
-      <h3 className="text-base font-bold mb-3">ประวัติการติดตาม</h3>
+    <div className="bg-card px-4 py-4">
+      <h3 className="text-base font-semibold mb-3">ประวัติการติดตาม</h3>
       <div className="space-y-0">
         {reports.map((report, idx) => (
           <TimelineItem
@@ -48,14 +48,13 @@ function TimelineItem({ report, isLast, onPhotoClick }: { report: ReportBrief; i
         {report.note && (
           <p className="text-sm mt-1 text-foreground/80">{report.note}</p>
         )}
-        {/* รูปในรายการนี้ */}
         {report.photos?.length > 0 && (
           <div className="flex gap-1.5 mt-2 overflow-x-auto">
             {report.photos.map((photo: PhotoBrief) => (
               <button
                 key={photo.id}
                 onClick={() => onPhotoClick?.(photo.id)}
-                className="size-16 rounded-lg overflow-hidden bg-muted shrink-0"
+                className="size-16 rounded-[10px] overflow-hidden bg-muted shrink-0"
               >
                 <img src={photo.thumbUrl} alt="" className="w-full h-full object-cover" loading="lazy" />
               </button>

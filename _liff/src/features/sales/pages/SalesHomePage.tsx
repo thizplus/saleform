@@ -1,15 +1,22 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, RefreshCw, BarChart3, Search, ClipboardList } from 'lucide-react'
+import { Plus, RefreshCw, Trophy, Search, ClipboardList } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { HeroHeader, SegmentedTabs, BottomBar } from '@/components/shared'
 import { useAuthStore } from '@/stores/auth'
 import { useCheckInStatus } from '@/features/checkin'
 import { useSiteList } from '@/features/sites/hooks'
 import { SiteCard } from '@/features/sites/components/SiteCard'
 import type { SiteListParams } from '@/features/sites/types'
 
-type TabValue = 'due_today' | 'overdue' | 'following' | 'all'
+type TabValue = 'due_today' | 'following' | 'all'
+
+const TAB_OPTIONS: { value: TabValue; label: string }[] = [
+  { value: 'due_today', label: 'ต้องติดตาม' },
+  { value: 'following', label: 'ติดตาม' },
+  { value: 'all', label: 'ทั้งหมด' },
+]
 
 /** หน้าแรกสำหรับ Sales / Surveyor */
 export function SalesHomePage() {
@@ -36,92 +43,94 @@ export function SalesHomePage() {
   }
 
   const dueCount = (counts?.dueToday || 0) + (counts?.overdue || 0)
-  const tabs: { value: TabValue; label: string; count?: number; warn?: boolean }[] = [
-    { value: 'due_today', label: 'ต้องติดตาม', count: dueCount, warn: dueCount > 0 },
-    { value: 'following', label: 'ติดตาม', count: counts?.following },
-    { value: 'all', label: 'ทั้งหมด', count: counts?.total },
-  ]
+
+  const tabs = TAB_OPTIONS.map((t) => ({
+    ...t,
+    count: t.value === 'due_today' ? dueCount
+      : t.value === 'following' ? counts?.following
+      : counts?.total,
+  }))
 
   return (
-    <div className="min-h-dvh bg-background flex flex-col">
-      <header className="sticky top-0 z-10 bg-background border-b">
-        <div className="flex items-center gap-2.5 px-4 h-12">
-          {profile?.pictureUrl && (
-            <img src={profile.pictureUrl} alt="" className="size-7 rounded-full shrink-0" />
-          )}
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-bold truncate">{profile?.nickname || profile?.displayName}</p>
+    <div className="min-h-dvh bg-background flex flex-col pb-24">
+      {/* Hero Header กรมท่า */}
+      <HeroHeader>
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-base font-semibold">{profile?.nickname || profile?.displayName}</p>
             {profile?.area && (
-              <p className="text-xs text-muted-foreground truncate">{profile.area}</p>
+              <p className="text-xs text-[#C9D6EA]">{profile.area}</p>
             )}
           </div>
-          {counts?.todayReports !== undefined && counts.todayReports > 0 && (
-            <span className="h-6 px-2 rounded-full bg-success-soft text-success-ink text-xs font-bold flex items-center gap-1 num">
-              วันนี้ {counts.todayReports}
-            </span>
-          )}
-          <button onClick={() => navigate('/my-stats')} className="size-9 grid place-items-center rounded-full active:bg-muted" aria-label="ผลงาน">
-            <BarChart3 className="size-5" />
+          <button
+            onClick={() => navigate('/my-stats')}
+            className="size-10 grid place-items-center rounded-[10px] active:bg-white/10"
+            aria-label="ผลงาน"
+          >
+            <Trophy className="size-5 text-white" />
           </button>
         </div>
 
-        <nav className="flex gap-1.5 px-3 pb-2 overflow-x-auto" aria-label="กรองงาน">
-          {tabs.map((t) => {
-            const active = activeTab === t.value
-            const showWarn = t.warn && (t.count ?? 0) > 0
-            return (
-              <button
-                key={t.value}
-                onClick={() => handleTabChange(t.value)}
-                className={`shrink-0 h-8 px-3 rounded-full text-sm flex items-center gap-1.5 border transition-colors ${
-                  active
-                    ? 'bg-primary text-primary-foreground border-primary font-bold'
-                    : 'bg-background border-border text-foreground'
-                }`}
-              >
-                {t.label}
-                {t.count !== undefined && (
-                  <span className={`num text-xs font-bold min-w-4 h-4 px-1 rounded-full grid place-items-center ${
-                    active
-                      ? 'bg-primary-foreground/20'
-                      : showWarn
-                        ? 'bg-warning-soft text-warning-ink'
-                        : 'bg-muted text-muted-foreground'
-                  }`}>
-                    {t.count}
-                  </span>
-                )}
-              </button>
-            )
-          })}
-        </nav>
+        {/* Checkin bar */}
+        {checkInStatus?.checkedIn && (
+          <div className="mt-2 text-xs text-white/70 bg-white/10 rounded-[10px] px-3 py-2">
+            <span>เช็คอิน <b className="text-white num">{checkInStatus.checkInTime || ''}</b></span>
+            {checkInStatus.plate && <span> · {checkInStatus.plate}</span>}
+            {checkInStatus.mileage && <span> · ไมล์ <b className="text-white num">{checkInStatus.mileage?.toLocaleString()}</b></span>}
+          </div>
+        )}
+      </HeroHeader>
 
-        <div className="px-3 pb-2">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input
-              placeholder="ค้นหาชื่อ เบอร์ รหัสงาน"
-              value={search}
-              onChange={(e) => handleSearch(e.target.value)}
-              className="pl-8 h-9 text-sm"
-            />
+      {/* Stats row */}
+      <div className="bg-card px-4 py-3">
+        <div className="grid grid-cols-3 text-center">
+          <div>
+            <p className="text-2xl font-bold num">{counts?.dueToday || 0}</p>
+            <p className="text-xs text-muted-foreground">นัดวันนี้</p>
+          </div>
+          <div>
+            <p className="text-2xl font-bold num text-destructive">{counts?.overdue || 0}</p>
+            <p className="text-xs text-muted-foreground">เลยกำหนด</p>
+          </div>
+          <div>
+            <p className="text-2xl font-bold num">{counts?.todayReports || 0}</p>
+            <p className="text-xs text-muted-foreground">รายงานวันนี้</p>
           </div>
         </div>
-      </header>
+      </div>
 
-      <div className="flex-1 overflow-y-auto px-3 py-2 space-y-2 pb-24">
+      {/* Tabs + Search */}
+      <div className="bg-card px-4 pt-2 pb-3 space-y-2 mt-2">
+        <SegmentedTabs
+          tabs={tabs}
+          value={activeTab}
+          onChange={(v) => handleTabChange(v as TabValue)}
+        />
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <Input
+            placeholder="ค้นหาชื่องาน เบอร์ รหัส"
+            value={search}
+            onChange={(e) => handleSearch(e.target.value)}
+            className="pl-9 h-11 text-sm"
+          />
+        </div>
+      </div>
+
+      {/* Site list */}
+      <div className="mt-2">
         {isLoading ? (
-          <>
+          <div className="bg-card">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="border rounded-xl p-3 space-y-2 animate-pulse">
-                <div className="h-4 bg-muted rounded w-1/2" />
-                <div className="h-3 bg-muted rounded w-2/3" />
-                <div className="h-3 bg-muted rounded w-1/3" />
+              <div key={i} className="px-4 py-3.5 border-b border-divider animate-pulse space-y-2">
+                <div className="h-4 bg-muted rounded w-1/3" />
+                <div className="h-5 bg-muted rounded w-2/3" />
+                <div className="h-3 bg-muted rounded w-1/2" />
               </div>
             ))}
-          </>
+          </div>
         ) : !data?.sites?.length ? (
-          <div className="text-center py-12 space-y-3">
+          <div className="text-center py-16 space-y-3">
             <p className="text-muted-foreground">
               {activeTab === 'due_today' ? 'ไม่มีงานต้องติดตาม' : 'ไม่มีงาน'}
             </p>
@@ -130,20 +139,22 @@ export function SalesHomePage() {
             </Button>
           </div>
         ) : (
-          data.sites.map((site) => (
-            <SiteCard
-              key={site.siteCode}
-              site={site}
-              onTap={() => navigate(`/sites/${site.siteCode}`)}
-              onUpdate={() => navigate(`/sites/${site.siteCode}/update`)}
-            />
-          ))
+          <div className="bg-card">
+            {data.sites.map((site) => (
+              <SiteCard
+                key={site.siteCode}
+                site={site}
+                onTap={() => navigate(`/sites/${site.siteCode}`)}
+                onUpdate={() => navigate(`/sites/${site.siteCode}/update`)}
+              />
+            ))}
+          </div>
         )}
 
         {!isLoading && (data?.sites?.length ?? 0) > 0 && (
           <button
             onClick={() => refetch()}
-            className="w-full py-3 text-sm text-muted-foreground flex items-center justify-center gap-1"
+            className="w-full py-4 text-sm text-muted-foreground flex items-center justify-center gap-1.5"
           >
             <RefreshCw className="size-3.5" />
             โหลดใหม่
@@ -151,27 +162,30 @@ export function SalesHomePage() {
         )}
       </div>
 
-      <div className="fixed bottom-0 inset-x-0 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-2">
+      {/* Bottom Bar */}
+      <BottomBar>
+        {showEveningSummary ? (
+          <Button
+            variant="outline"
+            size="lg"
+            onClick={() => navigate('/evening-summary')}
+            className="flex-1"
+          >
+            <ClipboardList className="size-4 mr-1.5" />
+            สรุปวัน
+          </Button>
+        ) : (
+          <div className="flex-1" />
+        )}
         <Button
+          size="lg"
           onClick={() => navigate('/new')}
-          size="xl"
-          className="w-full gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+          className="flex-[2]"
         >
-          <Plus className="size-5" />
+          <Plus className="size-5 mr-1" />
           รายงานงานใหม่
         </Button>
-        {showEveningSummary && (
-          <Button
-            onClick={() => navigate('/evening-summary')}
-            variant="outline"
-            size="xl"
-            className="w-full gap-2 border-primary text-primary"
-          >
-            <ClipboardList className="size-5" />
-            สรุปงานประจำวัน
-          </Button>
-        )}
-      </div>
+      </BottomBar>
     </div>
   )
 }

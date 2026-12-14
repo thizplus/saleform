@@ -1,6 +1,5 @@
 import { Phone, PenLine } from 'lucide-react'
 import { StatusBadge } from '@/components/shared'
-import { formatPhone } from '@/lib/format-th'
 import type { SiteBrief } from '../types'
 
 interface SiteCardProps {
@@ -10,50 +9,64 @@ interface SiteCardProps {
   showOwner?: boolean
 }
 
+/** SiteCard — แถวเต็มกว้าง (ไม่ใช่การ์ดกรอบ) */
 export function SiteCard({ site, onTap, onUpdate, showOwner }: SiteCardProps) {
-  const info = [
-    showOwner && site.ownerName,
+  const subInfo = [
     site.amphoe && `อ.${site.amphoe}`,
-    site.phone && formatPhone(site.phone),
+    site.stage,
     site.reportCount > 0 && `ตาม ${site.reportCount} ครั้ง`,
   ].filter(Boolean).join(' · ')
 
   return (
     <div
-      className="border rounded-xl px-3 py-2.5 flex items-center gap-2.5 active:bg-muted/50 transition-colors"
+      className="bg-card px-4 py-3.5 border-b border-divider active:bg-muted/50 transition-colors"
       onClick={onTap}
     >
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <p className="text-sm font-bold truncate">{site.customerName || 'ไม่ระบุชื่อ'}</p>
-          <StatusBadge status={site.status} nextFollowUpDate={site.nextFollowUpDate} className="shrink-0" />
-        </div>
-        <p className="text-xs text-muted-foreground mt-0.5 truncate">
-          <span className="num font-bold text-foreground/70">#{site.siteCode}</span>
-          {info && <> · {info}</>}
-        </p>
+      {/* บรรทัด 1: badge + code + (owner avatar) */}
+      <div className="flex items-center gap-2 mb-1">
+        <StatusBadge status={site.status} nextFollowUpDate={site.nextFollowUpDate} />
+        <span className="text-xs text-muted-foreground num font-medium">#{site.siteCode}</span>
+        {showOwner && site.ownerName && (
+          <span className="ml-auto text-xs text-muted-foreground truncate max-w-[120px]">
+            {site.ownerName}
+          </span>
+        )}
       </div>
 
-      <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-        {site.phone && (
-          <a
-            href={`tel:${site.phone}`}
-            className="size-8 grid place-items-center rounded-lg border hover:bg-muted transition-colors"
-            aria-label="โทร"
-          >
-            <Phone className="size-3.5" />
-          </a>
-        )}
-        {onUpdate && (
+      {/* บรรทัด 2: ชื่องาน */}
+      <p className="text-base font-semibold truncate">{site.customerName || 'ไม่ระบุชื่อ'}</p>
+
+      {/* บรรทัด 3: อำเภอ + ขั้นตอน + ตาม N ครั้ง */}
+      {subInfo && (
+        <p className="text-[13px] text-muted-foreground mt-0.5 truncate">{subInfo}</p>
+      )}
+
+      {/* ปุ่ม (เฉพาะ sales view ที่มี onUpdate) */}
+      {onUpdate && (
+        <div className="flex gap-2 mt-3" onClick={(e) => e.stopPropagation()}>
+          {site.phone ? (
+            <a
+              href={`tel:${site.phone}`}
+              className="flex-1 flex items-center justify-center gap-1.5 h-10 rounded-[10px] border border-border text-sm font-medium hover:bg-muted transition-colors"
+            >
+              <Phone className="size-4" />
+              โทร
+            </a>
+          ) : (
+            <span className="flex-1 flex items-center justify-center gap-1.5 h-10 rounded-[10px] border border-border text-sm text-muted-foreground opacity-50">
+              <Phone className="size-4" />
+              โทร
+            </span>
+          )}
           <button
             onClick={onUpdate}
-            className="size-8 grid place-items-center rounded-lg border hover:bg-muted transition-colors"
-            aria-label="อัปเดต"
+            className="flex-[1.4] flex items-center justify-center gap-1.5 h-10 rounded-[10px] border border-border text-sm font-medium text-primary hover:bg-muted transition-colors"
           >
-            <PenLine className="size-3.5" />
+            <PenLine className="size-4" />
+            อัปเดตงาน
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }

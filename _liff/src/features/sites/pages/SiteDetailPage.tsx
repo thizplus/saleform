@@ -1,18 +1,14 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
-  ArrowLeft,
   Phone,
   Navigation,
   MapPin,
-  User,
-  Calendar,
-  Clock,
-  Image as ImageIcon,
   Pencil,
+  Image as ImageIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { StatusBadge } from '@/components/shared'
+import { AppBar, StatusBadge } from '@/components/shared'
 import { PhotoLightbox } from '@/components/shared/PhotoLightbox'
 import { formatThaiDate, formatPhone, formatRelativeDay } from '@/lib/format-th'
 import { useSiteDetail } from '../hooks'
@@ -32,15 +28,12 @@ export function SiteDetailPage() {
   if (isLoading) {
     return (
       <div className="min-h-dvh bg-background flex flex-col">
-        <header className="sticky top-0 z-10 bg-background border-b px-4 py-3 flex items-center gap-3">
-          <button onClick={() => window.history.length > 1 ? navigate(-1) : navigate('/')} className="p-1" aria-label="กลับ">
-            <ArrowLeft className="size-5" />
-          </button>
-          <div className="h-5 bg-muted rounded w-32 animate-pulse" />
-        </header>
-        <div className="flex-1 px-4 py-4 space-y-4">
+        <AppBar title="..." onBack={() => navigate('/')} />
+        <div className="flex-1 space-y-2 mt-2">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-20 bg-muted rounded-xl animate-pulse" />
+            <div key={i} className="bg-card px-4 py-4">
+              <div className="h-20 bg-muted rounded-[10px] animate-pulse" />
+            </div>
           ))}
         </div>
       </div>
@@ -56,7 +49,6 @@ export function SiteDetailPage() {
     )
   }
 
-  // รวมรูปทั้งหมด (จาก reports + site.photos)
   const allPhotos: PhotoBrief[] = [
     ...(site.photos || []),
     ...(site.reports || []).flatMap((r) => r.photos || []),
@@ -72,161 +64,139 @@ export function SiteDetailPage() {
   const mapsUrl = site.mapsUrl || (hasLocation ? `https://www.google.com/maps?q=${site.lat},${site.lng}` : '')
 
   return (
-    <div className="min-h-dvh bg-background flex flex-col">
+    <div className="min-h-dvh bg-background flex flex-col pb-20">
       {/* Header */}
-      <header className="sticky top-0 z-10 bg-background border-b px-4 py-3">
-        <div className="flex items-center gap-3">
-          <button onClick={() => window.history.length > 1 ? navigate(-1) : navigate('/')} className="p-1" aria-label="กลับ">
-            <ArrowLeft className="size-5" />
-          </button>
-          <div className="flex-1 min-w-0">
-            <h1 className="text-base font-bold truncate">
-              <span className="num">#{site.siteCode}</span>
-            </h1>
+      <AppBar
+        title={`#${site.siteCode}`}
+        onBack={() => window.history.length > 1 ? navigate(-1) : navigate('/')}
+      />
+
+      {/* แผนที่ย่อ — ใช้พื้นลาย + หมุดแทน Google Maps */}
+      {hasLocation && (
+        <a
+          href={mapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block w-full h-[140px] bg-muted relative overflow-hidden"
+        >
+          {/* พื้นลาย diagonal stripes */}
+          <div className="absolute inset-0 opacity-10"
+            style={{ backgroundImage: 'repeating-linear-gradient(45deg, transparent, transparent 10px, currentColor 10px, currentColor 11px)' }}
+          />
+          <div className="absolute inset-0 flex items-center justify-center">
+            <MapPin className="size-10 text-primary" />
           </div>
+        </a>
+      )}
+
+      {/* ข้อมูลหลัก */}
+      <div className="bg-card px-4 py-4 space-y-3">
+        <div className="flex items-center gap-2">
           <StatusBadge status={site.status} nextFollowUpDate={site.nextFollowUpDate} />
         </div>
-      </header>
-
-      <div className="flex-1 overflow-y-auto pb-28">
-        {/* แผนที่ย่อ */}
-        {hasLocation && (
-          <a
-            href={mapsUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block w-full h-40 bg-muted relative overflow-hidden"
-          >
-            <img
-              src={`https://maps.googleapis.com/maps/api/staticmap?center=${site.lat},${site.lng}&zoom=15&size=640x320&markers=${site.lat},${site.lng}&key=${import.meta.env.VITE_GOOGLE_MAPS_KEY || ''}`}
-              alt="แผนที่"
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                // fallback ถ้าไม่มี API key
-                (e.target as HTMLImageElement).style.display = 'none'
-              }}
-            />
-            <div className="absolute inset-0 flex items-center justify-center bg-muted/30">
-              <MapPin className="size-8 text-primary" />
-            </div>
-          </a>
+        <h2 className="text-[21px] font-bold leading-tight">{site.customerName || 'ไม่ระบุชื่อ'}</h2>
+        {(site.tambon || site.amphoe || site.province) && (
+          <p className="text-sm text-muted-foreground">
+            {[
+              site.tambon && `ต.${site.tambon}`,
+              site.amphoe && `อ.${site.amphoe}`,
+              site.province && `จ.${site.province}`,
+            ].filter(Boolean).join(' ')}
+          </p>
         )}
 
-        {/* ข้อมูลลูกค้า */}
-        <div className="px-4 pt-4 space-y-1">
-          <h2 className="text-lg font-bold">{site.customerName || 'ไม่ระบุชื่อ'}</h2>
-          {(site.tambon || site.amphoe || site.province) && (
-            <p className="text-sm text-muted-foreground">
-              {[
-                site.tambon && `ต.${site.tambon}`,
-                site.amphoe && `อ.${site.amphoe}`,
-                site.province && `จ.${site.province}`,
-              ].filter(Boolean).join(' ')}
-            </p>
-          )}
-        </div>
-
-        {/* ปุ่มติดต่อ */}
-        <div className="flex gap-2 px-4 pt-3" onClick={(e) => e.stopPropagation()}>
-          {site.phone && (
-            <a
-              href={`tel:${site.phone}`}
-              className="flex-1 flex items-center justify-center gap-1.5 h-12 rounded-xl border text-sm font-bold hover:bg-muted transition-colors"
-            >
-              <Phone className="size-4" />
-              <span className="num">{formatPhone(site.phone)}</span>
+        {/* 3 ปุ่ม action */}
+        <div className="grid grid-cols-3 gap-2" onClick={(e) => e.stopPropagation()}>
+          {site.phone ? (
+            <a href={`tel:${site.phone}`}
+              className="flex flex-col items-center justify-center gap-1 h-16 rounded-[10px] border border-border text-sm font-medium hover:bg-muted transition-colors">
+              <Phone className="size-5" />
+              <span className="text-xs">โทร</span>
             </a>
+          ) : (
+            <span className="flex flex-col items-center justify-center gap-1 h-16 rounded-[10px] border border-border text-sm text-muted-foreground opacity-50">
+              <Phone className="size-5" />
+              <span className="text-xs">โทร</span>
+            </span>
           )}
-          {hasLocation && (
-            <a
-              href={mapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-center gap-1.5 h-12 px-4 rounded-xl border text-sm font-bold hover:bg-muted transition-colors"
-            >
-              <Navigation className="size-4" />
-              นำทาง
+          {hasLocation ? (
+            <a href={mapsUrl} target="_blank" rel="noopener noreferrer"
+              className="flex flex-col items-center justify-center gap-1 h-16 rounded-[10px] border border-border text-sm font-medium hover:bg-muted transition-colors">
+              <Navigation className="size-5" />
+              <span className="text-xs">นำทาง</span>
             </a>
+          ) : (
+            <span className="flex flex-col items-center justify-center gap-1 h-16 rounded-[10px] border border-border text-sm text-muted-foreground opacity-50">
+              <Navigation className="size-5" />
+              <span className="text-xs">นำทาง</span>
+            </span>
+          )}
+          {site.canEdit && (
+            <button
+              onClick={() => navigate(`/sites/${site.siteCode}/edit`)}
+              className="flex flex-col items-center justify-center gap-1 h-16 rounded-[10px] border border-border text-sm font-medium hover:bg-muted transition-colors"
+            >
+              <Pencil className="size-5" />
+              <span className="text-xs">แก้ไข</span>
+            </button>
           )}
         </div>
-
-        {/* Key-value pairs */}
-        <div className="px-4 pt-4">
-          <div className="border rounded-xl divide-y">
-            <InfoRow icon={User} label="เจ้าของงาน" value={site.ownerName} />
-            {site.contractorName && (
-              <InfoRow icon={User} label="ช่าง" value={site.contractorName} />
-            )}
-            {site.stage && (
-              <InfoRow icon={Clock} label="ขั้นตอน" value={site.stage} />
-            )}
-            {site.nextFollowUpDate && (
-              <InfoRow
-                icon={Calendar}
-                label="นัดติดตาม"
-                value={`${formatThaiDate(site.nextFollowUpDate)} (${formatRelativeDay(site.nextFollowUpDate)})`}
-                valueClass="num"
-              />
-            )}
-            {site.expectedOrderDate && (
-              <InfoRow
-                icon={Calendar}
-                label="คาดว่าจะสั่ง"
-                value={formatThaiDate(site.expectedOrderDate)}
-                valueClass="num"
-              />
-            )}
-            {site.lostReason && (
-              <InfoRow icon={Clock} label="สาเหตุจบที่อื่น" value={site.lostReason} />
-            )}
-            {site.competitor && (
-              <InfoRow icon={Clock} label="ร้านที่ได้งาน" value={site.competitor} />
-            )}
-            <InfoRow
-              icon={Calendar}
-              label="สร้างเมื่อ"
-              value={formatThaiDate(site.createdAt)}
-              valueClass="num"
-            />
-          </div>
-        </div>
-
-        {/* ผู้ติดต่อ */}
-        {site.contacts?.length > 0 && (
-          <ContactList contacts={site.contacts} />
-        )}
-
-        {/* Timeline */}
-        {site.reports?.length > 0 && (
-          <ReportTimeline reports={site.reports} onPhotoClick={openPhoto} />
-        )}
-
-        {/* รูปทั้งหมด */}
-        {site.photos?.length > 0 && (
-          <div className="px-4 pt-6">
-            <h3 className="text-base font-bold mb-3 flex items-center gap-1.5">
-              <ImageIcon className="size-4" />
-              รูปภาพ ({site.photos?.length})
-            </h3>
-            <div className="grid grid-cols-3 gap-1.5">
-              {(site.photos || []).map((photo) => (
-                <button
-                  key={photo.id}
-                  onClick={() => openPhoto(photo.id)}
-                  className="aspect-square rounded-lg overflow-hidden bg-muted"
-                >
-                  <img
-                    src={photo.thumbUrl}
-                    alt=""
-                    className="w-full h-full object-cover"
-                    loading="lazy"
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
+
+      {/* Key-value rows */}
+      <div className="bg-card px-4 py-3 mt-2">
+        <InfoRow label="เจ้าของงาน" value={site.ownerName} />
+        {site.contractorName && <InfoRow label="ช่าง" value={site.contractorName} />}
+        {site.stage && <InfoRow label="ขั้นตอน" value={site.stage} />}
+        {site.nextFollowUpDate && (
+          <InfoRow
+            label="นัดติดตาม"
+            value={`${formatThaiDate(site.nextFollowUpDate)} (${formatRelativeDay(site.nextFollowUpDate)})`}
+            valueClass="num"
+          />
+        )}
+        {site.expectedOrderDate && (
+          <InfoRow label="คาดว่าจะสั่ง" value={formatThaiDate(site.expectedOrderDate)} valueClass="num" />
+        )}
+        {site.lostReason && <InfoRow label="สาเหตุจบที่อื่น" value={site.lostReason} />}
+        {site.competitor && <InfoRow label="ร้านที่ได้งาน" value={site.competitor} />}
+        <InfoRow label="สร้างเมื่อ" value={formatThaiDate(site.createdAt)} valueClass="num" />
+      </div>
+
+      {/* ผู้ติดต่อ */}
+      {site.contacts?.length > 0 && (
+        <div className="mt-2">
+          <ContactList contacts={site.contacts} />
+        </div>
+      )}
+
+      {/* รูปทั้งหมด */}
+      {site.photos?.length > 0 && (
+        <div className="bg-card px-4 py-4 mt-2">
+          <h3 className="text-base font-semibold mb-3 flex items-center gap-1.5">
+            <ImageIcon className="size-4" />
+            รูปภาพ ({site.photos.length})
+          </h3>
+          <div className="grid grid-cols-3 gap-1.5">
+            {site.photos.map((photo) => (
+              <button
+                key={photo.id}
+                onClick={() => openPhoto(photo.id)}
+                className="aspect-square rounded-[10px] overflow-hidden bg-muted"
+              >
+                <img src={photo.thumbUrl} alt="" className="w-full h-full object-cover" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Timeline */}
+      {site.reports?.length > 0 && (
+        <div className="mt-2">
+          <ReportTimeline reports={site.reports} onPhotoClick={openPhoto} />
+        </div>
+      )}
 
       {/* Lightbox */}
       <PhotoLightbox
@@ -236,32 +206,19 @@ export function SiteDetailPage() {
         onClose={() => setLightboxOpen(false)}
       />
 
-      {/* Sticky buttons */}
-      {site.canEdit && (
-        <div className="fixed bottom-0 inset-x-0 bg-background border-t px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => navigate(`/sites/${site.siteCode}/edit`)}
-              size="xl"
-              className="flex-1"
-            >
-              <Pencil className="size-4 mr-1.5" />
-              แก้ไขข้อมูล
-            </Button>
-            {site.status === 'following' && (
-              <Button
-                onClick={() => navigate(`/sites/${site.siteCode}/update`)}
-                size="xl"
-                className="flex-1"
-              >
-                อัปเดตงานนี้
-              </Button>
-            )}
-          </div>
+      {/* Bottom — single primary button */}
+      {site.canEdit && site.status === 'following' && (
+        <div className="fixed bottom-0 inset-x-0 z-40 bg-card border-t border-border shadow-[0_-6px_16px_rgba(0,0,0,0.05)] px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
+          <Button
+            onClick={() => navigate(`/sites/${site.siteCode}/update`)}
+            size="lg"
+            className="w-full"
+          >
+            <Pencil className="size-4 mr-1.5" />
+            อัปเดตงานนี้
+          </Button>
         </div>
       )}
     </div>
   )
 }
-
