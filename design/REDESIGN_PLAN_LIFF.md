@@ -1,3 +1,5 @@
+> ⚠️ **ไฟล์นี้เลิกใช้แล้ว (15 ธ.ค. 2569)** — ใช้โฟลเดอร์ [`liff/`](liff/README.md) แทน (แยกทีละหน้า ตรวจกับโค้ดล่าสุด)
+
 # แผน Redesign — LIFF สำหรับเซลล์ (UP STEEL SALES TEAM)
 
 > อัปเดต 19 พ.ย. 2569 (เพิ่มภาพดีไซน์ + ตาราง "ตอนนี้ → ใหม่" ทุกหน้า) · โปรเจกต์ `___LINE_DATA/_liff` (Vite + React + TS + shadcn/ui) · backend `___LINE_DATA/_gofiber`
