@@ -298,20 +298,50 @@ func (s *billServiceImpl) buildBillMessage(upload *models.BillUpload) map[string
 	lines = append(lines, fmt.Sprintf("📊 สรุปยอดบิล %d %s %02d", upload.BillDate.Day(), monthName, buddhistYear))
 	lines = append(lines, "")
 
-	// รายพนักงาน — เฉพาะที่ match กับระบบเท่านั้น
-	matchedCount := 0
+	// แยกกลุ่มตามรหัสขึ้นต้น: 1xx=หน้าร้าน, 2xx=เซลล์, 3xx=กรณีพิเศษ
+	var storeBills, specialBills int
+	var storeSales, specialSales int64
 	totalBills := 0
-	var matchedSales int64
+
+	type salesRep struct {
+		item models.BillItem
+	}
+	var salesReps []salesRep
+
 	for _, item := range upload.Items {
-		if item.MatchedRepID == nil {
-			continue
-		}
-		matchedCount++
 		totalBills += item.BillCount
-		matchedSales += item.SalesAmount
+		prefix := ""
+		if len(item.RawCode) > 0 {
+			prefix = string(item.RawCode[0])
+		}
+		switch prefix {
+		case "1":
+			storeBills += item.BillCount
+			storeSales += item.SalesAmount
+		case "3":
+			specialBills += item.BillCount
+			specialSales += item.SalesAmount
+		default: // "2" หรืออื่นๆ → แสดงทีละคน
+			salesReps = append(salesReps, salesRep{item: item})
+		}
+	}
+
+	// 🏪 ยอดหน้าร้าน
+	if storeSales != 0 || storeBills > 0 {
+		billText := ""
+		if storeBills > 0 {
+			billText = fmt.Sprintf(" — %d บิล", storeBills)
+		}
+		lines = append(lines, fmt.Sprintf("🏪 ยอดหน้าร้าน%s", billText))
+		lines = append(lines, fmt.Sprintf("   💰 ยอด %s ฿", formatMoney(float64(storeSales)/100)))
+		lines = append(lines, "")
+	}
+
+	// 👤 เซลล์ทีละคน
+	for _, sr := range salesReps {
+		item := sr.item
 		name := item.RawName
 		sales := float64(item.SalesAmount) / 100
-
 		billText := ""
 		if item.BillCount > 0 {
 			billText = fmt.Sprintf(" — %d บิล", item.BillCount)
@@ -320,22 +350,26 @@ func (s *billServiceImpl) buildBillMessage(upload *models.BillUpload) map[string
 		lines = append(lines, fmt.Sprintf("   💰 ยอด %s ฿ (%.1f%%)", formatMoney(sales), item.ProfitPct))
 	}
 
-	if matchedCount == 0 {
-		lines = append(lines, "— ไม่พบพนักงานที่ตรงกับระบบ —")
+	// 🔸 กรณีพิเศษ
+	if specialSales != 0 || specialBills > 0 {
+		lines = append(lines, "")
+		billText := ""
+		if specialBills > 0 {
+			billText = fmt.Sprintf(" — %d บิล", specialBills)
+		}
+		lines = append(lines, fmt.Sprintf("🔸 กรณีพิเศษ%s", billText))
+		lines = append(lines, fmt.Sprintf("   💰 ยอด %s ฿", formatMoney(float64(specialSales)/100)))
 	}
 
 	// รวม
-	displaySales := float64(matchedSales) / 100
-	if matchedSales == 0 {
-		displaySales = float64(upload.TotalSales) / 100
-	}
+	totalSales := float64(upload.TotalSales) / 100
 	lines = append(lines, "")
 	lines = append(lines, "─────────────────")
 	billSuffix := ""
 	if totalBills > 0 {
 		billSuffix = fmt.Sprintf(" | %d บิล", totalBills)
 	}
-	lines = append(lines, fmt.Sprintf("💰 รวม: %s ฿ (%.1f%%)%s", formatMoney(displaySales), upload.ProfitPct, billSuffix))
+	lines = append(lines, fmt.Sprintf("💰 รวม: %s ฿ (%.1f%%)%s", formatMoney(totalSales), upload.ProfitPct, billSuffix))
 
 	return map[string]any{
 		"type": "text",
