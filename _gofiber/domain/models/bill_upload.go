@@ -30,9 +30,11 @@ type BillItem struct {
 	RawName      string     // ชื่อจากไฟล์ เช่น "กฤติมา (ฝน)"
 	RawCode      string     // รหัสจากไฟล์ เช่น "211"
 	MatchedRepID *uuid.UUID `gorm:"type:uuid"` // FK → sales_reps (nullable)
-	Deposit      int64      // เงินมัดจำ (satang)
-	SalesAmount  int64      // ยอดขาย (satang)
-	Cost         int64      // ต้นทุน (satang)
-	Profit       int64      // กำไร (satang)
-	ProfitPct    float64    // %กำไร
+	Deposit       int64      // เงินมัดจำ (satang)
+	SalesAmount   int64      // ยอดขาย (satang)
+	Cost          int64      // ต้นทุน (satang)
+	Profit        int64      // กำไร (satang)
+	ProfitPct     float64    // %กำไร
+	BillCount     int        // จำนวนบิล (IV lines)
+	CustomerCodes string     // รหัสลูกค้า comma-separated
 }

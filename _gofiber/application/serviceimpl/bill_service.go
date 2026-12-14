@@ -81,15 +81,17 @@ func (s *billServiceImpl) Upload(ctx context.Context, reader io.Reader, fileName
 
 	for _, pi := range parsed.Items {
 		item := models.BillItem{
-			BaseModel:   models.BaseModel{ID: uuid.New()},
-			BillUploadID: upload.ID,
-			RawName:     pi.FullName,
-			RawCode:     pi.RepCode,
-			Deposit:     pi.Deposit,
-			SalesAmount: pi.Sales,
-			Cost:        pi.Cost,
-			Profit:      pi.Profit,
-			ProfitPct:   pi.ProfitPct,
+			BaseModel:     models.BaseModel{ID: uuid.New()},
+			BillUploadID:  upload.ID,
+			RawName:       pi.FullName,
+			RawCode:       pi.RepCode,
+			Deposit:       pi.Deposit,
+			SalesAmount:   pi.Sales,
+			Cost:          pi.Cost,
+			Profit:        pi.Profit,
+			ProfitPct:     pi.ProfitPct,
+			BillCount:     pi.BillCount,
+			CustomerCodes: strings.Join(pi.CustomerCodes, ","),
 		}
 
 		// Match rep
@@ -125,6 +127,7 @@ func (s *billServiceImpl) Upload(ctx context.Context, reader io.Reader, fileName
 			Cost:         float64(pi.Cost) / 100,
 			Profit:       float64(pi.Profit) / 100,
 			ProfitPct:    pi.ProfitPct,
+			BillCount:    pi.BillCount,
 		})
 	}
 
@@ -189,6 +192,7 @@ func (s *billServiceImpl) GetByID(ctx context.Context, id uuid.UUID) (*dto.BillU
 			Cost:         float64(item.Cost) / 100,
 			Profit:       float64(item.Profit) / 100,
 			ProfitPct:    item.ProfitPct,
+			BillCount:    item.BillCount,
 		})
 	}
 
@@ -296,15 +300,23 @@ func (s *billServiceImpl) buildBillMessage(upload *models.BillUpload) map[string
 
 	// รายพนักงาน — เฉพาะที่ match กับระบบเท่านั้น
 	matchedCount := 0
+	totalBills := 0
+	var matchedSales int64
 	for _, item := range upload.Items {
 		if item.MatchedRepID == nil {
 			continue
 		}
 		matchedCount++
+		totalBills += item.BillCount
+		matchedSales += item.SalesAmount
 		name := item.RawName
 		sales := float64(item.SalesAmount) / 100
 
-		lines = append(lines, fmt.Sprintf("👤 %s /%s", name, item.RawCode))
+		billText := ""
+		if item.BillCount > 0 {
+			billText = fmt.Sprintf(" — %d บิล", item.BillCount)
+		}
+		lines = append(lines, fmt.Sprintf("👤 %s /%s%s", name, item.RawCode, billText))
 		lines = append(lines, fmt.Sprintf("   💰 ยอด %s ฿ (%.1f%%)", formatMoney(sales), item.ProfitPct))
 	}
 
@@ -313,10 +325,17 @@ func (s *billServiceImpl) buildBillMessage(upload *models.BillUpload) map[string
 	}
 
 	// รวม
-	totalSales := float64(upload.TotalSales) / 100
+	displaySales := float64(matchedSales) / 100
+	if matchedSales == 0 {
+		displaySales = float64(upload.TotalSales) / 100
+	}
 	lines = append(lines, "")
 	lines = append(lines, "─────────────────")
-	lines = append(lines, fmt.Sprintf("💰 รวม: %s ฿ (%.1f%%)", formatMoney(totalSales), upload.ProfitPct))
+	billSuffix := ""
+	if totalBills > 0 {
+		billSuffix = fmt.Sprintf(" | %d บิล", totalBills)
+	}
+	lines = append(lines, fmt.Sprintf("💰 รวม: %s ฿ (%.1f%%)%s", formatMoney(displaySales), upload.ProfitPct, billSuffix))
 
 	return map[string]any{
 		"type": "text",

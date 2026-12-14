@@ -27,41 +27,55 @@ type ParsedBill struct {
 }
 
 type ParsedBillItem struct {
-	FullName  string  // เช่น "กฤติมา (ฝน)"
-	Nickname  string  // เช่น "ฝน"
-	RepCode   string  // เช่น "211"
-	Deposit   int64   // satang
-	Sales     int64   // ยอดขาย (satang)
-	Cost      int64   // ต้นทุน (satang)
-	Profit    int64   // กำไร (satang)
-	ProfitPct float64 // %กำไร
+	FullName      string   // เช่น "กฤติมา (ฝน)"
+	Nickname      string   // เช่น "ฝน"
+	RepCode       string   // เช่น "211"
+	Deposit       int64    // satang
+	Sales         int64    // ยอดขาย (satang)
+	Cost          int64    // ต้นทุน (satang)
+	Profit        int64    // กำไร (satang)
+	ProfitPct     float64  // %กำไร
+	BillCount     int      // จำนวนบิล (IV lines)
+	CustomerCodes []string // รหัสลูกค้าจากแต่ละบิล
 }
 
 var (
-	// วันที่จาก   1 ธ.ค. 2569 ถึง  12 ธ.ค. 2569
-	dateRangeRe = regexp.MustCompile(`วันที่จาก\s+(.+?)\s+ถึง\s+(.+?)(?:\s{2,}|$)`)
-	// วันที่ : 12/12/69
+	// วันที่จาก   17 พ.ย. 2569ถึง  17 พ.ย. 2569
+	dateRangeRe = regexp.MustCompile(`วันที่จาก\s+(.+?)\s*ถึง\s+(.+?)(?:\s{2,}|$)`)
+	// วันที่ : 18/11/69
 	reportDateRe = regexp.MustCompile(`วันที่\s*:\s*(\d{1,2}/\d{1,2}/\d{2,4})`)
-	// แถว rep: " ชื่อ (ชื่อเล่น) /รหัส    ตัวเลข..."
-	repLineRe = regexp.MustCompile(`^\s+(.+?)\s*/(\d+)\s+`)
+	// "  พนักงานขาย : กฤติมา (ฝน) /211"
+	repHeaderRe = regexp.MustCompile(`พนักงานขาย\s*:\s*(.+?)\s*/(\d+)`)
+	// "  รวม กฤติมา (ฝน) /211 ... ตัวเลข..."
+	repTotalRe = regexp.MustCompile(`^\s*รวม\s+.+?/(\d+)\s+`)
+	// "  IV6911168    17/11/69 ส229 ..."  — invoice line
+	invoiceRe = regexp.MustCompile(`^\s*(IV\d+)\s+\d{1,2}/\d{1,2}/\d{2,4}\s+([ก-ฮa-zA-Z]\S*)\s+`)
 	// ดึงชื่อเล่นจากวงเล็บ
 	nicknameRe = regexp.MustCompile(`\(([^)]+)\)`)
-	// แถวรวม
+	// แถวรวมทั้งสิ้น
 	totalLineRe = regexp.MustCompile(`^รวมทั้งสิ้น`)
 )
 
-// ParseBillTXT อ่านไฟล์ TXT จาก Express (Windows-874 encoding)
+// ParseBillTXT อ่านไฟล์ TXT จาก Express (Windows-874, รองรับทั้งแบบสรุปและแบบรายบิล)
 func ParseBillTXT(reader io.Reader) (*ParsedBill, error) {
-	// Decode Windows-874 → UTF-8
 	decoder := charmap.Windows874.NewDecoder()
 	utf8Reader := transform.NewReader(reader, decoder)
 
 	scanner := bufio.NewScanner(utf8Reader)
+	// เพิ่ม buffer สำหรับบรรทัดยาว
+	buf := make([]byte, 0, 64*1024)
+	scanner.Buffer(buf, 1024*1024)
+
 	bill := &ParsedBill{}
 	var items []ParsedBillItem
 
+	// State สำหรับ rep ปัจจุบัน
+	var curRep *ParsedBillItem
+
 	for scanner.Scan() {
 		line := scanner.Text()
+		// Strip double quotes (ARSA_ASD format)
+		line = strings.Trim(line, "\"")
 
 		// Parse date range
 		if m := dateRangeRe.FindStringSubmatch(line); m != nil {
@@ -74,57 +88,66 @@ func ParseBillTXT(reader io.Reader) (*ParsedBill, error) {
 			bill.ReportDate = parseShortDate(m[1])
 		}
 
-		// Skip separator/header lines
+		// Skip separators
 		if strings.HasPrefix(line, "---") || strings.HasPrefix(line, "===") {
 			continue
 		}
-		if strings.Contains(line, "เขตการขาย :") || strings.Contains(line, "พนักงานขาย") {
-			continue
-		}
 
-		// Parse rep line
-		if m := repLineRe.FindStringSubmatch(line); m != nil {
+		// พนักงานขาย : ชื่อ /รหัส — เริ่ม rep ใหม่
+		if m := repHeaderRe.FindStringSubmatch(line); m != nil {
 			nameRaw := strings.TrimSpace(m[1])
 			code := m[2]
-
-			// ดึงชื่อเล่นจากวงเล็บ
 			nickname := ""
 			if nm := nicknameRe.FindStringSubmatch(nameRaw); nm != nil {
 				nickname = nm[1]
 			}
+			curRep = &ParsedBillItem{
+				FullName: nameRaw,
+				Nickname: nickname,
+				RepCode:  code,
+			}
+			continue
+		}
 
-			// ดึงตัวเลข — ส่วนที่เหลือหลัง /code
-			numPart := line[repLineRe.FindStringIndex(line)[1]:]
-			nums := parseNumbers(numPart)
-
-			if len(nums) >= 7 {
-				pct := 0.0
-				if len(nums) > 7 {
-					pct = nums[7]
-				}
-				items = append(items, ParsedBillItem{
-					FullName:  nameRaw,
-					Nickname:  nickname,
-					RepCode:   code,
-					Deposit:   toSatang(nums[0]),
-					Sales:     toSatang(nums[4]), // ยอดขาย*
-					Cost:      toSatang(nums[5]),
-					Profit:    toSatang(nums[6]),
-					ProfitPct: pct,
-				})
+		// Invoice line (IV...) — นับบิล + ดึงรหัสลูกค้า
+		if curRep != nil {
+			if m := invoiceRe.FindStringSubmatch(line); m != nil {
+				curRep.BillCount++
+				custCode := m[2]
+				curRep.CustomerCodes = append(curRep.CustomerCodes, custCode)
+				continue
 			}
 		}
 
-		// Parse total line
+		// รวม {name} /{code} — สรุป rep
+		if m := repTotalRe.FindStringSubmatch(line); m != nil && curRep != nil {
+			code := m[1]
+			if code == curRep.RepCode {
+				// ดึงตัวเลขจากส่วนหลัง
+				numPart := line[repTotalRe.FindStringIndex(line)[1]:]
+				nums := parseNumbers(numPart)
+				if len(nums) >= 6 {
+					curRep.Deposit = toSatang(nums[0])
+					// ค้นหา ยอดขาย* ต้นทุน กำไร — อยู่ 3 ตัวสุดท้ายก่อน %
+					curRep.Sales = toSatang(nums[len(nums)-4])
+					curRep.Cost = toSatang(nums[len(nums)-3])
+					curRep.Profit = toSatang(nums[len(nums)-2])
+					curRep.ProfitPct = nums[len(nums)-1]
+				}
+				items = append(items, *curRep)
+				curRep = nil
+			}
+			continue
+		}
+
+		// รวมทั้งสิ้น
 		if totalLineRe.MatchString(line) {
 			nums := parseNumbers(line)
-			if len(nums) >= 7 {
-				bill.TotalSales = toSatang(nums[4])
-				bill.TotalCost = toSatang(nums[5])
-				bill.TotalProfit = toSatang(nums[6])
-				if len(nums) > 7 {
-					bill.ProfitPct = nums[7]
-				}
+			if len(nums) >= 4 {
+				bill.TotalSales = toSatang(nums[len(nums)-4])
+				bill.TotalCost = toSatang(nums[len(nums)-3])
+				bill.TotalProfit = toSatang(nums[len(nums)-2])
+				bill.ProfitPct = nums[len(nums)-1]
 			}
 		}
 	}
@@ -143,7 +166,6 @@ func ParseBillTXT(reader io.Reader) (*ParsedBill, error) {
 
 // parseNumbers ดึงตัวเลขทั้งหมดจาก string (รองรับ comma, วงเล็บ)
 func parseNumbers(s string) []float64 {
-	// ลบวงเล็บ
 	s = strings.ReplaceAll(s, "(", " ")
 	s = strings.ReplaceAll(s, ")", " ")
 	s = strings.ReplaceAll(s, "E", " ")
@@ -165,7 +187,7 @@ func toSatang(baht float64) int64 {
 	return int64(math.Round(baht * 100))
 }
 
-// parseThaiDate แปลง "1 ธ.ค. 2569" → time.Time
+// parseThaiDate แปลง "17 พ.ย. 2569" → time.Time
 func parseThaiDate(s string) time.Time {
 	thaiMonths := map[string]int{
 		"ม.ค.": 1, "ก.พ.": 2, "มี.ค.": 3, "เม.ย.": 4,
@@ -188,7 +210,7 @@ func parseThaiDate(s string) time.Time {
 	return time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
 }
 
-// parseShortDate แปลง "12/12/69" → time.Time
+// parseShortDate แปลง "18/11/69" → time.Time
 func parseShortDate(s string) time.Time {
 	parts := strings.Split(s, "/")
 	if len(parts) != 3 {
