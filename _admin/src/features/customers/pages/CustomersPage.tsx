@@ -24,7 +24,7 @@ import {
 } from '@/components/ui/pagination'
 import { PageHeader, Empty } from '@/components/shared'
 import { formatPhone, formatThaiDate } from '@/lib/format-th'
-import { useCustomers, useCustomerStats, customerKeys } from '../hooks'
+import { useCustomers, useCustomerStats, useIncompleteCount, customerKeys } from '../hooks'
 import { customerService, type CustomerItem, type CustomerPhone, type CustomerListParams } from '../service'
 
 const TABS = [
@@ -61,6 +61,7 @@ export function CustomersPage() {
 
   const { data, isLoading } = useCustomers(params)
   const { data: stats } = useCustomerStats()
+  const { data: incompleteCount } = useIncompleteCount()
   const customers = data?.data ?? []
   const meta = data?.meta
 
@@ -84,14 +85,18 @@ export function CustomersPage() {
 
       {/* Tabs */}
       <div className="flex gap-1 border-b">
-        {TABS.map((t) => (
-          <button key={t.id} type="button"
-            onClick={() => setParams((p) => ({ ...p, tab: t.id, page: 1 }))}
-            className={cn('-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm',
-              activeTab === t.id ? 'border-foreground font-bold' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            {t.label}
-          </button>
-        ))}
+        {TABS.map((t) => {
+          const badge = t.id === 'incomplete' && incompleteCount ? incompleteCount : null
+          return (
+            <button key={t.id} type="button"
+              onClick={() => setParams((p) => ({ ...p, tab: t.id, page: 1 }))}
+              className={cn('-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm',
+                activeTab === t.id ? 'border-foreground font-bold' : 'border-transparent text-muted-foreground hover:text-foreground')}>
+              {t.label}
+              {badge ? <span className={cn('num rounded px-1.5 text-xs', activeTab === t.id ? 'bg-muted' : 'bg-destructive/10 text-destructive')}>{badge}</span> : null}
+            </button>
+          )
+        })}
       </div>
 
       {/* Filters */}
