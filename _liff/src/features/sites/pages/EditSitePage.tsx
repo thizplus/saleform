@@ -127,7 +127,7 @@ export function EditSitePage() {
             <div className="space-y-4">
               <div className="space-y-2">
                 <Label className="text-sm font-semibold">ขั้นตอนตอนนี้</Label>
-                <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+                <div className="flex gap-2 flex-wrap">
                   {stages.map((s) => (
                     <ChoiceChip key={s} selected={stage === s} onClick={() => setStage(stage === s ? '' : s)}>
                       {s}

@@ -243,7 +243,7 @@ export function UpdateSitePage() {
         {/* ตัวเลือกงาน */}
         {status !== 'lost' && (
           <Section title="ตัวเลือกงาน">
-            <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+            <div className="flex gap-2 flex-wrap">
               {jobTypes.map((j) => (
                 <ChoiceChip key={j} selected={jobType === j}
                   onClick={() => { setJobType(jobType === j ? '' : j); if (j !== 'อื่นๆ') setJobTypeOther('') }}>
@@ -283,7 +283,7 @@ export function UpdateSitePage() {
         {status === 'following' && (
           <>
             <Section title="ขั้นตอนตอนนี้">
-              <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+              <div className="flex gap-2 flex-wrap">
                 {stages.map((s) => (
                   <ChoiceChip key={s} selected={stage === s} onClick={() => setStage(stage === s ? '' : s)}>
                     {s}

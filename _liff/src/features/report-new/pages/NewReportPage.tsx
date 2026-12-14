@@ -379,7 +379,7 @@ export function NewReportPage() {
             {/* สถานะงาน */}
             {!isClosing && (
               <Section title="สถานะงาน">
-                <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+                <div className="flex gap-2 flex-wrap">
                   {stages.map((s) => (
                     <ChoiceChip key={s} selected={form.stage === s} onClick={() => update('stage', form.stage === s ? '' : s)}>
                       {s}
@@ -392,7 +392,7 @@ export function NewReportPage() {
             {/* ตัวเลือกงาน */}
             {!isCloseFailed && (
               <Section title="ตัวเลือกงาน">
-                <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+                <div className="flex gap-2 flex-wrap">
                   {jobTypes.map((j) => (
                     <ChoiceChip key={j} selected={form.jobType === j} onClick={() => {
                       update('jobType', form.jobType === j ? '' : j)
