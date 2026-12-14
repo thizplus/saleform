@@ -464,13 +464,16 @@ func (s *billServiceImpl) autoCreateCustomers(ctx context.Context, parsed *Parse
 		return
 	}
 
-	// รวมรหัสลูกค้าทั้งหมดจากทุก rep
-	allCodes := make(map[string]bool)
+	// รวมรหัสลูกค้า + repCode จากทุก rep
+	type custInfo struct {
+		repCode string
+	}
+	allCodes := make(map[string]custInfo)
 	for _, item := range parsed.Items {
 		for _, code := range item.CustomerCodes {
 			code = strings.TrimSpace(code)
 			if code != "" {
-				allCodes[code] = true
+				allCodes[code] = custInfo{repCode: item.RepCode}
 			}
 		}
 	}
@@ -484,15 +487,16 @@ func (s *billServiceImpl) autoCreateCustomers(ctx context.Context, parsed *Parse
 
 	// สร้างลูกค้าใหม่
 	newCount := 0
-	for code := range allCodes {
+	for code, info := range allCodes {
 		if existingMap[code] {
 			continue
 		}
 		customer := &models.Customer{
 			BaseModel:   models.BaseModel{ID: uuid.New()},
 			Code:        code,
-			Name:        "", // ว่าง — admin จะมาเติมทีหลัง
+			Name:        "",
 			Phones:      "[]",
+			RepCode:     info.repCode,
 			FirstSeenAt: &billDate,
 		}
 		if err := s.customerRepo.Upsert(ctx, customer); err == nil {

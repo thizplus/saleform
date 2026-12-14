@@ -36,7 +36,7 @@ type ParsedBillItem struct {
 	Profit        int64    // กำไร (satang)
 	ProfitPct     float64  // %กำไร
 	BillCount     int      // จำนวนบิล (IV lines)
-	CustomerCodes []string // รหัสลูกค้าจากแต่ละบิล
+	CustomerCodes []string // รหัสลูกค้าจากแต่ละบิล — ทุก code อยู่ในสังกัด RepCode
 }
 
 var (
