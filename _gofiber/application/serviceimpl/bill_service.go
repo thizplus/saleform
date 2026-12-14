@@ -152,6 +152,9 @@ func (s *billServiceImpl) Upload(ctx context.Context, reader io.Reader, fileName
 		return nil, fmt.Errorf("บันทึกข้อมูลไม่ได้: %w", err)
 	}
 
+	// Auto-create customers ที่ยังไม่มีใน master
+	s.autoCreateCustomers(ctx, parsed, billDate)
+
 	logger.InfoContext(ctx, "Bill uploaded", "date", billDate, "items", len(items))
 
 	return &dto.BillUploadResponse{
@@ -452,6 +455,53 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 	return map[string]any{
 		"type": "text",
 		"text": strings.Join(lines, "\n"),
+	}
+}
+
+// autoCreateCustomers สร้างลูกค้าใหม่อัตโนมัติจากรหัสในบิลที่ยังไม่มีใน master
+func (s *billServiceImpl) autoCreateCustomers(ctx context.Context, parsed *ParsedBill, billDate time.Time) {
+	if s.customerRepo == nil {
+		return
+	}
+
+	// รวมรหัสลูกค้าทั้งหมดจากทุก rep
+	allCodes := make(map[string]bool)
+	for _, item := range parsed.Items {
+		for _, code := range item.CustomerCodes {
+			code = strings.TrimSpace(code)
+			if code != "" {
+				allCodes[code] = true
+			}
+		}
+	}
+
+	if len(allCodes) == 0 {
+		return
+	}
+
+	// เช็คว่ารหัสไหนมีอยู่แล้ว
+	existingMap := s.loadCustomerCodes(ctx)
+
+	// สร้างลูกค้าใหม่
+	newCount := 0
+	for code := range allCodes {
+		if existingMap[code] {
+			continue
+		}
+		customer := &models.Customer{
+			BaseModel:   models.BaseModel{ID: uuid.New()},
+			Code:        code,
+			Name:        "", // ว่าง — admin จะมาเติมทีหลัง
+			Phones:      "[]",
+			FirstSeenAt: &billDate,
+		}
+		if err := s.customerRepo.Upsert(ctx, customer); err == nil {
+			newCount++
+		}
+	}
+
+	if newCount > 0 {
+		logger.InfoContext(ctx, "Auto-created new customers from bill", "count", newCount, "date", billDate)
 	}
 }
 

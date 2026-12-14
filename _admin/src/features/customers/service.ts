@@ -14,12 +14,15 @@ export interface CustomerItem {
   phones: CustomerPhone[]
   repCode: string
   note: string
+  firstSeenAt: string | null
+  isComplete: boolean
   updatedAt: string
 }
 
 export interface CustomerListParams {
   q?: string
   repCode?: string
+  tab?: string
   page?: number
   limit?: number
 }
@@ -46,6 +49,10 @@ export const customerService = {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
     return res.data.data
+  },
+
+  async update(id: string, data: Record<string, unknown>): Promise<void> {
+    await apiClient.patch(ADMIN_ROUTES.CUSTOMER_BY_ID(id), data)
   },
 
   async stats(): Promise<{ total: number }> {

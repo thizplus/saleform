@@ -25,6 +25,7 @@ export const ADMIN_ROUTES = {
   ANALYTICS_RECENT: `${API_BASE}/admin/analytics/recent-activity`,
   // Customers (Express master)
   CUSTOMERS: `${API_BASE}/admin/customers`,
+  CUSTOMER_BY_ID: (id: string) => `${API_BASE}/admin/customers/${id}`,
   CUSTOMERS_IMPORT: `${API_BASE}/admin/customers/import`,
   CUSTOMERS_STATS: `${API_BASE}/admin/customers/stats`,
   // Contacts

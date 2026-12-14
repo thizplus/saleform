@@ -82,6 +82,12 @@ func (r *customerRepository) List(ctx context.Context, filter repositories.Custo
 	if filter.RepCode != "" {
 		db = db.Where("rep_code = ?", filter.RepCode)
 	}
+	switch filter.Tab {
+	case "complete":
+		db = db.Where("name != '' AND name IS NOT NULL")
+	case "incomplete":
+		db = db.Where("name = '' OR name IS NULL")
+	}
 
 	var total int64
 	db.Count(&total)
@@ -94,6 +100,12 @@ func (r *customerRepository) List(ctx context.Context, filter repositories.Custo
 	var customers []models.Customer
 	err := db.Order("code ASC").Limit(limit).Offset(filter.Offset).Find(&customers).Error
 	return customers, total, err
+}
+
+func (r *customerRepository) GetByID(ctx context.Context, id uuid.UUID) (*models.Customer, error) {
+	var customer models.Customer
+	err := postgres.GetDB(ctx, r.db).First(&customer, id).Error
+	return &customer, err
 }
 
 func (r *customerRepository) GetByCode(ctx context.Context, code string) (*models.Customer, error) {
@@ -117,6 +129,6 @@ func (r *customerRepository) Count(ctx context.Context) (int64, error) {
 	return count, err
 }
 
-func init() {
-	_ = uuid.New
+func (r *customerRepository) Update(ctx context.Context, customer *models.Customer) error {
+	return postgres.GetDB(ctx, r.db).Save(customer).Error
 }

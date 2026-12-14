@@ -7,6 +7,7 @@ import (
 	"line-sales-api/pkg/utils"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 )
 
 type AdminCustomerHandler struct {
@@ -67,6 +68,26 @@ func (h *AdminCustomerHandler) ListCustomers(c *fiber.Ctx) error {
 		HasPrev:    resp.Page > 1,
 	}
 	return utils.PaginatedSuccessResponse(c, resp.Customers, meta)
+}
+
+func (h *AdminCustomerHandler) UpdateCustomer(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return utils.BadRequestResponse(c, "Invalid ID")
+	}
+
+	var req dto.UpdateCustomerRequest
+	if err := c.BodyParser(&req); err != nil {
+		return utils.BadRequestResponse(c, "Invalid request body")
+	}
+
+	if err := h.customerService.Update(ctx, id, &req); err != nil {
+		logger.ErrorContext(ctx, "Failed to update customer", "error", err)
+		return utils.BadRequestResponse(c, err.Error())
+	}
+
+	return utils.SuccessResponse(c, fiber.Map{"updated": true})
 }
 
 func (h *AdminCustomerHandler) GetStats(c *fiber.Ctx) error {

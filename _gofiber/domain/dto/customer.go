@@ -6,20 +6,23 @@ import (
 )
 
 type CustomerItem struct {
-	ID      string                `json:"id"`
-	Code    string                `json:"code"`
-	Name    string                `json:"name"`
-	Phones  []models.CustomerPhone `json:"phones"`
-	RepCode string                `json:"repCode"`
-	Note    string                `json:"note"`
-	UpdatedAt time.Time           `json:"updatedAt"`
+	ID          string                 `json:"id"`
+	Code        string                 `json:"code"`
+	Name        string                 `json:"name"`
+	Phones      []models.CustomerPhone `json:"phones"`
+	RepCode     string                 `json:"repCode"`
+	Note        string                 `json:"note"`
+	FirstSeenAt *time.Time             `json:"firstSeenAt"`
+	IsComplete  bool                   `json:"isComplete"` // มีชื่อ = complete
+	UpdatedAt   time.Time              `json:"updatedAt"`
 }
 
 type CustomerListFilter struct {
-	Search  string `query:"q"`
-	RepCode string `query:"repCode"`
-	Page    int    `query:"page"`
-	Limit   int    `query:"limit"`
+	Search   string `query:"q"`
+	RepCode  string `query:"repCode"`
+	Tab      string `query:"tab"` // all, complete, incomplete
+	Page     int    `query:"page"`
+	Limit    int    `query:"limit"`
 }
 
 type CustomerListResponse struct {
@@ -33,4 +36,11 @@ type CustomerImportResponse struct {
 	Created int `json:"created"`
 	Updated int `json:"updated"`
 	Total   int `json:"total"`
+}
+
+type UpdateCustomerRequest struct {
+	Name    *string                 `json:"name"`
+	Phones  *[]models.CustomerPhone `json:"phones"`
+	RepCode *string                 `json:"repCode"`
+	Note    *string                 `json:"note"`
 }

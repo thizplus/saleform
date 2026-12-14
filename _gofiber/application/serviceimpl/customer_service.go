@@ -136,6 +136,7 @@ func (s *customerServiceImpl) List(ctx context.Context, filter *dto.CustomerList
 	rows, total, err := s.customerRepo.List(ctx, repositories.CustomerListFilter{
 		Search:  filter.Search,
 		RepCode: filter.RepCode,
+		Tab:     filter.Tab,
 		Limit:   limit,
 		Offset:  (page - 1) * limit,
 	})
@@ -150,13 +151,15 @@ func (s *customerServiceImpl) List(ctx context.Context, filter *dto.CustomerList
 			_ = json.Unmarshal([]byte(r.Phones), &phones)
 		}
 		items = append(items, dto.CustomerItem{
-			ID:        r.ID.String(),
-			Code:      r.Code,
-			Name:      r.Name,
-			Phones:    phones,
-			RepCode:   r.RepCode,
-			Note:      r.Note,
-			UpdatedAt: r.UpdatedAt,
+			ID:          r.ID.String(),
+			Code:        r.Code,
+			Name:        r.Name,
+			Phones:      phones,
+			RepCode:     r.RepCode,
+			Note:        r.Note,
+			FirstSeenAt: r.FirstSeenAt,
+			IsComplete:  r.Name != "",
+			UpdatedAt:   r.UpdatedAt,
 		})
 	}
 
@@ -166,6 +169,29 @@ func (s *customerServiceImpl) List(ctx context.Context, filter *dto.CustomerList
 		Page:      page,
 		Limit:     limit,
 	}, nil
+}
+
+func (s *customerServiceImpl) Update(ctx context.Context, id uuid.UUID, req *dto.UpdateCustomerRequest) error {
+	c, err := s.customerRepo.GetByID(ctx, id)
+	if err != nil {
+		return fmt.Errorf("ไม่พบลูกค้า")
+	}
+
+	if req.Name != nil {
+		c.Name = *req.Name
+	}
+	if req.Phones != nil {
+		phonesJSON, _ := json.Marshal(*req.Phones)
+		c.Phones = string(phonesJSON)
+	}
+	if req.RepCode != nil {
+		c.RepCode = *req.RepCode
+	}
+	if req.Note != nil {
+		c.Note = *req.Note
+	}
+
+	return s.customerRepo.Update(ctx, c)
 }
 
 func (s *customerServiceImpl) Count(ctx context.Context) (int64, error) {
