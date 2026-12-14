@@ -343,7 +343,7 @@ func BuildEveningSummaryMessages(repName, licensePlate string, callCount int) []
 	buddhistYear := (now.Year() + 543) % 100
 
 	var lines []string
-	lines = append(lines, fmt.Sprintf("✅ คนสวย %s ส่งรายงานประจำวันเรียบร้อยค่ะ 😊", repName))
+	lines = append(lines, fmt.Sprintf("✅ %s ส่งรายงานประจำวันเรียบร้อยแล้ว 😊", repName))
 	lines = append(lines, fmt.Sprintf("📅 วันที่ %02d/%02d/%02d", now.Day(), now.Month(), buddhistYear))
 	lines = append(lines, "─────────────")
 	lines = append(lines, fmt.Sprintf("🚗 ทะเบียน: %s", licensePlate))
