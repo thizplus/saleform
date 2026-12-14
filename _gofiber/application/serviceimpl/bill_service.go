@@ -18,14 +18,30 @@ import (
 )
 
 type billServiceImpl struct {
-	billRepo      repositories.BillUploadRepository
-	repRepo       repositories.SalesRepRepository
-	configRepo    repositories.AppConfigRepository
-	lineMessenger ports.LineMessenger
+	billRepo       repositories.BillUploadRepository
+	repRepo        repositories.SalesRepRepository
+	customerRepo   repositories.CustomerRepository
+	configRepo     repositories.AppConfigRepository
+	lineMessenger  ports.LineMessenger
+	summaryService *DailySummaryService
 }
 
-func NewBillService(billRepo repositories.BillUploadRepository, repRepo repositories.SalesRepRepository, configRepo repositories.AppConfigRepository, lineMessenger ports.LineMessenger) *billServiceImpl {
-	return &billServiceImpl{billRepo: billRepo, repRepo: repRepo, configRepo: configRepo, lineMessenger: lineMessenger}
+func NewBillService(
+	billRepo repositories.BillUploadRepository,
+	repRepo repositories.SalesRepRepository,
+	customerRepo repositories.CustomerRepository,
+	configRepo repositories.AppConfigRepository,
+	lineMessenger ports.LineMessenger,
+	summaryService *DailySummaryService,
+) *billServiceImpl {
+	return &billServiceImpl{
+		billRepo:       billRepo,
+		repRepo:        repRepo,
+		customerRepo:   customerRepo,
+		configRepo:     configRepo,
+		lineMessenger:  lineMessenger,
+		summaryService: summaryService,
+	}
 }
 
 func (s *billServiceImpl) Upload(ctx context.Context, reader io.Reader, fileName string) (*dto.BillUploadResponse, error) {
@@ -264,8 +280,8 @@ func (s *billServiceImpl) SendToLINE(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("ไม่พบข้อมูลบิล")
 	}
 
-	// สร้าง message
-	message := s.buildBillMessage(upload)
+	// สร้าง message (รวม LIFF data + customer matching)
+	message := s.buildBillMessage(ctx, upload)
 
 	// ส่งทุก group
 	var successCount int
@@ -289,24 +305,38 @@ func (s *billServiceImpl) SendToLINE(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (s *billServiceImpl) buildBillMessage(upload *models.BillUpload) map[string]any {
+func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.BillUpload) map[string]any {
 	buddhistYear := (upload.BillDate.Year() + 543) % 100
 	thaiMonths := []string{"", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."}
 	monthName := thaiMonths[int(upload.BillDate.Month())]
 
+	// ดึงข้อมูล LIFF (วิ่งงาน, โทร, จบงาน) แยกรายคน
+	repSummaries, _ := s.summaryService.GetRepDailySummaries(ctx, upload.BillDate)
+	liffMap := make(map[uuid.UUID]DailySummaryData)
+	for _, rs := range repSummaries {
+		liffMap[rs.RepID] = rs.Daily
+	}
+
+	// ดึง Customer Master สำหรับ matching ลูกค้าเก่า/ใหม่
+	customerMap := s.loadCustomerCodes(ctx)
+
 	var lines []string
-	lines = append(lines, fmt.Sprintf("📊 สรุปยอดบิล %d %s %02d", upload.BillDate.Day(), monthName, buddhistYear))
+	lines = append(lines, fmt.Sprintf("📊 สรุปยอดบิลประจำวัน %d %s %02d", upload.BillDate.Day(), monthName, buddhistYear))
 	lines = append(lines, "")
 
-	// แยกกลุ่มตามรหัสขึ้นต้น: 1xx=หน้าร้าน, 2xx=เซลล์, 3xx=กรณีพิเศษ
+	// แยกกลุ่มตามรหัสขึ้นต้น
 	var storeBills, specialBills int
 	var storeSales, specialSales int64
 	totalBills := 0
 
-	type salesRep struct {
-		item models.BillItem
+	type repData struct {
+		item     models.BillItem
+		oldSales int64
+		newSales int64
+		oldBills int
+		newBills int
 	}
-	var salesReps []salesRep
+	var salesReps []repData
 
 	for _, item := range upload.Items {
 		totalBills += item.BillCount
@@ -321,8 +351,37 @@ func (s *billServiceImpl) buildBillMessage(upload *models.BillUpload) map[string
 		case "3":
 			specialBills += item.BillCount
 			specialSales += item.SalesAmount
-		default: // "2" หรืออื่นๆ → แสดงทีละคน
-			salesReps = append(salesReps, salesRep{item: item})
+		default:
+			// matching ลูกค้าเก่า/ใหม่ จาก CustomerCodes
+			rd := repData{item: item}
+			if item.CustomerCodes != "" && len(customerMap) > 0 {
+				codes := strings.Split(item.CustomerCodes, ",")
+				// ประมาณยอดต่อบิล (ยอดรวม / จำนวนบิล)
+				perBill := item.SalesAmount
+				if item.BillCount > 0 {
+					perBill = item.SalesAmount / int64(item.BillCount)
+				}
+				for _, code := range codes {
+					code = strings.TrimSpace(code)
+					if _, exists := customerMap[code]; exists {
+						rd.oldBills++
+						rd.oldSales += perBill
+					} else {
+						rd.newBills++
+						rd.newSales += perBill
+					}
+				}
+				// ปรับ rounding ให้ยอดรวมตรง
+				if rd.oldSales+rd.newSales != item.SalesAmount {
+					diff := item.SalesAmount - rd.oldSales - rd.newSales
+					if rd.newSales > 0 {
+						rd.newSales += diff
+					} else {
+						rd.oldSales += diff
+					}
+				}
+			}
+			salesReps = append(salesReps, rd)
 		}
 	}
 
@@ -347,7 +406,26 @@ func (s *billServiceImpl) buildBillMessage(upload *models.BillUpload) map[string
 			billText = fmt.Sprintf(" — %d บิล", item.BillCount)
 		}
 		lines = append(lines, fmt.Sprintf("👤 %s /%s%s", name, item.RawCode, billText))
-		lines = append(lines, fmt.Sprintf("   💰 ยอด %s ฿ (%.1f%%)", formatMoney(sales), item.ProfitPct))
+
+		// ข้อมูล LIFF (วิ่งงาน, โทร, จบงาน)
+		if item.MatchedRepID != nil {
+			if liff, ok := liffMap[*item.MatchedRepID]; ok && (liff.TotalVisits > 0 || liff.CallCount > 0) {
+				lines = append(lines, fmt.Sprintf("   📋 วิ่ง %d งาน (ใหม่ %d / เก่า %d)", liff.TotalVisits, liff.NewJobs, liff.FollowUps))
+				if liff.CallCount > 0 {
+					lines = append(lines, fmt.Sprintf("   📞 โทร: %d ราย", liff.CallCount))
+				}
+				closed := liff.ClosedOld + liff.ClosedNew
+				if closed > 0 {
+					lines = append(lines, fmt.Sprintf("   ✅ จบงาน: เก่า %d / ใหม่ %d", liff.ClosedOld, liff.ClosedNew))
+				}
+			}
+		}
+
+		// ยอดบิล แยกเก่า/ใหม่
+		if sr.oldSales > 0 || sr.newSales > 0 {
+			lines = append(lines, fmt.Sprintf("   💰 เก่า %s ฿ / ใหม่ %s ฿", formatMoney(float64(sr.oldSales)/100), formatMoney(float64(sr.newSales)/100)))
+		}
+		lines = append(lines, fmt.Sprintf("   💵 รวม %s ฿ (%.1f%%)", formatMoney(sales), item.ProfitPct))
 	}
 
 	// 🔸 กรณีพิเศษ
@@ -377,4 +455,18 @@ func (s *billServiceImpl) buildBillMessage(upload *models.BillUpload) map[string
 	}
 }
 
-// formatMoney อยู่ใน message_builder.go แล้ว — ใช้ร่วมกัน
+// loadCustomerCodes ดึงรหัสลูกค้าทั้งหมดจาก Customer Master → map[code]true
+func (s *billServiceImpl) loadCustomerCodes(ctx context.Context) map[string]bool {
+	m := make(map[string]bool)
+	if s.customerRepo == nil {
+		return m
+	}
+	customers, _, err := s.customerRepo.List(ctx, repositories.CustomerListFilter{Limit: 10000})
+	if err != nil {
+		return m
+	}
+	for _, c := range customers {
+		m[c.Code] = true
+	}
+	return m
+}

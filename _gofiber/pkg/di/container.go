@@ -121,7 +121,11 @@ func NewContainer(cfg *config.Config) *Container {
 	c.AdminContactHandler = handlers.NewAdminContactHandler(contactService)
 	customerService := serviceimpl.NewCustomerService(repos.customer)
 	c.AdminCustomerHandler = handlers.NewAdminCustomerHandler(customerService)
-	billService := serviceimpl.NewBillService(repos.billUpload, repos.salesRep, repos.appConfig, lineMessenger)
+
+	// Daily summary (ต้องสร้างก่อน BillService)
+	c.DailySummaryService = serviceimpl.NewDailySummaryService(c.DB, repos.appConfig, lineMessenger)
+
+	billService := serviceimpl.NewBillService(repos.billUpload, repos.salesRep, repos.customer, repos.appConfig, lineMessenger, c.DailySummaryService)
 	c.BillService = billService
 	c.BillUploadRepo = repos.billUpload
 	c.AdminBillHandler = handlers.NewAdminBillHandler(billService)
@@ -131,8 +135,6 @@ func NewContainer(cfg *config.Config) *Container {
 	c.LIFFCheckInHandler = handlers.NewLIFFCheckInHandler(checkInService)
 	c.AdminCheckInHandler = handlers.NewAdminCheckInHandler(checkInService)
 
-	// Daily summary
-	c.DailySummaryService = serviceimpl.NewDailySummaryService(c.DB, repos.appConfig, lineMessenger)
 	c.AppConfigRepo = repos.appConfig
 	c.StatusChecker = &middleware.StatusChecker{
 		SalesRepRepo: repos.salesRep,
