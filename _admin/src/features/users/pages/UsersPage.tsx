@@ -1,35 +1,21 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Shield, Eye, Building } from 'lucide-react'
+import { Plus, Shield, Eye, Building, KeyRound } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatThaiDate } from '@/lib/format-th'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
 import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
+  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '@/components/ui/select'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogClose,
-  DialogDescription,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription,
 } from '@/components/ui/dialog'
 import { useUsers, userKeys } from '../hooks'
 import { userService } from '../service'
@@ -38,6 +24,8 @@ export function UsersPage() {
   const queryClient = useQueryClient()
   const { data: users, isLoading } = useUsers()
   const [addOpen, setAddOpen] = useState(false)
+  const [pwUserId, setPwUserId] = useState<string | null>(null)
+  const [pwUserName, setPwUserName] = useState('')
 
   const toggleMutation = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
@@ -73,17 +61,18 @@ export function UsersPage() {
               <TableHead>อีเมล</TableHead>
               <TableHead>สิทธิ์</TableHead>
               <TableHead>สร้างเมื่อ</TableHead>
-              <TableHead className="text-center">สถานะ</TableHead>
+              <TableHead className="text-center">เปิดใช้งาน</TableHead>
+              <TableHead />
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">กำลังโหลด...</TableCell>
+                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">กำลังโหลด...</TableCell>
               </TableRow>
             ) : !users?.length ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-12 text-muted-foreground">ยังไม่มีผู้ใช้</TableCell>
+                <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">ยังไม่มีผู้ใช้</TableCell>
               </TableRow>
             ) : (
               users.map((user) => (
@@ -100,13 +89,21 @@ export function UsersPage() {
                     {formatThaiDate(user.createdAt)}
                   </TableCell>
                   <TableCell className="text-center">
+                    <Switch
+                      checked={user.isActive}
+                      onCheckedChange={(checked) => toggleMutation.mutate({ id: user.id, isActive: checked })}
+                      disabled={toggleMutation.isPending}
+                    />
+                  </TableCell>
+                  <TableCell>
                     <Button
                       variant="ghost"
                       size="xs"
-                      onClick={() => toggleMutation.mutate({ id: user.id, isActive: !user.isActive })}
-                      disabled={toggleMutation.isPending}
+                      className="text-xs gap-1"
+                      onClick={() => { setPwUserId(user.id); setPwUserName(user.displayName) }}
                     >
-                      {user.isActive ? 'ปิดใช้งาน' : 'เปิดใช้งาน'}
+                      <KeyRound className="size-3" />
+                      เปลี่ยนรหัส
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -117,6 +114,12 @@ export function UsersPage() {
       </div>
 
       <AddUserDialog open={addOpen} onOpenChange={setAddOpen} />
+      <ChangePasswordDialog
+        open={!!pwUserId}
+        onOpenChange={(v) => { if (!v) setPwUserId(null) }}
+        userId={pwUserId || ''}
+        userName={pwUserName}
+      />
     </div>
   )
 }
@@ -187,6 +190,54 @@ function AddUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
             disabled={!email || !password || !displayName || createMutation.isPending}
           >
             เพิ่มผู้ใช้
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function ChangePasswordDialog({ open, onOpenChange, userId, userName }: {
+  open: boolean; onOpenChange: (v: boolean) => void; userId: string; userName: string
+}) {
+  const [password, setPassword] = useState('')
+
+  const mutation = useMutation({
+    mutationFn: () => userService.update(userId, { password }),
+    onSuccess: () => {
+      toast.success('เปลี่ยนรหัสผ่านแล้ว')
+      onOpenChange(false)
+      setPassword('')
+    },
+    onError: () => toast.error('เปลี่ยนรหัสผ่านไม่สำเร็จ'),
+  })
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) setPassword('') }}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>เปลี่ยนรหัสผ่าน</DialogTitle>
+          <DialogDescription>{userName}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-1.5">
+          <Label>รหัสผ่านใหม่</Label>
+          <Input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="อย่างน้อย 6 ตัวอักษร"
+            onKeyDown={(e) => { if (e.key === 'Enter' && password.length >= 6) mutation.mutate() }}
+          />
+        </div>
+        <DialogFooter>
+          <DialogClose render={<Button variant="outline" />}>
+            ยกเลิก
+          </DialogClose>
+          <Button
+            onClick={() => mutation.mutate()}
+            disabled={password.length < 6 || mutation.isPending}
+          >
+            {mutation.isPending ? 'กำลังบันทึก...' : 'บันทึก'}
           </Button>
         </DialogFooter>
       </DialogContent>
