@@ -3,8 +3,6 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 
-@custom-variant dark (&:is(.dark *));
-
 /* LINE Seed Sans TH — self-hosted .woff2 */
 @font-face { font-family: "LINE Seed Sans TH"; src: url("/fonts/LINESeedSansTH_Rg.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "LINE Seed Sans TH"; src: url("/fonts/LINESeedSansTH_Bd.woff2") format("woff2"); font-weight: 700; font-display: swap; }
@@ -12,7 +10,7 @@
 
 @theme inline {
     --font-sans: "LINE Seed Sans TH", "Inter Variable", system-ui, sans-serif;
-    --font-heading: var(--font-sans);
+    --font-heading: "LINE Seed Sans TH", "Inter Variable", system-ui, sans-serif;
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);
@@ -33,26 +31,10 @@
     --color-input: var(--input);
     --color-ring: var(--ring);
 
-    /* status tokens */
+    /* status tokens — solid bg + white text */
     --color-success: var(--success);
-    --color-success-soft: var(--success-soft);
-    --color-success-ink: var(--success-ink);
-    --color-warning: var(--warning);
-    --color-warning-soft: var(--warning-soft);
-    --color-warning-ink: var(--warning-ink);
     --color-danger: var(--danger);
-    --color-danger-soft: var(--danger-soft);
-    --color-danger-ink: var(--danger-ink);
-
-    /* sidebar (shared tokens) */
-    --color-sidebar: var(--sidebar);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-ring: var(--sidebar-ring);
+    --color-divider: var(--divider);
 
     /* chart */
     --color-chart-1: var(--chart-1);
@@ -73,52 +55,36 @@
 :root {
     --radius: 0.625rem;
 
-    --background: #ffffff;
-    --foreground: #0a0a0a;
-    --card: #ffffff;
-    --card-foreground: #0a0a0a;
-    --popover: #ffffff;
-    --popover-foreground: #0a0a0a;
-    --primary: #0a0a0a;
-    --primary-foreground: #ffffff;
-    --secondary: #f5f5f5;
-    --secondary-foreground: #0a0a0a;
-    --muted: #f5f5f5;
+    --background: #EEF0F3;
+    --foreground: #0A0A0A;
+    --card: #FFFFFF;
+    --card-foreground: #0A0A0A;
+    --popover: #FFFFFF;
+    --popover-foreground: #0A0A0A;
+    --primary: #062152;
+    --primary-foreground: #FFFFFF;
+    --secondary: #FFFFFF;
+    --secondary-foreground: #0A0A0A;
+    --muted: #F2F3F5;
     --muted-foreground: #737373;
-    --accent: #f5f5f5;
-    --accent-foreground: #0a0a0a;
-    --destructive: #dc2626;
-    --border: #e5e5e5;
-    --input: #e5e5e5;
-    --ring: #0a0a0a;
+    --accent: #F2F3F5;
+    --accent-foreground: #0A0A0A;
+    --destructive: #B42318;
+    --border: #E5E5E5;
+    --input: #E5E5E5;
+    --ring: #062152;
 
     /* status */
-    --success: #16a34a;
-    --success-soft: #dcfce7;
-    --success-ink: #15803d;
-    --warning: #d97706;
-    --warning-soft: #fef3c7;
-    --warning-ink: #b45309;
-    --danger: #dc2626;
-    --danger-soft: #fee2e2;
-    --danger-ink: #b91c1c;
+    --success: #067647;
+    --danger: #B42318;
+    --divider: #F0F0F0;
 
     /* chart */
-    --chart-1: #0a0a0a;
+    --chart-1: #062152;
     --chart-2: #737373;
     --chart-3: #a3a3a3;
     --chart-4: #d4d4d4;
     --chart-5: #f5f5f5;
-
-    /* sidebar */
-    --sidebar: #fafafa;
-    --sidebar-foreground: #0a0a0a;
-    --sidebar-primary: #0a0a0a;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #f0f0f0;
-    --sidebar-accent-foreground: #0a0a0a;
-    --sidebar-border: #e5e5e5;
-    --sidebar-ring: #0a0a0a;
 }
 
 @layer base {
@@ -132,10 +98,14 @@
     html {
         @apply font-sans;
     }
+    h1, h2, h3, label, button, .font-heading {
+        font-family: var(--font-heading);
+    }
 }
 
 /* ตัวเลข / รหัสงาน / เบอร์ / วันที่ */
 .num {
     font-family: "Inter Variable", "LINE Seed Sans TH", sans-serif;
     font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
 }

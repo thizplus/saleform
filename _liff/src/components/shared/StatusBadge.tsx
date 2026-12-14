@@ -1,11 +1,4 @@
 import { Badge } from '@/components/ui/badge'
-import {
-  CircleCheck,
-  CircleX,
-  AlarmClock,
-  CalendarClock,
-  Ban,
-} from 'lucide-react'
 import { formatRelativeDay, getOverdueDays } from '@/lib/format-th'
 
 type SiteStatus = 'following' | 'won' | 'lost' | 'cancelled'
@@ -17,17 +10,14 @@ interface StatusBadgeProps {
   className?: string
 }
 
-const ICON_SIZE = 'size-3.5'
-
 /**
- * ป้ายสถานะใช้ทั้งระบบ — มีไอคอน + ข้อความเสมอ
+ * ป้ายสถานะ — พื้นเข้มตัวขาว, 6px radius, 22px height
  */
 export function StatusBadge({ status, nextFollowUpDate, className }: StatusBadgeProps) {
   // จบได้
   if (status === 'won') {
     return (
       <Badge variant="success" className={className}>
-        <CircleCheck className={ICON_SIZE} />
         จบได้
       </Badge>
     )
@@ -37,7 +27,6 @@ export function StatusBadge({ status, nextFollowUpDate, className }: StatusBadge
   if (status === 'lost') {
     return (
       <Badge variant="danger" className={className}>
-        <CircleX className={ICON_SIZE} />
         จบที่อื่น
       </Badge>
     )
@@ -47,7 +36,6 @@ export function StatusBadge({ status, nextFollowUpDate, className }: StatusBadge
   if (status === 'cancelled') {
     return (
       <Badge variant="neutral" className={className}>
-        <Ban className={ICON_SIZE} />
         ยกเลิก
       </Badge>
     )
@@ -61,8 +49,7 @@ export function StatusBadge({ status, nextFollowUpDate, className }: StatusBadge
     // เลยกำหนด
     if (overdue > 0) {
       return (
-        <Badge variant="warning" className={className}>
-          <AlarmClock className={ICON_SIZE} />
+        <Badge variant="danger" className={className}>
           เลย {overdue} วัน
         </Badge>
       )
@@ -72,26 +59,23 @@ export function StatusBadge({ status, nextFollowUpDate, className }: StatusBadge
     if (overdue === 0) {
       return (
         <Badge variant="today" className={className}>
-          <CalendarClock className={ICON_SIZE} />
-          ตามวันนี้
+          นัดวันนี้
         </Badge>
       )
     }
 
     // อนาคต
     return (
-      <Badge variant="neutral" className={className}>
-        <CalendarClock className={ICON_SIZE} />
-        {relative}
+      <Badge variant="info" className={className}>
+        กำลังติดตาม
       </Badge>
     )
   }
 
   // fallback: ตามต่อ (ไม่มีวันนัด)
   return (
-    <Badge variant="neutral" className={className}>
-      <CalendarClock className={ICON_SIZE} />
-      ตามต่อ
+    <Badge variant="info" className={className}>
+      กำลังติดตาม
     </Badge>
   )
 }
