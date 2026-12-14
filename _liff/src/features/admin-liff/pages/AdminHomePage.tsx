@@ -75,7 +75,7 @@ export function AdminHomePage() {
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
-              placeholder="ค้นหาชื่อ เบอร์ รหัสงาน"
+              placeholder="ค้นหาชื่อ เบอร์ รหัสงาน ชื่อเซลล์"
               value={search}
               onChange={(e) => handleSearch(e.target.value)}
               className="pl-8 h-9 text-sm"
