@@ -41,42 +41,42 @@ export function DuplicateDialog({
   return (
     <Drawer open={open} onOpenChange={(o) => { if (!o) onClose() }} showSwipeHandle>
       <DrawerContent>
-        {/* Header — compact */}
+        {/* Header */}
         <div className="px-4 pt-3 pb-2 flex items-start gap-2.5">
-          <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-warning-soft">
-            <AlertTriangle className="size-4 text-warning-ink" />
+          <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-primary">
+            <AlertTriangle className="size-4 text-white" />
           </span>
           <div>
-            <p className="text-base font-bold">พบงานที่อาจซ้ำ</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[17px] font-semibold">พบงานที่อาจซ้ำ</p>
+            <p className="text-[13px] text-muted-foreground">
               มี {matches.length} งานที่คล้ายกัน ต้องการดำเนินการอย่างไร?
             </p>
           </div>
         </div>
 
-        {/* Match list — compact cards */}
+        {/* Match list */}
         <div className="px-4 py-2 space-y-2 overflow-y-auto max-h-[50vh]">
           {matches.map((m) => (
-            <div key={m.siteCode} className="rounded-xl border p-3 space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="font-bold text-sm truncate">{m.customerName || 'ไม่มีชื่อ'}</p>
-                  <p className="text-xs text-muted-foreground">
-                    <span className="num">#{m.siteCode}</span>
-                    {m.phone && <> · <span className="num">{formatPhone(m.phone)}</span></>}
-                    {' · '}
-                    {m.reason === 'phone' ? 'เบอร์ซ้ำ' : m.reason === 'name' ? 'ชื่อคล้าย' : m.distanceM != null ? `ห่าง ${m.distanceM} ม.` : 'ตำแหน่งใกล้'}
-                    {' · '}{m.isMine ? 'งานของฉัน' : `งานของ${m.ownerName}`}
-                  </p>
+            <div key={m.siteCode} className="border-b border-divider pb-3 last:border-b-0 space-y-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground mb-0.5">
+                  <span className={m.isMine ? 'text-primary font-semibold' : ''}>{m.isMine ? 'งานของฉัน' : m.ownerName}</span>
                 </div>
+                <p className="font-semibold text-[15px] truncate">{m.customerName || 'ไม่มีชื่อ'}</p>
+                <p className="text-xs text-muted-foreground">
+                  <span className="num">#{m.siteCode}</span>
+                  {m.phone && <> · <span className="num">{formatPhone(m.phone)}</span></>}
+                  {' · '}
+                  {m.reason === 'phone' ? 'เบอร์ซ้ำ' : m.reason === 'name' ? 'ชื่อคล้าย' : m.distanceM != null ? `ห่าง ${m.distanceM} ม.` : 'ตำแหน่งใกล้'}
+                </p>
               </div>
 
               {m.isMine ? (
-                <Button size="sm" className="w-full" onClick={() => handleUpdateInstead(m)}>
+                <Button size="default" className="w-full" onClick={() => handleUpdateInstead(m)}>
                   อัปเดตงานนี้แทน
                 </Button>
               ) : (
-                <Button variant="outline" size="sm" className="w-full" onClick={() => navigate(`/sites/${m.siteCode}`)}>
+                <Button variant="outline" size="default" className="w-full" onClick={() => navigate(`/sites/${m.siteCode}`)}>
                   ดูงานของ {m.ownerName}
                 </Button>
               )}
@@ -85,9 +85,9 @@ export function DuplicateDialog({
         </div>
 
         <DrawerFooter className="pt-2">
-          <button type="button" onClick={onForceNew} className="w-full py-2 text-center text-sm font-bold underline underline-offset-4">
+          <Button variant="ghost" onClick={onForceNew} className="w-full">
             ไม่ใช่ — สร้างเป็นงานใหม่
-          </button>
+          </Button>
         </DrawerFooter>
       </DrawerContent>
     </Drawer>
