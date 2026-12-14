@@ -3,14 +3,15 @@ import { cn } from 'cn'
 
 interface HeroHeaderProps {
   children?: React.ReactNode
+  subtitle?: string
   className?: string
 }
 
 /** หัวกรมท่า + โลโก้ UP STEEL — ใช้ที่ 03, 06, 07, 16 */
-export function HeroHeader({ children, subtitle, className }: HeroHeaderProps & { subtitle?: string }) {
+export function HeroHeader({ children, subtitle, className }: HeroHeaderProps) {
   return (
     <div className={cn('bg-primary text-primary-foreground px-4 pb-4 pt-3', className)}>
-      <div className="flex items-center gap-2.5 mb-3">
+      <div className={cn('flex items-center gap-2.5', children && 'mb-3')}>
         <img
           src={logoSrc}
           alt="UP STEEL"
