@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"line-sales-api/domain/dto"
@@ -188,7 +189,9 @@ func (s *authServiceImpl) RegisterRep(ctx context.Context, repID string, req *dt
 }
 
 func (s *authServiceImpl) AdminLogin(ctx context.Context, req *dto.AdminLoginRequest) (*dto.AdminLoginResponse, error) {
-	user, err := s.adminRepo.GetByEmail(ctx, req.Email)
+	// Normalize email — ให้ตรงกับตอนสร้าง (lowercase)
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	user, err := s.adminRepo.GetByEmail(ctx, email)
 	if err != nil {
 		return nil, errors.New("invalid credentials")
 	}
