@@ -1,6 +1,9 @@
 package handlers
 
 import (
+	"regexp"
+	"strings"
+
 	"line-sales-api/domain/dto"
 	"line-sales-api/domain/models"
 	"line-sales-api/domain/repositories"
@@ -11,6 +14,8 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 )
+
+var emailRegex = regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
 
 type AdminUserHandler struct {
 	userRepo    repositories.AdminUserRepository
@@ -51,6 +56,18 @@ func (h *AdminUserHandler) CreateUser(c *fiber.Ctx) error {
 	var req dto.CreateAdminUserRequest
 	if err := c.BodyParser(&req); err != nil {
 		return utils.BadRequestResponse(c, "Invalid request body")
+	}
+
+	// Validate & normalize email
+	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	if !emailRegex.MatchString(req.Email) {
+		return utils.BadRequestResponse(c, "อีเมลไม่ถูกต้อง — ใช้ภาษาอังกฤษ ห้ามเว้นวรรค ห้ามอักขระพิเศษ")
+	}
+	if len(req.Password) < 6 {
+		return utils.BadRequestResponse(c, "รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร")
+	}
+	if strings.TrimSpace(req.DisplayName) == "" {
+		return utils.BadRequestResponse(c, "กรุณากรอกชื่อ")
 	}
 
 	// Check duplicate email
