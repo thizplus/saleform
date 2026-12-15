@@ -66,7 +66,7 @@ function LogTab({ date, setDate }: { date: string; setDate: (d: string) => void 
   const { data: reps } = useReps()
   const isToday = date === todayStr()
 
-  const activeReps = React.useMemo(() => (reps ?? []).filter((r) => r.status === 'active'), [reps])
+  const activeReps = React.useMemo(() => (reps ?? []).filter((r) => r.status === 'active' && r.role !== 'admin' && !r.isAdmin), [reps])
   const checkedRepIds = React.useMemo(() => new Set((rows ?? []).map((r) => r.repId)), [rows])
   const notChecked = React.useMemo(() => activeReps.filter((r) => !checkedRepIds.has(r.id)), [activeReps, checkedRepIds])
 
