@@ -194,20 +194,32 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="border rounded-lg p-3 text-center">
-          <div className="text-lg font-bold num">{fmt(bill.totalSales)}</div>
-          <div className="text-xs text-muted-foreground">ยอดขาย (฿)</div>
-        </div>
-        <div className="border rounded-lg p-3 text-center">
-          <div className="text-lg font-bold num">{bill.itemCount}</div>
-          <div className="text-xs text-muted-foreground">พนักงาน</div>
-        </div>
-        <div className="border rounded-lg p-3 text-center">
-          <div className="text-lg font-bold num">{bill.profitPct.toFixed(1)}%</div>
-          <div className="text-xs text-muted-foreground">%</div>
-        </div>
-      </div>
+      {(() => {
+        const totalCN = bill.items.reduce((s, i) => s + (i.creditNoteAmount || 0), 0)
+        const netSales = bill.totalSales - totalCN
+        return (
+          <div className={`grid gap-3 ${totalCN > 0 ? 'grid-cols-4' : 'grid-cols-3'}`}>
+            <div className="border rounded-lg p-3 text-center">
+              <div className="text-lg font-bold num">{fmt(bill.totalSales)}</div>
+              <div className="text-xs text-muted-foreground">ยอดขาย (฿)</div>
+            </div>
+            <div className="border rounded-lg p-3 text-center">
+              <div className="text-lg font-bold num">{bill.itemCount}</div>
+              <div className="text-xs text-muted-foreground">พนักงาน</div>
+            </div>
+            {totalCN > 0 && (
+              <div className="border rounded-lg p-3 text-center">
+                <div className="text-lg font-bold num">{fmt(netSales)}</div>
+                <div className="text-xs text-muted-foreground">ยอดสุทธิ (฿)</div>
+              </div>
+            )}
+            <div className="border rounded-lg p-3 text-center">
+              <div className="text-lg font-bold num">{bill.profitPct.toFixed(1)}%</div>
+              <div className="text-xs text-muted-foreground">%</div>
+            </div>
+          </div>
+        )
+      })()}
 
       {/* Items table */}
       <div className="border rounded-lg overflow-x-auto">
@@ -218,6 +230,7 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
               <TableHead className="text-right">ยอดขาย</TableHead>
               <TableHead className="text-right">บิล</TableHead>
               <TableHead className="text-right">ลดหนี้</TableHead>
+              <TableHead className="text-right">ยอดสุทธิ</TableHead>
               <TableHead className="text-right">%</TableHead>
               <TableHead className="w-10">Match</TableHead>
             </TableRow>
@@ -239,6 +252,7 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
                     </div>
                   ) : '-'}
                 </TableCell>
+                <TableCell className="text-right num font-medium">{fmt(item.salesAmount - (item.creditNoteAmount || 0))}</TableCell>
                 <TableCell className="text-right num">{item.profitPct.toFixed(1)}%</TableCell>
                 <TableCell className="text-center">
                   {item.matchedRepId ? (
@@ -261,6 +275,7 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
                   return cnt ? <div><span>{cnt}</span><div className="text-xs text-muted-foreground">{fmt(amt)}</div></div> : '-'
                 })()}
               </TableCell>
+              <TableCell className="text-right num">{fmt(bill.totalSales - bill.items.reduce((s, i) => s + (i.creditNoteAmount || 0), 0))}</TableCell>
               <TableCell className="text-right num">{bill.profitPct.toFixed(1)}%</TableCell>
               <TableCell />
             </TableRow>
