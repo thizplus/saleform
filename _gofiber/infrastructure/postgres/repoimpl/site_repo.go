@@ -80,9 +80,9 @@ func (r *siteRepository) List(ctx context.Context, filter repositories.SiteFilte
 	}
 	if filter.Search != "" {
 		search := "%" + filter.Search + "%"
-		db = db.Where(`customer_name ILIKE ? OR phone ILIKE ? OR site_code ILIKE ?
+		db = db.Where(`customer_name ILIKE ? OR phone ILIKE ?
 			OR owner_rep_id IN (SELECT id FROM sales_reps WHERE (nickname ILIKE ? OR display_name ILIKE ? OR employee_code ILIKE ?) AND deleted_at IS NULL)`,
-			search, search, search, search, search, search)
+			search, search, search, search, search)
 	}
 	if filter.RepRole != "" {
 		// JOIN sales_reps เพื่อ filter ตาม role
