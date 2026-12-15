@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { apiClient } from '@/lib/api-client'
 import { AUTH_ROUTES } from '@/constants/api-routes'
@@ -9,6 +10,7 @@ export function LoginPage() {
   const setAuth = useAuthStore((s) => s.setAuth)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPw, setShowPw] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -95,18 +97,28 @@ export function LoginPage() {
                 <label className="text-sm font-medium" htmlFor="password">รหัสผ่าน</label>
                 <span className="text-xs text-muted-foreground">ลืมรหัส? ติดต่อแอดมิน</span>
               </div>
-              <input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="w-full h-11 rounded-lg border border-input bg-background px-3 text-sm"
-                placeholder="อย่างน้อย 6 ตัวอักษร"
-              />
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPw ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  className="w-full h-11 rounded-lg border border-input bg-background px-3 pr-10 text-sm"
+                  placeholder="อย่างน้อย 6 ตัวอักษร"
+                />
+                <button type="button" onClick={() => setShowPw(!showPw)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
             </div>
 
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            {error && (
+              <div className="rounded-lg bg-destructive/10 border border-destructive/20 px-3 py-2.5 text-sm text-destructive font-medium">
+                {error}
+              </div>
+            )}
 
             <button
               type="submit"
