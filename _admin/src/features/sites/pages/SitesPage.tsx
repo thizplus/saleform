@@ -102,11 +102,14 @@ const columns = [
   }),
   columnHelper.accessor('stage', {
     header: 'ขั้นตอน',
-    cell: (info) => (
-      <span className="text-muted-foreground text-xs">
-        {info.getValue() || '-'}
-      </span>
-    ),
+    cell: (info) => {
+      const val = info.getValue()
+      return (
+        <span className="text-muted-foreground text-xs">
+          {val === 'new' ? 'ใหม่' : val || '-'}
+        </span>
+      )
+    },
     size: 80,
   }),
   columnHelper.accessor('status', {
@@ -312,6 +315,7 @@ export function SitesPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">ทุกขั้นตอน</SelectItem>
+                <SelectItem value="new">ใหม่ (ยังไม่ระบุ)</SelectItem>
                 {options.stages.map((s) => (
                   <SelectItem key={s} value={s}>{s}</SelectItem>
                 ))}

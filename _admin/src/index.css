@@ -3,15 +3,15 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 
-/* Noto Sans Thai (หัวข้อ ปุ่ม ป้าย หัวคอลัมน์) */
-@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap");
-/* Noto Sans Thai Looped (เนื้อหา คำอธิบาย ข้อความในตาราง) */
-@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+Thai+Looped:wght@400;500&display=swap");
+/* LINE Seed Sans TH — self-hosted .woff2 */
+@font-face { font-family: "LINE Seed Sans TH"; src: url("/fonts/LINESeedSansTH_Rg.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "LINE Seed Sans TH"; src: url("/fonts/LINESeedSansTH_Bd.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "LINE Seed Sans TH"; src: url("/fonts/LINESeedSansTH_He.woff2") format("woff2"); font-weight: 900; font-display: swap; }
 
 @theme inline {
-    --font-sans: "Noto Sans Thai Looped", "Noto Sans Thai", sans-serif;
-    --font-heading: "Noto Sans Thai", sans-serif;
-    --font-num: "Inter Variable", sans-serif;
+    --font-sans: "LINE Seed Sans TH", "Inter Variable", system-ui, sans-serif;
+    --font-heading: "LINE Seed Sans TH", "Inter Variable", system-ui, sans-serif;
+    --font-num: "Inter Variable", "LINE Seed Sans TH", sans-serif;
 
     --color-background: var(--background);
     --color-foreground: var(--foreground);
@@ -130,10 +130,8 @@
     html {
         @apply font-sans;
     }
-    /* หัวข้อ ปุ่ม ป้าย ใช้ Noto Sans Thai (ไม่มีหัว) */
-    h1, h2, h3, h4, h5, h6, button, [class*="font-bold"], [class*="font-semibold"], [class*="font-medium"],
-    th, label {
-        font-family: "Noto Sans Thai", "Noto Sans Thai Looped", sans-serif;
+    h1, h2, h3, h4, h5, h6, button, th, label {
+        font-family: var(--font-heading);
     }
 }
 
