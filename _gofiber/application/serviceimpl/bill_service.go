@@ -479,9 +479,9 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 	lines = append(lines, fmt.Sprintf("💰 รวม: %s ฿ (%.1f%%)%s", formatMoney(totalSales), upload.ProfitPct, billSuffix))
 	if totalCN > 0 {
 		lines = append(lines, fmt.Sprintf("📌 ลดหนี้รวม: %d รายการ (%s ฿)", totalCN, formatMoney(float64(totalCNAmt)/100)))
-		netSales := float64(upload.TotalSales-totalCNAmt) / 100
-		lines = append(lines, fmt.Sprintf("💵 ยอดสุทธิ: %s ฿", formatMoney(netSales)))
 	}
+	netSales := float64(upload.TotalSales-totalCNAmt) / 100
+	lines = append(lines, fmt.Sprintf("💵 ยอดสุทธิ: %s ฿", formatMoney(netSales)))
 
 	return map[string]any{
 		"type": "text",
