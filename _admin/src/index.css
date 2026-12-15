@@ -150,6 +150,6 @@
 
 /* ตัวเลข / รหัสงาน / เบอร์ / วันที่ */
 .num {
-    font-family: "Inter Variable", "Noto Sans Thai Looped", sans-serif;
+    font-family: "Inter Variable", "LINE Seed Sans TH", sans-serif;
     font-variant-numeric: tabular-nums;
 }
