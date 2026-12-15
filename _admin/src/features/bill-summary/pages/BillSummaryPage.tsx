@@ -132,22 +132,7 @@ export function BillSummaryPage() {
               <span className="flex items-center gap-1"><span className="size-2.5 rounded-full bg-green-500/30" /> ส่ง LINE แล้ว</span>
             </div>
           </div>
-
-          {/* Upload zone */}
-          <div className="border-2 border-dashed rounded-lg p-4 text-center space-y-2">
-            <input ref={fileRef} type="file" accept=".txt,.TXT" className="hidden" onChange={handleFileChange} />
-            <FileText className="size-8 mx-auto text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">อัปโหลดไฟล์ TXT จาก Express</p>
-            <Button
-              variant="outline"
-              onClick={() => fileRef.current?.click()}
-              disabled={uploadMutation.isPending}
-            >
-              {uploadMutation.isPending ? 'กำลังอัปโหลด...' : (
-                <><Upload className="size-4 mr-1.5" /> เลือกไฟล์</>
-              )}
-            </Button>
-          </div>
+          <input ref={fileRef} type="file" accept=".txt,.TXT" className="hidden" onChange={handleFileChange} />
         </div>
 
         {/* ขวา: รายละเอียด */}
