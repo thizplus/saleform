@@ -157,7 +157,7 @@ export function SiteDetailPage() {
                 <PopoverContent className="w-48 p-2">
                   <p className="text-xs font-medium mb-2">มอบงานให้</p>
                   <div className="space-y-1 max-h-48 overflow-y-auto">
-                    {reps.filter((r) => r.status === 'active' && r.id !== site.ownerId).map((r) => (
+                    {reps.filter((r) => r.status === 'active' && r.role !== 'admin' && !r.isAdmin && r.id !== site.ownerId).map((r) => (
                       <button
                         key={r.id}
                         className="w-full text-left text-sm px-2 py-1.5 rounded hover:bg-muted"

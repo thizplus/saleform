@@ -11,7 +11,7 @@ export function AreasPage() {
   const { data: areas, isLoading } = useByArea()
 
   const repItems = React.useMemo(
-    () => (reps ?? []).filter((r) => r.status === 'active').map((r) => ({ value: r.id, label: r.nickname })),
+    () => (reps ?? []).filter((r) => r.status === 'active' && r.role !== 'admin' && !r.isAdmin).map((r) => ({ value: r.id, label: r.nickname })),
     [reps],
   )
   const amphoeItems = React.useMemo(

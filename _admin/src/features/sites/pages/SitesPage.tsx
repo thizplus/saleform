@@ -449,7 +449,7 @@ export function SitesPage() {
               <SelectValue placeholder="เลือกเซลล์..." />
             </SelectTrigger>
             <SelectContent>
-              {reps?.filter((r) => r.status === 'active' && r.role !== 'surveyor').map((r) => (
+              {reps?.filter((r) => r.status === 'active' && r.role !== 'surveyor' && r.role !== 'admin' && !r.isAdmin).map((r) => (
                 <SelectItem key={r.id} value={r.id}>
                   {r.nickname || r.displayName}
                 </SelectItem>

@@ -27,7 +27,7 @@ export function DashboardPage() {
   const { data: lostData } = useLostReasons()
   const { data: feed } = useRecentActivity()
 
-  const repItems = React.useMemo(() => (reps ?? []).filter(r => r.status === 'active').map(r => ({ value: r.id, label: r.nickname })), [reps])
+  const repItems = React.useMemo(() => (reps ?? []).filter(r => r.status === 'active' && r.role !== 'admin' && !r.isAdmin).map(r => ({ value: r.id, label: r.nickname })), [reps])
   const amphoeItems = React.useMemo(() => [...new Set((areas ?? []).map(a => a.amphoe))], [areas])
   const sortedReps = React.useMemo(() => [...(repRows ?? [])].sort((a, b) => b.visits - a.visits).slice(0, 5), [repRows])
 

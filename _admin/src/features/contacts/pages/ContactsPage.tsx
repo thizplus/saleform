@@ -78,7 +78,7 @@ export function ContactsPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">ทุกเซลล์</SelectItem>
-            {(reps ?? []).filter((r) => r.status === 'active').map((r) => (
+            {(reps ?? []).filter((r) => r.status === 'active' && r.role !== 'admin' && !r.isAdmin).map((r) => (
               <SelectItem key={r.id} value={r.id}>{r.nickname || r.displayName}</SelectItem>
             ))}
           </SelectContent>
