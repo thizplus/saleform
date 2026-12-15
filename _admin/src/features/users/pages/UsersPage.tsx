@@ -136,10 +136,11 @@ function AddUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
     mutationFn: () => userService.create({ email, password, displayName, role }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: userKeys.all })
-      toast.success('เพิ่มผู้ใช้แล้ว')
+      toast.success(`เพิ่มผู้ใช้แล้ว — อีเมล: ${email} / รหัส: ${password}`, { duration: 10000 })
       onOpenChange(false)
       setEmail('')
       setPassword('')
+      setShowPw(false)
       setDisplayName('')
       setRole('viewer')
     },
@@ -212,9 +213,10 @@ function ChangePasswordDialog({ open, onOpenChange, userId, userName }: {
   const mutation = useMutation({
     mutationFn: () => userService.update(userId, { password }),
     onSuccess: () => {
-      toast.success('เปลี่ยนรหัสผ่านแล้ว')
+      toast.success(`เปลี่ยนรหัสผ่านแล้ว — รหัสใหม่: ${password}`, { duration: 10000 })
       onOpenChange(false)
       setPassword('')
+      setShowPw(false)
     },
     onError: () => toast.error('เปลี่ยนรหัสผ่านไม่สำเร็จ'),
   })
