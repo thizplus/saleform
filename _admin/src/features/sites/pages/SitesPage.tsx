@@ -156,6 +156,11 @@ export function SitesPage() {
   const { data: reps } = useReps()
   const { data: options } = useOptions()
 
+  // Filter out admin from rep list + lookup display name
+  const activeReps = (reps || []).filter((r) => r.status === 'active' && r.role !== 'admin')
+  const selectedRep = activeReps.find((r) => r.id === params.repId)
+  const repDisplayName = selectedRep ? (selectedRep.nickname || selectedRep.displayName) : 'เซลล์ทั้งหมด'
+
   // Bulk assign
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [assignOpen, setAssignOpen] = useState(false)
@@ -258,44 +263,46 @@ export function SitesPage() {
       )}
 
       {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-          <Input
-            placeholder="ค้นหา ชื่อ / เบอร์ / รหัส..."
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-            className="pl-8 h-9"
-          />
-        </div>
-        <Button variant="outline" size="sm" onClick={handleSearch}>
-          ค้นหา
-        </Button>
+      <div className="flex flex-wrap items-end gap-3">
+        <FilterField label="ค้นหา">
+          <div className="flex gap-1.5">
+            <div className="relative flex-1">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+              <Input
+                placeholder="ชื่อ / เบอร์ / รหัส..."
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                className="pl-8 h-9 w-56"
+              />
+            </div>
+            <Button variant="outline" size="sm" onClick={handleSearch} className="h-9">
+              ค้นหา
+            </Button>
+          </div>
+        </FilterField>
 
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] text-muted-foreground font-medium">เซลล์</span>
+        <FilterField label="เซลล์">
           <Select
             value={params.repId || 'all'}
             onValueChange={handleRepChange}
           >
             <SelectTrigger className="w-44 h-9">
-              <SelectValue placeholder="เซลล์ทั้งหมด" />
+              {repDisplayName}
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">เซลล์ทั้งหมด</SelectItem>
-              {reps?.filter((r) => r.status === 'active' && r.role !== 'admin').map((r) => (
+              {activeReps.map((r) => (
                 <SelectItem key={r.id} value={r.id}>
                   {r.nickname || r.displayName}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </FilterField>
 
         {options?.stages && options.stages.length > 0 && (
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[11px] text-muted-foreground font-medium">ขั้นตอน</span>
+          <FilterField label="ขั้นตอน">
             <Select
               value={params.stage || 'all'}
               onValueChange={handleStageChange}
@@ -310,11 +317,10 @@ export function SitesPage() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </FilterField>
         )}
 
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] text-muted-foreground font-medium">ประเภท</span>
+        <FilterField label="ประเภท">
           <Select
             value={params.repRole || 'all'}
             onValueChange={handleRepRoleChange}
@@ -328,7 +334,7 @@ export function SitesPage() {
               <SelectItem value="surveyor">สำรวจ</SelectItem>
             </SelectContent>
           </Select>
-        </div>
+        </FilterField>
 
         {isAdmin && selected.size > 0 && (
           <Button size="sm" onClick={() => setAssignOpen(true)} className="gap-1">
@@ -456,6 +462,16 @@ export function SitesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  )
+}
+
+/** Label + control wrapper for filter row */
+function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[11px] text-muted-foreground font-medium leading-none">{label}</span>
+      {children}
     </div>
   )
 }
