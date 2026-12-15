@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
+	"time"
 
 	"line-sales-api/domain/dto"
 	"line-sales-api/domain/models"
@@ -55,18 +57,22 @@ func (s *customerServiceImpl) ImportXLSX(ctx context.Context, reader io.Reader) 
 			name = strings.TrimSpace(row[1])
 		}
 
-		// สร้าง phones array จาก column C (primary) + D (secondary)
+		// สร้าง phones array จาก column C (primary) + D (split ด้วย /)
 		var phones []models.CustomerPhone
+
+		// Column C — เบอร์หลัก
 		if len(row) > 2 {
 			phone, phoneName := parsePhoneWithName(row[2])
 			if phone != "" {
 				phones = append(phones, models.CustomerPhone{Phone: phone, Name: phoneName, IsPrimary: true})
 			}
 		}
+
+		// Column D — เบอร์สำรอง (อาจมีหลายเบอร์ แยกด้วย /)
 		if len(row) > 3 {
-			phone2, phone2Name := parsePhoneWithName(row[3])
-			if phone2 != "" {
-				phones = append(phones, models.CustomerPhone{Phone: phone2, Name: phone2Name, IsPrimary: false})
+			secondaryPhones := parseMultiPhones(row[3])
+			for _, sp := range secondaryPhones {
+				phones = append(phones, models.CustomerPhone{Phone: sp.phone, Name: sp.name, IsPrimary: false})
 			}
 		}
 
@@ -76,18 +82,28 @@ func (s *customerServiceImpl) ImportXLSX(ctx context.Context, reader io.Reader) 
 		if len(row) > 4 {
 			repCode = strings.TrimSpace(row[4])
 		}
+
+		// Column F — วันที่เปิดบิลครั้งแรก (format dd.mm.yy พ.ศ.)
+		var firstSeenAt *time.Time
+		if len(row) > 5 {
+			if t := parseDotDate(row[5]); !t.IsZero() {
+				firstSeenAt = &t
+			}
+		}
+
 		note := ""
 		if len(row) > 6 {
 			note = strings.TrimSpace(row[6])
 		}
 
 		customers = append(customers, models.Customer{
-			BaseModel: models.BaseModel{ID: uuid.New()},
-			Code:      code,
-			Name:      name,
-			Phones:    string(phonesJSON),
-			RepCode:   repCode,
-			Note:      note,
+			BaseModel:   models.BaseModel{ID: uuid.New()},
+			Code:        code,
+			Name:        name,
+			Phones:      string(phonesJSON),
+			RepCode:     repCode,
+			FirstSeenAt: firstSeenAt,
+			Note:        note,
 		})
 	}
 
@@ -198,16 +214,20 @@ func (s *customerServiceImpl) Count(ctx context.Context) (int64, error) {
 	return s.customerRepo.Count(ctx)
 }
 
-// parsePhoneWithName แยก "0833826546(ช่างดาม)" → phone="0833826546", name="ช่างดาม"
+// ─── Phone Parsing ───
+
+// parsePhoneWithName แยก "0833826546(ช่างดาม)" → phone, name
 func parsePhoneWithName(raw string) (phone string, name string) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return "", ""
 	}
 	if idx := strings.Index(raw, "("); idx > 0 {
-		end := strings.Index(raw, ")")
+		end := strings.LastIndex(raw, ")")
 		if end > idx {
 			name = strings.TrimSpace(raw[idx+1 : end])
+			// handle (( typo
+			name = strings.TrimLeft(name, "(")
 		}
 		raw = raw[:idx]
 	}
@@ -218,4 +238,68 @@ func parsePhoneWithName(raw string) (phone string, name string) {
 		}
 	}
 	return b.String(), name
+}
+
+type phoneEntry struct {
+	phone string
+	name  string
+}
+
+// parseMultiPhones แยก "0644471143(ช่างประเสริฐ)/0993020704(ช่างจักร)" → หลายเบอร์
+func parseMultiPhones(raw string) []phoneEntry {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil
+	}
+
+	// split ด้วย /
+	parts := strings.Split(raw, "/")
+	var result []phoneEntry
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		phone, name := parsePhoneWithName(part)
+		if phone != "" {
+			result = append(result, phoneEntry{phone: phone, name: name})
+		}
+	}
+	return result
+}
+
+// ─── Date Parsing ───
+
+// parseDotDate แปลง "19.12.67" (dd.mm.yy พ.ศ.) → time.Time
+func parseDotDate(raw string) time.Time {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return time.Time{}
+	}
+
+	parts := strings.Split(raw, ".")
+	if len(parts) != 3 {
+		return time.Time{}
+	}
+
+	day, err1 := strconv.Atoi(strings.TrimSpace(parts[0]))
+	month, err2 := strconv.Atoi(strings.TrimSpace(parts[1]))
+	year, err3 := strconv.Atoi(strings.TrimSpace(parts[2]))
+
+	if err1 != nil || err2 != nil || err3 != nil {
+		return time.Time{}
+	}
+	if day < 1 || day > 31 || month < 1 || month > 12 {
+		return time.Time{}
+	}
+
+	// แปลง พ.ศ. 2 หลัก → ค.ศ.
+	if year < 100 {
+		year += 2500
+	}
+	if year > 2500 {
+		year -= 543
+	}
+
+	return time.Date(year, time.Month(month), day, 0, 0, 0, 0, time.UTC)
 }

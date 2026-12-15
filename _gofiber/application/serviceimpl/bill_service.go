@@ -320,8 +320,8 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 		liffMap[rs.RepID] = rs.Daily
 	}
 
-	// ดึง Customer Master สำหรับ matching ลูกค้าเก่า/ใหม่
-	customerMap := s.loadCustomerCodes(ctx)
+	// ดึง Customer Master สำหรับ matching ลูกค้าเก่า/ใหม่ (ใช้ firstSeenAt)
+	customerMap := s.loadCustomerMap(ctx, upload.BillDate)
 
 	var lines []string
 	lines = append(lines, fmt.Sprintf("📊 สรุปยอดบิลประจำวัน %d %s %02d", upload.BillDate.Day(), monthName, buddhistYear))
@@ -355,18 +355,17 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 			specialBills += item.BillCount
 			specialSales += item.SalesAmount
 		default:
-			// matching ลูกค้าเก่า/ใหม่ จาก CustomerCodes
+			// matching ลูกค้าเก่า/ใหม่ จาก CustomerCodes + firstSeenAt
 			rd := repData{item: item}
 			if item.CustomerCodes != "" && len(customerMap) > 0 {
 				codes := strings.Split(item.CustomerCodes, ",")
-				// ประมาณยอดต่อบิล (ยอดรวม / จำนวนบิล)
 				perBill := item.SalesAmount
 				if item.BillCount > 0 {
 					perBill = item.SalesAmount / int64(item.BillCount)
 				}
 				for _, code := range codes {
 					code = strings.TrimSpace(code)
-					if _, exists := customerMap[code]; exists {
+					if isOld, exists := customerMap[code]; exists && isOld {
 						rd.oldBills++
 						rd.oldSales += perBill
 					} else {
@@ -374,7 +373,6 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 						rd.newSales += perBill
 					}
 				}
-				// ปรับ rounding ให้ยอดรวมตรง
 				if rd.oldSales+rd.newSales != item.SalesAmount {
 					diff := item.SalesAmount - rd.oldSales - rd.newSales
 					if rd.newSales > 0 {
@@ -509,13 +507,23 @@ func (s *billServiceImpl) autoCreateCustomers(ctx context.Context, parsed *Parse
 	}
 }
 
-// loadCustomerCodes ดึงรหัสลูกค้าทั้งหมดจาก Customer Master → map[code]true
+// loadCustomerCodes ดึงรหัสลูกค้าทั้งหมด → map[code]true (backward compat)
 func (s *billServiceImpl) loadCustomerCodes(ctx context.Context) map[string]bool {
+	m := make(map[string]bool)
+	cm := s.loadCustomerMap(ctx, time.Time{})
+	for code := range cm {
+		m[code] = true
+	}
+	return m
+}
+
+// loadCustomerMap ดึงลูกค้าทั้งหมด → map[code]isOldCustomer
+// isOld = firstSeenAt มีค่า AND < billDate
+func (s *billServiceImpl) loadCustomerMap(ctx context.Context, billDate time.Time) map[string]bool {
 	m := make(map[string]bool)
 	if s.customerRepo == nil {
 		return m
 	}
-	// ดึงทั้งหมดทีละ batch เพื่อหลีก limit cap
 	offset := 0
 	batchSize := 100
 	for {
@@ -524,7 +532,14 @@ func (s *billServiceImpl) loadCustomerCodes(ctx context.Context) map[string]bool
 			break
 		}
 		for _, c := range customers {
-			m[c.Code] = true
+			isOld := false
+			if c.FirstSeenAt != nil && !billDate.IsZero() {
+				// ลูกค้าเก่า = firstSeenAt ก่อนวันบิล
+				isOld = c.FirstSeenAt.Before(billDate)
+			} else if c.FirstSeenAt != nil {
+				isOld = true // มี firstSeenAt = เก่า (fallback)
+			}
+			m[c.Code] = isOld
 		}
 		if len(customers) < batchSize {
 			break

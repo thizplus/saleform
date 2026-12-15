@@ -25,7 +25,7 @@ func (r *customerRepository) Upsert(ctx context.Context, customer *models.Custom
 	return postgres.GetDB(ctx, r.db).
 		Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "code"}},
-			DoUpdates: clause.AssignmentColumns([]string{"name", "phones", "rep_code", "note", "updated_at"}),
+			DoUpdates: clause.AssignmentColumns([]string{"name", "phones", "rep_code", "note", "first_seen_at", "updated_at"}),
 		}).
 		Create(customer).Error
 }
@@ -55,7 +55,7 @@ func (r *customerRepository) BulkUpsert(ctx context.Context, customers []models.
 
 		err := db.Clauses(clause.OnConflict{
 			Columns:   []clause.Column{{Name: "code"}},
-			DoUpdates: clause.AssignmentColumns([]string{"name", "phones", "rep_code", "note", "updated_at"}),
+			DoUpdates: clause.AssignmentColumns([]string{"name", "phones", "rep_code", "note", "first_seen_at", "updated_at"}),
 		}).Create(&batch).Error
 		if err != nil {
 			return created, updated, err
