@@ -273,53 +273,62 @@ export function SitesPage() {
           ค้นหา
         </Button>
 
-        <Select
-          value={params.repId || 'all'}
-          onValueChange={handleRepChange}
-        >
-          <SelectTrigger className="w-44 h-9">
-            <SelectValue placeholder="เซลล์ทั้งหมด" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">เซลล์ทั้งหมด</SelectItem>
-            {reps?.filter((r) => r.status === 'active').map((r) => (
-              <SelectItem key={r.id} value={r.id}>
-                {r.nickname || r.displayName}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        {options?.stages && options.stages.length > 0 && (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[11px] text-muted-foreground font-medium">เซลล์</span>
           <Select
-            value={params.stage || 'all'}
-            onValueChange={handleStageChange}
+            value={params.repId || 'all'}
+            onValueChange={handleRepChange}
           >
-            <SelectTrigger className="w-40 h-9">
-              <SelectValue placeholder="ทุกขั้นตอน" />
+            <SelectTrigger className="w-44 h-9">
+              <SelectValue placeholder="เซลล์ทั้งหมด" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">ทุกขั้นตอน</SelectItem>
-              {options.stages.map((s) => (
-                <SelectItem key={s} value={s}>{s}</SelectItem>
+              <SelectItem value="all">เซลล์ทั้งหมด</SelectItem>
+              {reps?.filter((r) => r.status === 'active' && r.role !== 'admin').map((r) => (
+                <SelectItem key={r.id} value={r.id}>
+                  {r.nickname || r.displayName}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>
+        </div>
+
+        {options?.stages && options.stages.length > 0 && (
+          <div className="flex flex-col gap-0.5">
+            <span className="text-[11px] text-muted-foreground font-medium">ขั้นตอน</span>
+            <Select
+              value={params.stage || 'all'}
+              onValueChange={handleStageChange}
+            >
+              <SelectTrigger className="w-40 h-9">
+                <SelectValue placeholder="ทุกขั้นตอน" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">ทุกขั้นตอน</SelectItem>
+                {options.stages.map((s) => (
+                  <SelectItem key={s} value={s}>{s}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         )}
 
-        <Select
-          value={params.repRole || 'all'}
-          onValueChange={handleRepRoleChange}
-        >
-          <SelectTrigger className="w-36 h-9">
-            <SelectValue placeholder="ทุก role" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">ทุก role</SelectItem>
-            <SelectItem value="sales">เซลล์</SelectItem>
-            <SelectItem value="surveyor">สำรวจ</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="flex flex-col gap-0.5">
+          <span className="text-[11px] text-muted-foreground font-medium">ประเภท</span>
+          <Select
+            value={params.repRole || 'all'}
+            onValueChange={handleRepRoleChange}
+          >
+            <SelectTrigger className="w-36 h-9">
+              <SelectValue placeholder="ทุกประเภท" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">ทุกประเภท</SelectItem>
+              <SelectItem value="sales">เซลล์</SelectItem>
+              <SelectItem value="surveyor">สำรวจ</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
         {isAdmin && selected.size > 0 && (
           <Button size="sm" onClick={() => setAssignOpen(true)} className="gap-1">
