@@ -160,7 +160,7 @@ export function SitesPage() {
   const { data: options } = useOptions()
 
   // Filter out admin from rep list + lookup display name
-  const activeReps = (reps || []).filter((r) => r.status === 'active' && r.role !== 'admin')
+  const activeReps = (reps || []).filter((r) => r.status === 'active' && r.role !== 'admin' && !r.isAdmin)
   const selectedRep = activeReps.find((r) => r.id === params.repId)
   const repDisplayName = selectedRep ? (selectedRep.nickname || selectedRep.displayName) : 'เซลล์ทั้งหมด'
 
