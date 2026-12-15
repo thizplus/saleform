@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Plus, Shield, Eye, Building, KeyRound } from 'lucide-react'
+import { Plus, Shield, Eye, EyeOff, Building, KeyRound } from 'lucide-react'
 import { toast } from 'sonner'
 import { formatThaiDate } from '@/lib/format-th'
 import { Button } from '@/components/ui/button'
@@ -128,6 +128,7 @@ function AddUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
   const queryClient = useQueryClient()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPw, setShowPw] = useState(false)
   const [displayName, setDisplayName] = useState('')
   const [role, setRole] = useState('viewer')
 
@@ -165,7 +166,12 @@ function AddUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           </div>
           <div className="space-y-1.5">
             <Label>รหัสผ่าน</Label>
-            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="อย่างน้อย 6 ตัวอักษร" />
+            <div className="relative">
+              <Input type={showPw ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="อย่างน้อย 6 ตัวอักษร" className="pr-10" />
+              <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </div>
           </div>
           <div className="space-y-1.5">
             <Label>สิทธิ์</Label>
@@ -201,6 +207,7 @@ function ChangePasswordDialog({ open, onOpenChange, userId, userName }: {
   open: boolean; onOpenChange: (v: boolean) => void; userId: string; userName: string
 }) {
   const [password, setPassword] = useState('')
+  const [showPw, setShowPw] = useState(false)
 
   const mutation = useMutation({
     mutationFn: () => userService.update(userId, { password }),
@@ -221,13 +228,19 @@ function ChangePasswordDialog({ open, onOpenChange, userId, userName }: {
         </DialogHeader>
         <div className="space-y-1.5">
           <Label>รหัสผ่านใหม่</Label>
-          <Input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="อย่างน้อย 6 ตัวอักษร"
-            onKeyDown={(e) => { if (e.key === 'Enter' && password.length >= 6) mutation.mutate() }}
-          />
+          <div className="relative">
+            <Input
+              type={showPw ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="อย่างน้อย 6 ตัวอักษร"
+              className="pr-10"
+              onKeyDown={(e) => { if (e.key === 'Enter' && password.length >= 6) mutation.mutate() }}
+            />
+            <button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+              {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            </button>
+          </div>
         </div>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" />}>
