@@ -398,13 +398,16 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 	}
 
 	// 👤 เซลล์ทีละคน
-	for _, sr := range salesReps {
+	for i, sr := range salesReps {
 		item := sr.item
 		name := item.RawName
 		sales := float64(item.SalesAmount) / 100
 		billText := ""
 		if item.BillCount > 0 {
 			billText = fmt.Sprintf(" — %d บิล", item.BillCount)
+		}
+		if i > 0 {
+			lines = append(lines, "─────────────")
 		}
 		lines = append(lines, fmt.Sprintf("👤 %s /%s%s", name, item.RawCode, billText))
 
