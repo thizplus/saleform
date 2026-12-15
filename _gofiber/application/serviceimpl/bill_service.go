@@ -97,17 +97,18 @@ func (s *billServiceImpl) Upload(ctx context.Context, reader io.Reader, fileName
 
 	for _, pi := range parsed.Items {
 		item := models.BillItem{
-			BaseModel:     models.BaseModel{ID: uuid.New()},
-			BillUploadID:  upload.ID,
-			RawName:       pi.FullName,
-			RawCode:       pi.RepCode,
-			Deposit:       pi.Deposit,
-			SalesAmount:   pi.Sales,
-			Cost:          pi.Cost,
-			Profit:        pi.Profit,
-			ProfitPct:     pi.ProfitPct,
-			BillCount:     pi.BillCount,
-			CustomerCodes: strings.Join(pi.CustomerCodes, ","),
+			BaseModel:       models.BaseModel{ID: uuid.New()},
+			BillUploadID:    upload.ID,
+			RawName:         pi.FullName,
+			RawCode:         pi.RepCode,
+			Deposit:         pi.Deposit,
+			SalesAmount:     pi.Sales,
+			Cost:            pi.Cost,
+			Profit:          pi.Profit,
+			ProfitPct:       pi.ProfitPct,
+			BillCount:       pi.BillCount,
+			CreditNoteCount: pi.CreditNoteCount,
+			CustomerCodes:   strings.Join(pi.CustomerCodes, ","),
 		}
 
 		// Match rep
@@ -133,17 +134,18 @@ func (s *billServiceImpl) Upload(ctx context.Context, reader io.Reader, fileName
 			matchedID = &s
 		}
 		itemResponses = append(itemResponses, dto.BillItemResponse{
-			ID:           item.ID.String(),
-			RawName:      pi.FullName,
-			RawCode:      pi.RepCode,
-			MatchedRepID: matchedID,
-			RepNickname:  repNickname,
-			Deposit:      float64(pi.Deposit) / 100,
-			SalesAmount:  float64(pi.Sales) / 100,
-			Cost:         float64(pi.Cost) / 100,
-			Profit:       float64(pi.Profit) / 100,
-			ProfitPct:    pi.ProfitPct,
-			BillCount:    pi.BillCount,
+			ID:              item.ID.String(),
+			RawName:         pi.FullName,
+			RawCode:         pi.RepCode,
+			MatchedRepID:    matchedID,
+			RepNickname:     repNickname,
+			Deposit:         float64(pi.Deposit) / 100,
+			SalesAmount:     float64(pi.Sales) / 100,
+			Cost:            float64(pi.Cost) / 100,
+			Profit:          float64(pi.Profit) / 100,
+			ProfitPct:       pi.ProfitPct,
+			BillCount:       pi.BillCount,
+			CreditNoteCount: pi.CreditNoteCount,
 		})
 	}
 
@@ -201,17 +203,18 @@ func (s *billServiceImpl) GetByID(ctx context.Context, id uuid.UUID) (*dto.BillU
 			}
 		}
 		items = append(items, dto.BillItemResponse{
-			ID:           item.ID.String(),
-			RawName:      item.RawName,
-			RawCode:      item.RawCode,
-			MatchedRepID: matchedID,
-			RepNickname:  repNickname,
-			Deposit:      float64(item.Deposit) / 100,
-			SalesAmount:  float64(item.SalesAmount) / 100,
-			Cost:         float64(item.Cost) / 100,
-			Profit:       float64(item.Profit) / 100,
-			ProfitPct:    item.ProfitPct,
-			BillCount:    item.BillCount,
+			ID:              item.ID.String(),
+			RawName:         item.RawName,
+			RawCode:         item.RawCode,
+			MatchedRepID:    matchedID,
+			RepNickname:     repNickname,
+			Deposit:         float64(item.Deposit) / 100,
+			SalesAmount:     float64(item.SalesAmount) / 100,
+			Cost:            float64(item.Cost) / 100,
+			Profit:          float64(item.Profit) / 100,
+			ProfitPct:       item.ProfitPct,
+			BillCount:       item.BillCount,
+			CreditNoteCount: item.CreditNoteCount,
 		})
 	}
 
@@ -329,8 +332,10 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 
 	// แยกกลุ่มตามรหัสขึ้นต้น
 	var storeBills, specialBills int
+	var storeCN, specialCN int // credit notes
 	var storeSales, specialSales int64
 	totalBills := 0
+	totalCN := 0
 
 	type repData struct {
 		item     models.BillItem
@@ -343,6 +348,7 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 
 	for _, item := range upload.Items {
 		totalBills += item.BillCount
+		totalCN += item.CreditNoteCount
 		prefix := ""
 		if len(item.RawCode) > 0 {
 			prefix = string(item.RawCode[0])
@@ -350,9 +356,11 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 		switch prefix {
 		case "1":
 			storeBills += item.BillCount
+			storeCN += item.CreditNoteCount
 			storeSales += item.SalesAmount
 		case "3":
 			specialBills += item.BillCount
+			specialCN += item.CreditNoteCount
 			specialSales += item.SalesAmount
 		default:
 			// matching ลูกค้าเก่า/ใหม่ จาก CustomerCodes + firstSeenAt
@@ -392,6 +400,9 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 		if storeBills > 0 {
 			billText = fmt.Sprintf(" — %d บิล", storeBills)
 		}
+		if storeCN > 0 {
+			billText += fmt.Sprintf(" / ลดหนี้ %d", storeCN)
+		}
 		lines = append(lines, fmt.Sprintf("🏪 ยอดหน้าร้าน%s", billText))
 		lines = append(lines, fmt.Sprintf("   💰 ยอด %s ฿", formatMoney(float64(storeSales)/100)))
 		lines = append(lines, "")
@@ -405,6 +416,9 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 		billText := ""
 		if item.BillCount > 0 {
 			billText = fmt.Sprintf(" — %d บิล", item.BillCount)
+		}
+		if item.CreditNoteCount > 0 {
+			billText += fmt.Sprintf(" / ลดหนี้ %d", item.CreditNoteCount)
 		}
 		if i > 0 {
 			lines = append(lines, "─────────────")
@@ -439,6 +453,9 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 		if specialBills > 0 {
 			billText = fmt.Sprintf(" — %d บิล", specialBills)
 		}
+		if specialCN > 0 {
+			billText += fmt.Sprintf(" / ลดหนี้ %d", specialCN)
+		}
 		lines = append(lines, fmt.Sprintf("🔸 กรณีพิเศษ%s", billText))
 		lines = append(lines, fmt.Sprintf("   💰 ยอด %s ฿", formatMoney(float64(specialSales)/100)))
 	}
@@ -450,6 +467,9 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 	billSuffix := ""
 	if totalBills > 0 {
 		billSuffix = fmt.Sprintf(" | %d บิล", totalBills)
+	}
+	if totalCN > 0 {
+		billSuffix += fmt.Sprintf(" / ลดหนี้ %d", totalCN)
 	}
 	lines = append(lines, fmt.Sprintf("💰 รวม: %s ฿ (%.1f%%)%s", formatMoney(totalSales), upload.ProfitPct, billSuffix))
 

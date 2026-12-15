@@ -35,6 +35,7 @@ type BillItem struct {
 	Cost          int64      // ต้นทุน (satang)
 	Profit        int64      // กำไร (satang)
 	ProfitPct     float64    // %กำไร
-	BillCount     int        // จำนวนบิล (IV lines)
-	CustomerCodes string     // รหัสลูกค้า comma-separated
+	BillCount       int        // จำนวนบิล (IV/I7 lines)
+	CreditNoteCount int        // จำนวนลดหนี้ (SR/S7 lines)
+	CustomerCodes   string     // รหัสลูกค้า comma-separated
 }

@@ -217,6 +217,7 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
               <TableHead>พนักงาน</TableHead>
               <TableHead className="text-right">ยอดขาย</TableHead>
               <TableHead className="text-right">บิล</TableHead>
+              <TableHead className="text-right">ลดหนี้</TableHead>
               <TableHead className="text-right">%</TableHead>
               <TableHead className="w-10">Match</TableHead>
             </TableRow>
@@ -230,6 +231,7 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
                 </TableCell>
                 <TableCell className="text-right num font-medium">{fmt(item.salesAmount)}</TableCell>
                 <TableCell className="text-right num">{item.billCount || '-'}</TableCell>
+                <TableCell className="text-right num">{item.creditNoteCount || '-'}</TableCell>
                 <TableCell className="text-right num">{item.profitPct.toFixed(1)}%</TableCell>
                 <TableCell className="text-center">
                   {item.matchedRepId ? (
@@ -245,6 +247,7 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
               <TableCell>รวม ({bill.itemCount} คน)</TableCell>
               <TableCell className="text-right num">{fmt(bill.totalSales)}</TableCell>
               <TableCell className="text-right num">{bill.items.reduce((s, i) => s + (i.billCount || 0), 0) || '-'}</TableCell>
+              <TableCell className="text-right num">{bill.items.reduce((s, i) => s + (i.creditNoteCount || 0), 0) || '-'}</TableCell>
               <TableCell className="text-right num">{bill.profitPct.toFixed(1)}%</TableCell>
               <TableCell />
             </TableRow>

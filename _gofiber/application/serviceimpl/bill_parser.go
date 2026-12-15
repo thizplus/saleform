@@ -35,8 +35,9 @@ type ParsedBillItem struct {
 	Cost          int64    // ต้นทุน (satang)
 	Profit        int64    // กำไร (satang)
 	ProfitPct     float64  // %กำไร
-	BillCount     int      // จำนวนบิล (IV lines)
-	CustomerCodes []string // รหัสลูกค้าจากแต่ละบิล — ทุก code อยู่ในสังกัด RepCode
+	BillCount       int      // จำนวนบิล (IV/I7 lines)
+	CreditNoteCount int      // จำนวนลดหนี้ (SR/S7 lines)
+	CustomerCodes   []string // รหัสลูกค้าจากแต่ละบิล — ทุก code อยู่ในสังกัด RepCode
 }
 
 var (
@@ -50,6 +51,8 @@ var (
 	repTotalRe = regexp.MustCompile(`^\s*รวม\s+.+?/(\d+)\s+`)
 	// "  IV6911168    17/11/69 ส229 ..."  — invoice line (IV=ธรรมดา, I7=ใบกำกับภาษี)
 	invoiceRe = regexp.MustCompile(`^\s*((?:IV|I7)\d+)\s+\d{1,2}/\d{1,2}/\d{2,4}\s+([ก-ฮa-zA-Z]\S*)\s+`)
+	// "  SR6911009    17/11/69 ส001 ..."  — credit note (SR=ธรรมดา, S7=ใบกำกับภาษี)
+	creditNoteRe = regexp.MustCompile(`^\s*((?:SR|S7)\d+)\s+\d{1,2}/\d{1,2}/\d{2,4}\s+([ก-ฮa-zA-Z]\S*)\s+`)
 	// ดึงชื่อเล่นจากวงเล็บ
 	nicknameRe = regexp.MustCompile(`\(([^)]+)\)`)
 	// แถวรวมทั้งสิ้น
@@ -109,12 +112,20 @@ func ParseBillTXT(reader io.Reader) (*ParsedBill, error) {
 			continue
 		}
 
-		// Invoice line (IV...) — นับบิล + ดึงรหัสลูกค้า
+		// Invoice line (IV/I7) — นับบิล + ดึงรหัสลูกค้า
 		if curRep != nil {
 			if m := invoiceRe.FindStringSubmatch(line); m != nil {
 				curRep.BillCount++
 				custCode := m[2]
 				curRep.CustomerCodes = append(curRep.CustomerCodes, custCode)
+				continue
+			}
+		}
+
+		// Credit note line (SR/S7) — นับลดหนี้
+		if curRep != nil {
+			if m := creditNoteRe.FindStringSubmatch(line); m != nil {
+				curRep.CreditNoteCount++
 				continue
 			}
 		}
