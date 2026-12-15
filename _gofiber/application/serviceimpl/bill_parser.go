@@ -35,9 +35,10 @@ type ParsedBillItem struct {
 	Cost          int64    // ต้นทุน (satang)
 	Profit        int64    // กำไร (satang)
 	ProfitPct     float64  // %กำไร
-	BillCount       int      // จำนวนบิล (IV/I7 lines)
-	CreditNoteCount int      // จำนวนลดหนี้ (SR/S7 lines)
-	CustomerCodes   []string // รหัสลูกค้าจากแต่ละบิล — ทุก code อยู่ในสังกัด RepCode
+	BillCount         int      // จำนวนบิล (IV/I7 lines)
+	CreditNoteCount   int      // จำนวนลดหนี้ (SR/S7 lines)
+	CreditNoteAmount  int64    // ยอดลดหนี้รวม (satang)
+	CustomerCodes     []string // รหัสลูกค้าจากแต่ละบิล — ทุก code อยู่ในสังกัด RepCode
 }
 
 var (
@@ -122,10 +123,15 @@ func ParseBillTXT(reader io.Reader) (*ParsedBill, error) {
 			}
 		}
 
-		// Credit note line (SR/S7) — นับลดหนี้
+		// Credit note line (SR/S7) — นับลดหนี้ + ดึงยอดเงิน
 		if curRep != nil {
-			if m := creditNoteRe.FindStringSubmatch(line); m != nil {
+			if creditNoteRe.MatchString(line) {
 				curRep.CreditNoteCount++
+				// ยอดเสนอ* อยู่ตำแหน่ง [-4] จากท้าย (เหมือน IV)
+				nums := parseNumbers(line)
+				if len(nums) >= 4 {
+					curRep.CreditNoteAmount += toSatang(nums[len(nums)-4])
+				}
 				continue
 			}
 		}

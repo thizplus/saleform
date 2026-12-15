@@ -14,6 +14,7 @@ export interface BillItemResponse {
   profitPct: number
   billCount: number
   creditNoteCount: number
+  creditNoteAmount: number
 }
 
 export interface BillUploadResponse {

@@ -231,7 +231,14 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
                 </TableCell>
                 <TableCell className="text-right num font-medium">{fmt(item.salesAmount)}</TableCell>
                 <TableCell className="text-right num">{item.billCount || '-'}</TableCell>
-                <TableCell className="text-right num">{item.creditNoteCount || '-'}</TableCell>
+                <TableCell className="text-right num">
+                  {item.creditNoteCount ? (
+                    <div>
+                      <span>{item.creditNoteCount}</span>
+                      <div className="text-xs text-muted-foreground">{fmt(item.creditNoteAmount)}</div>
+                    </div>
+                  ) : '-'}
+                </TableCell>
                 <TableCell className="text-right num">{item.profitPct.toFixed(1)}%</TableCell>
                 <TableCell className="text-center">
                   {item.matchedRepId ? (
@@ -247,7 +254,13 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
               <TableCell>รวม ({bill.itemCount} คน)</TableCell>
               <TableCell className="text-right num">{fmt(bill.totalSales)}</TableCell>
               <TableCell className="text-right num">{bill.items.reduce((s, i) => s + (i.billCount || 0), 0) || '-'}</TableCell>
-              <TableCell className="text-right num">{bill.items.reduce((s, i) => s + (i.creditNoteCount || 0), 0) || '-'}</TableCell>
+              <TableCell className="text-right num">
+                {(() => {
+                  const cnt = bill.items.reduce((s, i) => s + (i.creditNoteCount || 0), 0)
+                  const amt = bill.items.reduce((s, i) => s + (i.creditNoteAmount || 0), 0)
+                  return cnt ? <div><span>{cnt}</span><div className="text-xs text-muted-foreground">{fmt(amt)}</div></div> : '-'
+                })()}
+              </TableCell>
               <TableCell className="text-right num">{bill.profitPct.toFixed(1)}%</TableCell>
               <TableCell />
             </TableRow>

@@ -13,8 +13,9 @@ type BillItemResponse struct {
 	Cost         float64 `json:"cost"`          // บาท
 	Profit       float64 `json:"profit"`        // บาท
 	ProfitPct    float64 `json:"profitPct"`
-	BillCount       int     `json:"billCount"`
-	CreditNoteCount int     `json:"creditNoteCount"`
+	BillCount        int     `json:"billCount"`
+	CreditNoteCount  int     `json:"creditNoteCount"`
+	CreditNoteAmount float64 `json:"creditNoteAmount"` // บาท
 }
 
 type BillUploadResponse struct {
