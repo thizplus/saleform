@@ -48,8 +48,8 @@ var (
 	repHeaderRe = regexp.MustCompile(`พนักงานขาย\s*:\s*(.+?)\s*/(\d+)`)
 	// "  รวม กฤติมา (ฝน) /211 ... ตัวเลข..."
 	repTotalRe = regexp.MustCompile(`^\s*รวม\s+.+?/(\d+)\s+`)
-	// "  IV6911168    17/11/69 ส229 ..."  — invoice line
-	invoiceRe = regexp.MustCompile(`^\s*(IV\d+)\s+\d{1,2}/\d{1,2}/\d{2,4}\s+([ก-ฮa-zA-Z]\S*)\s+`)
+	// "  IV6911168    17/11/69 ส229 ..."  — invoice line (IV=ธรรมดา, I7=ใบกำกับภาษี)
+	invoiceRe = regexp.MustCompile(`^\s*((?:IV|I7)\d+)\s+\d{1,2}/\d{1,2}/\d{2,4}\s+([ก-ฮa-zA-Z]\S*)\s+`)
 	// ดึงชื่อเล่นจากวงเล็บ
 	nicknameRe = regexp.MustCompile(`\(([^)]+)\)`)
 	// แถวรวมทั้งสิ้น
