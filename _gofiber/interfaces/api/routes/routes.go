@@ -94,11 +94,10 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	analytics.Get("/recent-activity", h.AdminAnalytics.RecentActivity)
 
 	// Users (admin only)
-	adminOnly := admin.Group("", middleware.AdminOnlyMiddleware())
-	adminOnly.Get("/users", h.AdminUser.ListUsers)
-	adminOnly.Post("/users", h.AdminUser.CreateUser)
-	adminOnly.Patch("/users/:id", h.AdminUser.UpdateUser)
-	adminOnly.Get("/users/pending-line", h.AdminUser.ListPendingLineUsers)
+	admin.Get("/users", middleware.AdminOnlyMiddleware(), h.AdminUser.ListUsers)
+	admin.Post("/users", middleware.AdminOnlyMiddleware(), h.AdminUser.CreateUser)
+	admin.Patch("/users/:id", middleware.AdminOnlyMiddleware(), h.AdminUser.UpdateUser)
+	admin.Get("/users/pending-line", middleware.AdminOnlyMiddleware(), h.AdminUser.ListPendingLineUsers)
 
 	// Contacts
 	admin.Get("/contacts", h.AdminContact.ListContacts)
