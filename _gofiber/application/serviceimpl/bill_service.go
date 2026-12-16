@@ -161,6 +161,9 @@ func (s *billServiceImpl) Upload(ctx context.Context, reader io.Reader, fileName
 
 	logger.InfoContext(ctx, "Bill uploaded", "date", billDate, "items", len(items))
 
+	// แจ้ง LINE group ว่ามีการอัพโหลดบิล
+	s.notifyBillUploaded(ctx, fileName, billDate)
+
 	return &dto.BillUploadResponse{
 		ID:          upload.ID.String(),
 		BillDate:    billDate.Format("2006-01-02"),
@@ -580,4 +583,40 @@ func (s *billServiceImpl) loadCustomerMap(ctx context.Context, billDate time.Tim
 		offset += batchSize
 	}
 	return m
+}
+
+// notifyBillUploaded ส่งข้อความแจ้ง LINE group เมื่ออัพโหลดบิลสำเร็จ
+func (s *billServiceImpl) notifyBillUploaded(ctx context.Context, fileName string, billDate time.Time) {
+	if s.lineMessenger == nil {
+		return
+	}
+
+	// ดึง group IDs จาก config
+	appConfig, _ := s.configRepo.Get(ctx, "daily_summary_config")
+	var groupIDs []string
+	if appConfig != nil {
+		var config DailySummaryConfig
+		if err := json.Unmarshal([]byte(appConfig.Value), &config); err == nil {
+			groupIDs = config.ResolvedGroupIDs()
+		}
+	}
+	if len(groupIDs) == 0 {
+		return
+	}
+
+	// format วันที่เป็นไทย
+	thaiMonths := []string{"", "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."}
+	buddhistYear := (billDate.Year() + 543) % 100
+	dateStr := fmt.Sprintf("%d %s %02d", billDate.Day(), thaiMonths[int(billDate.Month())], buddhistYear)
+
+	msg := map[string]any{
+		"type": "text",
+		"text": fmt.Sprintf("📋 อัพโหลดบิลประจำวันเรียบร้อยแล้ว\n📁 ไฟล์: %s\n📅 ประจำวันที่ %s", fileName, dateStr),
+	}
+
+	for _, gid := range groupIDs {
+		if err := s.lineMessenger.PushMessage(ctx, gid, msg); err != nil {
+			logger.WarnContext(ctx, "Failed to notify bill upload", "group_id", gid, "error", err)
+		}
+	}
 }
