@@ -58,6 +58,32 @@ func (r *billUploadRepository) UpdateSentAt(ctx context.Context, id uuid.UUID, s
 	return postgres.GetDB(ctx, r.db).Model(&models.BillUpload{}).Where("id = ?", id).Update("sent_at", sentAt).Error
 }
 
+func (r *billUploadRepository) GetMTDSalesByRep(ctx context.Context, billDate time.Time) (map[string]int64, error) {
+	monthStart := time.Date(billDate.Year(), billDate.Month(), 1, 0, 0, 0, 0, time.UTC)
+
+	type result struct {
+		RawCode     string
+		TotalSales  int64
+	}
+	var results []result
+	err := postgres.GetDB(ctx, r.db).
+		Table("bill_items").
+		Select("bill_items.raw_code, SUM(bill_items.sales_amount) as total_sales").
+		Joins("JOIN bill_uploads ON bill_uploads.id = bill_items.bill_upload_id").
+		Where("bill_uploads.bill_date >= ? AND bill_uploads.bill_date <= ?", monthStart, billDate).
+		Group("bill_items.raw_code").
+		Scan(&results).Error
+	if err != nil {
+		return nil, err
+	}
+
+	m := make(map[string]int64, len(results))
+	for _, r := range results {
+		m[r.RawCode] = r.TotalSales
+	}
+	return m, nil
+}
+
 func (r *billUploadRepository) GetUnsent(ctx context.Context, date time.Time) (*models.BillUpload, error) {
 	var upload models.BillUpload
 	err := postgres.GetDB(ctx, r.db).Preload("Items").

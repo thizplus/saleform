@@ -17,4 +17,6 @@ type BillUploadRepository interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 	UpdateSentAt(ctx context.Context, id uuid.UUID, sentAt time.Time) error
 	GetUnsent(ctx context.Context, date time.Time) (*models.BillUpload, error)
+	// GetMTDSalesByRep ยอดขายสะสมเดือน group by raw_code (วันที่ 1 ถึง billDate)
+	GetMTDSalesByRep(ctx context.Context, billDate time.Time) (map[string]int64, error)
 }

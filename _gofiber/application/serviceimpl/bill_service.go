@@ -332,6 +332,9 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 	// ดึง Customer Master สำหรับ matching ลูกค้าเก่า/ใหม่ (ใช้ firstSeenAt)
 	customerMap := s.loadCustomerMap(ctx, upload.BillDate)
 
+	// ดึงยอดสะสมเดือน (MTD) per rep code
+	mtdMap, _ := s.billRepo.GetMTDSalesByRep(ctx, upload.BillDate)
+
 	var lines []string
 	lines = append(lines, fmt.Sprintf("📊 สรุปยอดบิลประจำวัน %d %s %02d", upload.BillDate.Day(), monthName, buddhistYear))
 	lines = append(lines, "")
@@ -422,21 +425,39 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 	// 👤 เซลล์ทีละคน
 	for i, sr := range salesReps {
 		item := sr.item
-		name := item.RawName
 		sales := float64(item.SalesAmount) / 100
+
+		// หัว: ชื่อ /รหัส — X บิล (เก่า X / ใหม่ X)
 		billText := ""
 		if item.BillCount > 0 {
-			billText = fmt.Sprintf(" — %d บิล", item.BillCount)
+			if sr.oldBills > 0 || sr.newBills > 0 {
+				billText = fmt.Sprintf(" — %d บิล (เก่า %d / ใหม่ %d)", item.BillCount, sr.oldBills, sr.newBills)
+			} else {
+				billText = fmt.Sprintf(" — %d บิล", item.BillCount)
+			}
 		}
 		if i > 0 {
 			lines = append(lines, "─────────────")
 		}
-		lines = append(lines, fmt.Sprintf("👤 %s /%s%s", name, item.RawCode, billText))
+		lines = append(lines, fmt.Sprintf("👤 %s /%s%s", item.RawName, item.RawCode, billText))
+
+		// ลดหนี้ (ถ้ามี)
 		if item.CreditNoteCount > 0 {
 			lines = append(lines, fmt.Sprintf("   📌 ลดหนี้ %d รายการ (%s ฿)", item.CreditNoteCount, formatMoney(float64(item.CreditNoteAmount)/100)))
 		}
 
-		// ข้อมูล LIFF (วิ่งงาน, โทร, จบงาน)
+		// ยอดบิล แยกเก่า/ใหม่
+		if sr.oldSales > 0 || sr.newSales > 0 {
+			lines = append(lines, fmt.Sprintf("   💰 เก่า %s ฿ / ใหม่ %s ฿", formatMoney(float64(sr.oldSales)/100), formatMoney(float64(sr.newSales)/100)))
+		}
+		lines = append(lines, fmt.Sprintf("   💵 รวม %s ฿ (%.1f%%)", formatMoney(sales), item.ProfitPct))
+
+		// ยอดสะสมเดือน (MTD)
+		if mtdSales, ok := mtdMap[item.RawCode]; ok && mtdSales > 0 {
+			lines = append(lines, fmt.Sprintf("   📆 รวมเดือน %s ฿", formatMoney(float64(mtdSales)/100)))
+		}
+
+		// ข้อมูล LIFF (วิ่งงาน, โทร, จบงาน) — ย้ายมาล่างสุด
 		if item.MatchedRepID != nil {
 			if liff, ok := liffMap[*item.MatchedRepID]; ok && (liff.TotalVisits > 0 || liff.CallCount > 0) {
 				lines = append(lines, fmt.Sprintf("   📋 วิ่ง %d งาน (ใหม่ %d / เก่า %d)", liff.TotalVisits, liff.NewJobs, liff.FollowUps))
@@ -449,12 +470,6 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 				}
 			}
 		}
-
-		// ยอดบิล แยกเก่า/ใหม่
-		if sr.oldSales > 0 || sr.newSales > 0 {
-			lines = append(lines, fmt.Sprintf("   💰 เก่า %s ฿ / ใหม่ %s ฿", formatMoney(float64(sr.oldSales)/100), formatMoney(float64(sr.newSales)/100)))
-		}
-		lines = append(lines, fmt.Sprintf("   💵 รวม %s ฿ (%.1f%%)", formatMoney(sales), item.ProfitPct))
 	}
 
 	// 🔸 กรณีพิเศษ
@@ -480,9 +495,7 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 		billSuffix = fmt.Sprintf(" | %d บิล", totalBills)
 	}
 	lines = append(lines, fmt.Sprintf("💰 รวม: %s ฿ (%.1f%%)%s", formatMoney(totalSales), upload.ProfitPct, billSuffix))
-	if totalCN > 0 {
-		lines = append(lines, fmt.Sprintf("📌 ลดหนี้รวม: %d รายการ (%s ฿)", totalCN, formatMoney(float64(totalCNAmt)/100)))
-	}
+	lines = append(lines, fmt.Sprintf("📌 ลดหนี้รวม: %d รายการ (%s ฿)", totalCN, formatMoney(float64(totalCNAmt)/100)))
 	netSales := float64(upload.TotalSales-totalCNAmt) / 100
 	lines = append(lines, fmt.Sprintf("💵 ยอดสุทธิ: %s ฿", formatMoney(netSales)))
 
