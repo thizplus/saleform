@@ -70,6 +70,8 @@ func (r *billUploadRepository) GetMTDSalesByRep(ctx context.Context, billDate ti
 		Table("bill_items").
 		Select("bill_items.raw_code, SUM(bill_items.sales_amount) as total_sales").
 		Joins("JOIN bill_uploads ON bill_uploads.id = bill_items.bill_upload_id").
+		// Table() ไม่กรอง soft delete ให้ — ต้องข้ามไฟล์ที่ถูกลบหรือถูกอัปโหลดทับเอง
+		Where("bill_uploads.deleted_at IS NULL AND bill_items.deleted_at IS NULL").
 		Where("bill_uploads.bill_date >= ? AND bill_uploads.bill_date <= ?", monthStart, billDate).
 		Group("bill_items.raw_code").
 		Scan(&results).Error
