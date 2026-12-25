@@ -39,10 +39,10 @@ func (r *checkInRepository) GetByRepAndDate(ctx context.Context, repID uuid.UUID
 	return &checkIn, nil
 }
 
-func (r *checkInRepository) GetLatestByRep(ctx context.Context, repID uuid.UUID) (*models.DailyCheckIn, error) {
+func (r *checkInRepository) GetLastDrivingBefore(ctx context.Context, repID uuid.UUID, date time.Time) (*models.DailyCheckIn, error) {
 	var checkIn models.DailyCheckIn
 	err := postgres.GetDB(ctx, r.db).
-		Where("rep_id = ?", repID).
+		Where("rep_id = ? AND check_in_date < ? AND license_plate <> ?", repID, date, models.NoVehiclePlate).
 		Order("check_in_date DESC").
 		First(&checkIn).Error
 	if err != nil {

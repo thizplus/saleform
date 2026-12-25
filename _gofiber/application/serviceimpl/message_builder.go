@@ -274,7 +274,9 @@ func BuildCheckInMessages(repName, licensePlate string, mileage int, route strin
 	lines = append(lines, fmt.Sprintf("👤 %s", repName))
 	lines = append(lines, "─────────────")
 	lines = append(lines, fmt.Sprintf("🚗 ทะเบียน: %s", licensePlate))
-	lines = append(lines, fmt.Sprintf("🔢 ไมล์: %s", formatNumber(mileage)))
+	if mileage > 0 {
+		lines = append(lines, fmt.Sprintf("🔢 ไมล์: %s", formatNumber(mileage)))
+	}
 	if route != "" {
 		lines = append(lines, fmt.Sprintf("🗺️ เส้นทาง: %s", route))
 	}

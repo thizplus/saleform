@@ -11,6 +11,7 @@ import { useOptions } from '@/features/report-new/hooks'
 import { sendChatMessages } from '@/lib/liff-helpers'
 import { useAuthStore } from '@/stores/auth'
 import { useCheckInStatus, useCheckIn } from './hooks'
+import { NO_VEHICLE_PLATE } from './service'
 
 interface CheckInPageProps {
   onDone: () => void
@@ -48,12 +49,13 @@ export function CheckInPage({ onDone }: CheckInPageProps) {
     setSelfie({ file, preview: URL.createObjectURL(file) })
   }
 
-  const canSubmit = plate.trim() && mileage.trim() && selfie && !submitting
+  const noVehicle = plate === NO_VEHICLE_PLATE
+  const canSubmit = plate.trim() && (noVehicle || mileage.trim()) && selfie && !submitting
 
   // สิ่งที่ยังขาด
   const missingLabels: string[] = []
   if (!plate.trim()) missingLabels.push('ทะเบียน')
-  if (!mileage.trim()) missingLabels.push('ไมล์')
+  if (!noVehicle && !mileage.trim()) missingLabels.push('ไมล์')
   if (!selfie) missingLabels.push('เซลฟี่')
 
   async function handleSubmit() {
@@ -66,7 +68,7 @@ export function CheckInPage({ onDone }: CheckInPageProps) {
 
       const result = await checkInMutation.mutateAsync({
         licensePlate: plate.trim(),
-        mileage: parseInt(mileage, 10),
+        mileage: noVehicle ? 0 : parseInt(mileage, 10),
         route: route.trim() || undefined,
         selfieKey,
       })
@@ -88,8 +90,9 @@ export function CheckInPage({ onDone }: CheckInPageProps) {
   const greeting = hour < 12 ? 'เช้า' : hour < 17 ? 'บ่าย' : 'เย็น'
   const thaiDate = new Date().toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
-  // ไมล์ต่างกัน
-  const mileageDiff = status?.lastMileage && mileage ? parseInt(mileage) - status.lastMileage : null
+  // ไมล์ล่าสุดเป็นของรถคันก่อน — ไม่แสดงถ้าวันนี้เลือกคันอื่น
+  const lastMileage = !plate || plate === status?.lastPlate ? status?.lastMileage : undefined
+  const mileageDiff = lastMileage && mileage ? parseInt(mileage) - lastMileage : null
 
   return (
     <div className="min-h-dvh bg-background flex flex-col pb-24">
@@ -116,28 +119,31 @@ export function CheckInPage({ onDone }: CheckInPageProps) {
             </SelectContent>
           </Select>
           {status?.lastPlate && (
-            <p className="text-xs text-muted-foreground">ใช้คันเดียวกับเมื่อวาน: <b>{status.lastPlate}</b></p>
+            <p className="text-xs text-muted-foreground">คันที่ใช้ครั้งก่อน: <b>{status.lastPlate}</b></p>
           )}
         </Section>
 
         {/* เลขไมล์ */}
-        <Section title="เลขไมล์ *">
-          <Input
-            type="text" inputMode="numeric"
-            value={mileage}
-            onChange={(e) => setMileage(e.target.value.replace(/\D/g, ''))}
-            placeholder={status?.lastMileage ? `ล่าสุด: ${status.lastMileage.toLocaleString()}` : 'เลขไมล์วันนี้'}
-            className="h-12 text-xl num font-semibold"
-          />
-          {status?.lastMileage && (
-            <p className="text-xs text-muted-foreground">
-              ไมล์ล่าสุด (เย็นวาน) <span className="num font-medium">{status.lastMileage.toLocaleString()}</span>
-              {mileageDiff != null && mileageDiff > 0 && (
-                <> · ต่างกัน <span className="num font-bold text-primary">{mileageDiff.toLocaleString()}</span> กม.</>
-              )}
-            </p>
-          )}
-        </Section>
+        {!noVehicle && (
+          <Section title="เลขไมล์ *">
+            <Input
+              type="text" inputMode="numeric"
+              value={mileage}
+              onChange={(e) => setMileage(e.target.value.replace(/\D/g, ''))}
+              placeholder={lastMileage ? `ล่าสุด: ${lastMileage.toLocaleString()}` : 'เลขไมล์วันนี้'}
+              className="h-12 text-xl num font-semibold"
+            />
+            {!!lastMileage && (
+              <p className="text-xs text-muted-foreground">
+                ไมล์ล่าสุด ({status?.lastMileageEvening ? 'เย็นครั้งก่อน' : 'เช้าครั้งก่อน'}){' '}
+                <span className="num font-medium">{lastMileage.toLocaleString()}</span>
+                {mileageDiff != null && mileageDiff > 0 && (
+                  <> · ต่างกัน <span className="num font-bold text-primary">{mileageDiff.toLocaleString()}</span> กม.</>
+                )}
+              </p>
+            )}
+          </Section>
+        )}
 
         {/* เส้นทางวิ่ง */}
         <Section title="เส้นทางวิ่ง" description="แสดงในข้อความเช็คอินที่ส่งเข้ากลุ่ม">

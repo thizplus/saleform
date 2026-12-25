@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { AppBar, BottomBar, Section } from '@/components/shared'
 import { useCheckInStatus, useEveningSummary } from './hooks'
+import { NO_VEHICLE_PLATE } from './service'
 import { sendChatMessages } from '@/lib/liff-helpers'
 
 export function EveningSummaryPage() {
@@ -18,9 +19,11 @@ export function EveningSummaryPage() {
   const [callCount, setCallCount] = useState(0)
   const [submitting, setSubmitting] = useState(false)
 
-  const canSubmit = mileage.trim() && !submitting
+  const noVehicle = status?.today?.licensePlate === NO_VEHICLE_PLATE
   const morningMileage = status?.today?.mileage
   const dailyKm = morningMileage && mileage ? parseInt(mileage) - morningMileage : null
+  const belowMorning = dailyKm != null && dailyKm < 0
+  const canSubmit = !!status?.today && (noVehicle || (mileage.trim() && !belowMorning)) && !submitting
 
   const thaiDateShort = new Date().toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' })
 
@@ -29,7 +32,7 @@ export function EveningSummaryPage() {
     setSubmitting(true)
     try {
       const result = await summaryMutation.mutateAsync({
-        mileage: parseInt(mileage, 10),
+        mileage: noVehicle ? 0 : parseInt(mileage, 10),
         callCount,
         billCount: 0,
         oldCustomerAmount: 0,
@@ -61,27 +64,34 @@ export function EveningSummaryPage() {
             </div>
           )}
 
-          <div className="space-y-2">
-            <label className="text-sm font-semibold">เลขไมล์ตอนเย็น *</label>
-            <Input
-              type="text" inputMode="numeric"
-              value={mileage}
-              onChange={(e) => setMileage(e.target.value.replace(/\D/g, ''))}
-              placeholder={morningMileage ? `ไมล์เช้า: ${morningMileage.toLocaleString()}` : 'เลขไมล์'}
-              className="h-12 text-xl num font-semibold"
-            />
-          </div>
+          {!noVehicle && (
+            <>
+              <div className="space-y-2">
+                <label className="text-sm font-semibold">เลขไมล์ตอนเย็น *</label>
+                <Input
+                  type="text" inputMode="numeric"
+                  value={mileage}
+                  onChange={(e) => setMileage(e.target.value.replace(/\D/g, ''))}
+                  placeholder={morningMileage ? `ไมล์เช้า: ${morningMileage.toLocaleString()}` : 'เลขไมล์'}
+                  className="h-12 text-xl num font-semibold"
+                />
+                {belowMorning && (
+                  <p className="text-xs text-destructive">เลขไมล์ตอนเย็นน้อยกว่าตอนเช้า กรุณาตรวจสอบอีกครั้ง</p>
+                )}
+              </div>
 
-          <div className="flex items-center justify-between text-sm">
-            {morningMileage ? (
-              <span className="text-muted-foreground">ไมล์เช้า <b className="num">{morningMileage.toLocaleString()}</b></span>
-            ) : <span />}
-            {dailyKm != null && dailyKm > 0 && (
-              <span className="bg-muted rounded-[10px] px-3 py-1.5 text-sm">
-                วิ่งวันนี้ <b className="num text-primary">{dailyKm.toLocaleString()} กม.</b>
-              </span>
-            )}
-          </div>
+              <div className="flex items-center justify-between text-sm">
+                {morningMileage ? (
+                  <span className="text-muted-foreground">ไมล์เช้า <b className="num">{morningMileage.toLocaleString()}</b></span>
+                ) : <span />}
+                {dailyKm != null && dailyKm > 0 && (
+                  <span className="bg-muted rounded-[10px] px-3 py-1.5 text-sm">
+                    วิ่งวันนี้ <b className="num text-primary">{dailyKm.toLocaleString()} กม.</b>
+                  </span>
+                )}
+              </div>
+            </>
+          )}
         </Section>
 
         {/* การติดตามลูกค้า — Stepper */}

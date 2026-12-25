@@ -4,7 +4,7 @@ import "time"
 
 type CheckInRequest struct {
 	LicensePlate string `json:"licensePlate" validate:"required"`
-	Mileage      int    `json:"mileage" validate:"required,min=0"`
+	Mileage      int    `json:"mileage" validate:"min=0"` // บังคับเฉพาะวันที่ใช้รถ (เช็คใน service)
 	Route        string `json:"route"`     // เส้นทางวิ่ง
 	SelfieKey    string `json:"selfieKey"` // storage key จาก upload
 }
@@ -25,13 +25,14 @@ type CheckInStatusResponse struct {
 	CheckedIn          bool             `json:"checkedIn"`
 	Today              *CheckInResponse `json:"today,omitempty"`
 	LastPlate          string           `json:"lastPlate"`          // ทะเบียนล่าสุด (pre-fill)
-	LastMileage        int              `json:"lastMileage"`        // ไมล์ล่าสุด
+	LastMileage        int              `json:"lastMileage"`        // ไมล์ล่าสุดของวันก่อนหน้าที่ใช้รถ
+	LastMileageEvening bool             `json:"lastMileageEvening"` // true = ไมล์เย็น, false = ไมล์เช้า (วันนั้นไม่ได้สรุปเย็น)
 	EveningSummaryDone bool             `json:"eveningSummaryDone"` // สรุปงานประจำวันแล้วหรือยัง
 }
 
 // Evening Summary (สรุปงานประจำวัน)
 type EveningSummaryRequest struct {
-	Mileage           int `json:"mileage" validate:"required,min=0"`
+	Mileage           int `json:"mileage" validate:"min=0"` // บังคับเฉพาะวันที่ใช้รถ (เช็คใน service)
 	CallCount         int `json:"callCount" validate:"min=0"`
 	BillCount         int `json:"billCount" validate:"min=0"`
 	OldCustomerAmount int `json:"oldCustomerAmount" validate:"min=0"` // บาท

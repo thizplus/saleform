@@ -3,6 +3,7 @@ package serviceimpl
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"time"
 
@@ -50,14 +51,6 @@ func (s *checkInServiceImpl) CheckIn(ctx context.Context, repID uuid.UUID, req *
 		return nil, errors.New("วันนี้เช็คอินแล้ว")
 	}
 
-	// คำนวณระยะทาง (ไมล์วันนี้ - ไมล์ครั้งก่อน)
-	var dailyKM *int
-	prev, err := s.checkInRepo.GetLatestByRep(ctx, repID)
-	if err == nil && prev != nil && req.Mileage > prev.Mileage {
-		km := req.Mileage - prev.Mileage
-		dailyKM = &km
-	}
-
 	// สร้าง selfie URL — ดึง storage key จาก media file
 	selfieURL := ""
 	if req.SelfieKey != "" && s.r2PublicURL != "" {
@@ -73,7 +66,13 @@ func (s *checkInServiceImpl) CheckIn(ctx context.Context, repID uuid.UUID, req *
 		Route:        req.Route,
 		SelfieURL:    selfieURL,
 		SelfieKey:    req.SelfieKey,
-		DailyKM:      dailyKM,
+	}
+
+	// ระยะทาง (DailyKM) คำนวณตอนสรุปเย็น — ตอนเช้ายังไม่ได้วิ่ง
+	if !checkIn.UsesVehicle() {
+		checkIn.Mileage = 0
+	} else if checkIn.Mileage <= 0 {
+		return nil, errors.New("กรุณากรอกเลขไมล์")
 	}
 
 	if err := s.checkInRepo.Create(ctx, checkIn); err != nil {
@@ -131,11 +130,11 @@ func (s *checkInServiceImpl) GetStatus(ctx context.Context, repID uuid.UUID) (*d
 		resp.EveningSummaryDone = todayCheckIn.EveningSummaryAt != nil
 	}
 
-	// ข้อมูลล่าสุด (pre-fill)
-	latest, _ := s.checkInRepo.GetLatestByRep(ctx, repID)
-	if latest != nil {
-		resp.LastPlate = latest.LicensePlate
-		resp.LastMileage = latest.Mileage
+	// ข้อมูลครั้งก่อนที่ใช้รถ — แสดงไมล์เย็นของวันนั้น
+	last, _ := s.checkInRepo.GetLastDrivingBefore(ctx, repID, todayDate)
+	if last != nil {
+		resp.LastPlate = last.LicensePlate
+		resp.LastMileage, resp.LastMileageEvening = last.LastMileage()
 	}
 
 	return resp, nil
@@ -157,26 +156,28 @@ func (s *checkInServiceImpl) EveningSummary(ctx context.Context, repID uuid.UUID
 		return nil, errors.New("สรุปงานประจำวันนี้แล้ว")
 	}
 
-	// คำนวณระยะทาง (ไมล์เย็น - ไมล์เช้า)
-	var dailyKM *int
-	if req.Mileage > checkIn.Mileage {
+	// คำนวณระยะทาง (ไมล์เย็น - ไมล์เช้า) — วันที่ไม่ได้ใช้รถไม่ต้องมีไมล์
+	var eveningMileage, dailyKM *int
+	if checkIn.UsesVehicle() {
+		if req.Mileage <= 0 {
+			return nil, errors.New("กรุณากรอกเลขไมล์ตอนเย็น")
+		}
+		if req.Mileage < checkIn.Mileage {
+			return nil, fmt.Errorf("เลขไมล์ตอนเย็นน้อยกว่าตอนเช้า (%s) กรุณาตรวจสอบอีกครั้ง", formatNumber(checkIn.Mileage))
+		}
 		km := req.Mileage - checkIn.Mileage
-		dailyKM = &km
+		eveningMileage, dailyKM = &req.Mileage, &km
 	}
 
 	// อัปเดต check-in record
 	now := time.Now().In(loc)
-	checkIn.EveningMileage = &req.Mileage
+	checkIn.EveningMileage = eveningMileage
+	checkIn.DailyKM = dailyKM
 	checkIn.CallCount = &req.CallCount
 	checkIn.BillCount = &req.BillCount
 	checkIn.OldCustomerAmount = &req.OldCustomerAmount
 	checkIn.NewCustomerAmount = &req.NewCustomerAmount
 	checkIn.EveningSummaryAt = &now
-
-	// อัปเดต DailyKM จากไมล์เย็น (แม่นยำกว่าไมล์เช้าเทียบวันก่อน)
-	if dailyKM != nil {
-		checkIn.DailyKM = dailyKM
-	}
 
 	if err := s.checkInRepo.Update(ctx, checkIn); err != nil {
 		logger.ErrorContext(ctx, "Failed to update evening summary", "error", err)

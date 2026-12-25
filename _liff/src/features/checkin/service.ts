@@ -1,11 +1,16 @@
 import { apiClient } from '@/lib/api-client'
 import { LIFF_ROUTES } from '@/constants/api-routes'
 
+/** ตัวเลือกทะเบียนรถของวันที่ไม่ได้ใช้รถ — ไม่ต้องกรอกเลขไมล์ (ต้องตรงกับ NoVehiclePlate ใน API) */
+export const NO_VEHICLE_PLATE = 'ไม่ได้ใช้รถ'
+
 export interface CheckInStatus {
   checkedIn: boolean
   today?: CheckInData
   lastPlate: string
   lastMileage: number
+  /** true = ไมล์เย็นของครั้งก่อน, false = ไมล์เช้า (วันนั้นไม่ได้สรุปเย็น) */
+  lastMileageEvening: boolean
   eveningSummaryDone: boolean
 }
 
