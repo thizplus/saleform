@@ -1,6 +1,7 @@
 import { useState, useRef, useMemo, useEffect } from 'react'
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
 import { Upload, Trash2, Send, FileText, Check, CircleAlert, Settings } from 'lucide-react'
+import { isAxiosError } from 'axios'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -15,7 +16,15 @@ import { PageHeader, Empty } from '@/components/shared'
 import { apiClient } from '@/lib/api-client'
 import { ADMIN_ROUTES } from '@/constants/api-routes'
 import { useBillsByMonth, useBillDetail, billKeys } from '../hooks'
+import { MessagePreview } from '../components/MessagePreview'
+import { MonthByRepTable } from '../components/MonthByRepTable'
 import { billService, type BillUploadResponse } from '../service'
+
+/** ข้อความ error จาก API (axios ให้มาแค่ "Request failed with status code ...") */
+function errorMessage(err: unknown, fallback: string) {
+  if (isAxiosError<{ error?: { message?: string } }>(err)) return err.response?.data?.error?.message || fallback
+  return err instanceof Error ? err.message : fallback
+}
 
 function fmt(n: number) {
   return n.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 })
@@ -64,7 +73,7 @@ export function BillSummaryPage() {
       toast.success(`อัปโหลดสำเร็จ — ${result.itemCount} พนักงาน, ยอดรวม ${fmt(result.totalSales)} ฿`)
     },
     onError: (err) => {
-      toast.error(err instanceof Error ? err.message : 'อัปโหลดไม่สำเร็จ')
+      toast.error(errorMessage(err, 'อัปโหลดไม่สำเร็จ'))
     },
   })
 
@@ -83,7 +92,7 @@ export function BillSummaryPage() {
       toast.success('ส่งสรุปเข้ากลุ่ม LINE แล้ว!')
     },
     onError: (err) => {
-      toast.error(err instanceof Error ? err.message : 'ส่งไม่สำเร็จ')
+      toast.error(errorMessage(err, 'ส่งไม่สำเร็จ'))
     },
   })
 
@@ -97,6 +106,9 @@ export function BillSummaryPage() {
     },
     onError: () => toast.error('ลบไม่สำเร็จ'),
   })
+
+  // เลือกวันที่มีบิล → รวมถึงวันนั้น (ตรงกับ "รวมเดือน" ในข้อความ) ไม่งั้นรวมทั้งเดือนที่เปิดอยู่
+  const monthTo = (selectedBillId && detail?.billDate) || toDateKey(new Date(year, monthNum, 0))
 
   // วันที่มีข้อมูลใน calendar — ใส่ modifier
   const uploadedDates = (bills ?? []).map((b) => new Date(b.billDate + 'T00:00:00'))
@@ -136,7 +148,7 @@ export function BillSummaryPage() {
         </div>
 
         {/* ขวา: รายละเอียด */}
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 space-y-6">
           {selectedBillId && detail ? (
             <BillDetail
               bill={detail}
@@ -161,6 +173,8 @@ export function BillSummaryPage() {
               <Empty>เลือกวันที่ในปฏิทิน</Empty>
             </div>
           )}
+
+          <MonthByRepTable to={monthTo} />
         </div>
       </div>
     </>
@@ -177,6 +191,9 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
             {new Date(bill.billDate + 'T00:00:00').toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' })}
           </h2>
           <p className="text-xs text-muted-foreground">ไฟล์: {bill.fileName}</p>
+          {!bill.sentAt && (
+            <Badge variant="outline" className="mt-1 text-xs text-amber-600">ยังไม่ได้ส่ง LINE</Badge>
+          )}
           {bill.sentAt && (
             <Badge variant="secondary" className="mt-1 text-xs gap-1 text-green-600">
               <Check className="size-3" /> ส่ง LINE แล้ว
@@ -196,12 +213,13 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
       {/* Summary cards */}
       {(() => {
         const totalCN = bill.items.reduce((s, i) => s + (i.creditNoteAmount || 0), 0)
-        const netSales = bill.totalSales - totalCN
+        // ยอดขายจาก Express หักลดหนี้มาแล้ว — ห้ามหักซ้ำ
+        const grossSales = bill.totalSales + totalCN
         return (
           <div className={`grid gap-3 ${totalCN > 0 ? 'grid-cols-4' : 'grid-cols-3'}`}>
             <div className="border rounded-lg p-3 text-center">
-              <div className="text-lg font-bold num">{fmt(bill.totalSales)}</div>
-              <div className="text-xs text-muted-foreground">ยอดขาย (฿)</div>
+              <div className="text-lg font-bold num">{fmt(grossSales)}</div>
+              <div className="text-xs text-muted-foreground">{totalCN > 0 ? 'ยอดก่อนลดหนี้ (฿)' : 'ยอดขาย (฿)'}</div>
             </div>
             <div className="border rounded-lg p-3 text-center">
               <div className="text-lg font-bold num">{bill.itemCount}</div>
@@ -209,7 +227,7 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
             </div>
             {totalCN > 0 && (
               <div className="border rounded-lg p-3 text-center">
-                <div className="text-lg font-bold num">{fmt(netSales)}</div>
+                <div className="text-lg font-bold num">{fmt(bill.totalSales)}</div>
                 <div className="text-xs text-muted-foreground">ยอดสุทธิ (฿)</div>
               </div>
             )}
@@ -221,13 +239,15 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
         )
       })()}
 
+      <MessagePreview billId={bill.id} />
+
       {/* Items table */}
       <div className="border rounded-lg overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>พนักงาน</TableHead>
-              <TableHead className="text-right">ยอดขาย</TableHead>
+              <TableHead className="text-right">ยอดก่อนลดหนี้</TableHead>
               <TableHead className="text-right">บิล</TableHead>
               <TableHead className="text-right">ลดหนี้</TableHead>
               <TableHead className="text-right">ยอดสุทธิ</TableHead>
@@ -242,7 +262,7 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
                   <div className="font-medium">{item.repNickname}</div>
                   <div className="text-xs text-muted-foreground">/{item.rawCode}</div>
                 </TableCell>
-                <TableCell className="text-right num font-medium">{fmt(item.salesAmount)}</TableCell>
+                <TableCell className="text-right num font-medium">{fmt(item.salesAmount + (item.creditNoteAmount || 0))}</TableCell>
                 <TableCell className="text-right num">{item.billCount || '-'}</TableCell>
                 <TableCell className="text-right num">
                   {item.creditNoteCount ? (
@@ -252,7 +272,7 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
                     </div>
                   ) : '-'}
                 </TableCell>
-                <TableCell className="text-right num font-medium">{fmt(item.salesAmount - (item.creditNoteAmount || 0))}</TableCell>
+                <TableCell className="text-right num font-medium">{fmt(item.salesAmount)}</TableCell>
                 <TableCell className="text-right num">{item.profitPct.toFixed(1)}%</TableCell>
                 <TableCell className="text-center">
                   {item.matchedRepId ? (
@@ -266,7 +286,7 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
             {/* Total row */}
             <TableRow className="font-bold bg-muted/50">
               <TableCell>รวม ({bill.itemCount} คน)</TableCell>
-              <TableCell className="text-right num">{fmt(bill.totalSales)}</TableCell>
+              <TableCell className="text-right num">{fmt(bill.totalSales + bill.items.reduce((s, i) => s + (i.creditNoteAmount || 0), 0))}</TableCell>
               <TableCell className="text-right num">{bill.items.reduce((s, i) => s + (i.billCount || 0), 0) || '-'}</TableCell>
               <TableCell className="text-right num">
                 {(() => {
@@ -275,7 +295,7 @@ function BillDetail({ bill, onDelete, deleting, onSend, sending }: { bill: BillU
                   return cnt ? <div><span>{cnt}</span><div className="text-xs text-muted-foreground">{fmt(amt)}</div></div> : '-'
                 })()}
               </TableCell>
-              <TableCell className="text-right num">{fmt(bill.totalSales - bill.items.reduce((s, i) => s + (i.creditNoteAmount || 0), 0))}</TableCell>
+              <TableCell className="text-right num">{fmt(bill.totalSales)}</TableCell>
               <TableCell className="text-right num">{bill.profitPct.toFixed(1)}%</TableCell>
               <TableCell />
             </TableRow>

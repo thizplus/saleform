@@ -19,4 +19,15 @@ type BillUploadRepository interface {
 	GetUnsent(ctx context.Context, date time.Time) (*models.BillUpload, error)
 	// GetMTDSalesByRep ยอดขายสะสมเดือน group by raw_code (วันที่ 1 ถึง billDate)
 	GetMTDSalesByRep(ctx context.Context, billDate time.Time) (map[string]int64, error)
+	// ListDailySalesByRep ยอดรายวันแยกตาม raw_code (รวมวัน from และ to)
+	ListDailySalesByRep(ctx context.Context, from, to time.Time) ([]RepDailySales, error)
+}
+
+// RepDailySales ยอดขายของรหัสหนึ่งในวันหนึ่ง (สตางค์, หักลดหนี้แล้ว)
+type RepDailySales struct {
+	RawCode     string
+	RawName     string
+	BillDate    time.Time
+	SalesAmount int64
+	BillCount   int
 }

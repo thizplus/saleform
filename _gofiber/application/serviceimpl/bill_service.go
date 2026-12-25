@@ -3,6 +3,7 @@ package serviceimpl
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -297,16 +298,18 @@ func (s *billServiceImpl) SendToLINE(ctx context.Context, id uuid.UUID) error {
 
 	// ส่งทุก group
 	var successCount int
+	var lastErr error
 	for _, gid := range groupIDs {
 		if err := s.lineMessenger.PushMessage(ctx, gid, message); err != nil {
 			logger.WarnContext(ctx, "Failed to push bill summary", "group_id", gid, "error", err)
+			lastErr = err
 		} else {
 			successCount++
 		}
 	}
 
 	if successCount == 0 {
-		return fmt.Errorf("ส่งไม่สำเร็จ — ตรวจสอบว่า Bot อยู่ในกลุ่มหรือไม่")
+		return billSendError(lastErr)
 	}
 
 	// อัปเดต sent_at
@@ -315,6 +318,55 @@ func (s *billServiceImpl) SendToLINE(ctx context.Context, id uuid.UUID) error {
 
 	logger.InfoContext(ctx, "Bill summary sent to LINE", "bill_id", id, "groups", successCount)
 	return nil
+}
+
+// billSendError แปลง error จาก LINE เป็นข้อความที่แอดมินแก้ปัญหาต่อได้
+func billSendError(err error) error {
+	if errors.Is(err, ports.ErrLineQuotaExceeded) {
+		return fmt.Errorf("โควตาข้อความ LINE ของเดือนนี้เต็มแล้ว — กด \"คัดลอกข้อความ\" แล้วส่งเข้ากลุ่มเองได้")
+	}
+	return fmt.Errorf("ส่งไม่สำเร็จ — ตรวจสอบว่า Bot อยู่ในกลุ่มหรือไม่")
+}
+
+func (s *billServiceImpl) PreviewMessage(ctx context.Context, id uuid.UUID) (*dto.BillMessagePreview, error) {
+	upload, err := s.billRepo.GetByID(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("ไม่พบข้อมูลบิล")
+	}
+	text, _ := s.buildBillMessage(ctx, upload)["text"].(string)
+	return &dto.BillMessagePreview{Text: text}, nil
+}
+
+func (s *billServiceImpl) MonthByRep(ctx context.Context, to time.Time) ([]dto.BillRepMonth, error) {
+	from := time.Date(to.Year(), to.Month(), 1, 0, 0, 0, 0, time.UTC)
+	rows, err := s.billRepo.ListDailySalesByRep(ctx, from, to)
+	if err != nil {
+		return nil, err
+	}
+	return groupMonthByRep(rows), nil
+}
+
+// groupMonthByRep รวมแถวรายวัน (เรียงตามรหัสแล้ว) เป็นรายเซลล์ — บวกเป็นสตางค์ก่อนแปลงเป็นบาท
+func groupMonthByRep(rows []repositories.RepDailySales) []dto.BillRepMonth {
+	result := make([]dto.BillRepMonth, 0)
+	var total int64
+	for _, r := range rows {
+		if len(result) == 0 || result[len(result)-1].RawCode != r.RawCode {
+			result = append(result, dto.BillRepMonth{RawCode: r.RawCode})
+			total = 0
+		}
+		rep := &result[len(result)-1]
+		total += r.SalesAmount
+		rep.RawName = r.RawName
+		rep.BillCount += r.BillCount
+		rep.TotalSales = float64(total) / 100
+		rep.Days = append(rep.Days, dto.BillRepDay{
+			Date:        r.BillDate.Format("2006-01-02"),
+			SalesAmount: float64(r.SalesAmount) / 100,
+			BillCount:   r.BillCount,
+		})
+	}
+	return result
 }
 
 func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.BillUpload) map[string]any {
@@ -495,9 +547,13 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 		billSuffix = fmt.Sprintf(" | %d บิล", totalBills)
 	}
 	lines = append(lines, fmt.Sprintf("💰 รวม: %s ฿ (%.1f%%)%s", formatMoney(totalSales), upload.ProfitPct, billSuffix))
-	lines = append(lines, fmt.Sprintf("📌 ลดหนี้รวม: %d รายการ (%s ฿)", totalCN, formatMoney(float64(totalCNAmt)/100)))
-	netSales := float64(upload.TotalSales-totalCNAmt) / 100
-	lines = append(lines, fmt.Sprintf("💵 ยอดสุทธิ: %s ฿", formatMoney(netSales)))
+	// ยอดขายจาก Express หักลดหนี้มาแล้ว — ห้ามหักซ้ำ
+	cnNote := ""
+	if totalCN > 0 {
+		cnNote = " หักในยอดรวมแล้ว"
+	}
+	lines = append(lines, fmt.Sprintf("📌 ลดหนี้รวม: %d รายการ (%s ฿)%s", totalCN, formatMoney(float64(totalCNAmt)/100), cnNote))
+	lines = append(lines, fmt.Sprintf("💵 ยอดสุทธิ: %s ฿", formatMoney(totalSales)))
 
 	return map[string]any{
 		"type": "text",

@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"io"
+	"time"
 
 	"line-sales-api/domain/dto"
 
@@ -15,4 +16,8 @@ type BillService interface {
 	ListByMonth(ctx context.Context, year, month int) ([]dto.BillUploadSummary, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	SendToLINE(ctx context.Context, id uuid.UUID) error
+	// PreviewMessage ข้อความเดียวกับที่ SendToLINE จะส่ง แต่ไม่ส่งจริง
+	PreviewMessage(ctx context.Context, id uuid.UUID) (*dto.BillMessagePreview, error)
+	// MonthByRep ยอดรวมเดือนรายเซลล์พร้อมยอดรายวัน ตั้งแต่วันที่ 1 ถึง to
+	MonthByRep(ctx context.Context, to time.Time) ([]dto.BillRepMonth, error)
 }

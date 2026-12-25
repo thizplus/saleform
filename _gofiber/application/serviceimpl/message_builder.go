@@ -2,6 +2,7 @@ package serviceimpl
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -299,6 +300,9 @@ func BuildCheckInMessages(repName, licensePlate string, mileage int, route strin
 }
 
 func formatNumber(n int) string {
+	if n < 0 {
+		return "-" + formatNumber(-n)
+	}
 	s := fmt.Sprintf("%d", n)
 	if len(s) <= 3 {
 		return s
@@ -315,12 +319,15 @@ func formatNumber(n int) string {
 
 // formatMoney แสดงจำนวนเงิน เช่น 26,258.50 หรือ 10,000 (ไม่แสดง .00 ถ้าเป็นจำนวนเต็ม)
 func formatMoney(amount float64) string {
-	if amount == float64(int64(amount)) {
-		return formatNumber(int(amount))
+	satang := int(math.Round(math.Abs(amount) * 100))
+	sign := ""
+	if amount < 0 && satang > 0 {
+		sign = "-"
 	}
-	intPart := int(amount)
-	frac := amount - float64(intPart)
-	return fmt.Sprintf("%s.%02d", formatNumber(intPart), int(frac*100+0.5))
+	if satang%100 == 0 {
+		return sign + formatNumber(satang/100)
+	}
+	return fmt.Sprintf("%s%s.%02d", sign, formatNumber(satang/100), satang%100)
 }
 
 // composeAddress สร้างที่อยู่จาก tambon/amphoe/province

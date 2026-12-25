@@ -47,3 +47,23 @@ type BillUploadSummary struct {
 	ItemCount   int        `json:"itemCount"`
 	SentAt      *time.Time `json:"sentAt"`
 }
+
+// BillMessagePreview ข้อความสรุปบิลที่จะส่งเข้า LINE
+type BillMessagePreview struct {
+	Text string `json:"text"`
+}
+
+// BillRepMonth ยอดสะสมเดือนของรหัสหนึ่ง พร้อมยอดรายวัน
+type BillRepMonth struct {
+	RawCode    string       `json:"rawCode"`
+	RawName    string       `json:"rawName"`
+	BillCount  int          `json:"billCount"`
+	TotalSales float64      `json:"totalSales"` // บาท (หักลดหนี้แล้ว)
+	Days       []BillRepDay `json:"days"`
+}
+
+type BillRepDay struct {
+	Date        string  `json:"date"`
+	SalesAmount float64 `json:"salesAmount"` // บาท (หักลดหนี้แล้ว)
+	BillCount   int     `json:"billCount"`
+}

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"line-sales-api/domain/models"
+	"line-sales-api/domain/repositories"
 	"line-sales-api/infrastructure/postgres"
 
 	"github.com/google/uuid"
@@ -84,6 +85,21 @@ func (r *billUploadRepository) GetMTDSalesByRep(ctx context.Context, billDate ti
 		m[r.RawCode] = r.TotalSales
 	}
 	return m, nil
+}
+
+func (r *billUploadRepository) ListDailySalesByRep(ctx context.Context, from, to time.Time) ([]repositories.RepDailySales, error) {
+	var rows []repositories.RepDailySales
+	err := postgres.GetDB(ctx, r.db).
+		Table("bill_items").
+		Select("bill_items.raw_code, MAX(bill_items.raw_name) AS raw_name, bill_uploads.bill_date, SUM(bill_items.sales_amount) AS sales_amount, SUM(bill_items.bill_count) AS bill_count").
+		Joins("JOIN bill_uploads ON bill_uploads.id = bill_items.bill_upload_id").
+		// เงื่อนไขต้องตรงกับ GetMTDSalesByRep เพื่อให้ผลรวมเท่ากับ "รวมเดือน" ในข้อความ LINE
+		Where("bill_uploads.deleted_at IS NULL AND bill_items.deleted_at IS NULL").
+		Where("bill_uploads.bill_date >= ? AND bill_uploads.bill_date <= ?", from, to).
+		Group("bill_items.raw_code, bill_uploads.bill_date").
+		Order("bill_items.raw_code, bill_uploads.bill_date").
+		Scan(&rows).Error
+	return rows, err
 }
 
 func (r *billUploadRepository) GetUnsent(ctx context.Context, date time.Time) (*models.BillUpload, error) {

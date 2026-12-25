@@ -43,7 +43,28 @@ export interface BillUploadSummary {
   sentAt: string | null
 }
 
+/** ยอดสะสมเดือนของรหัสหนึ่ง (หักลดหนี้แล้ว) */
+export interface BillRepMonth {
+  rawCode: string
+  rawName: string
+  billCount: number
+  totalSales: number
+  days: { date: string; salesAmount: number; billCount: number }[]
+}
+
 export const billService = {
+  /** ข้อความเดียวกับที่จะส่งเข้า LINE — ไม่ส่งจริง ไม่ใช้โควตา */
+  async preview(id: string): Promise<string> {
+    const res = await apiClient.get<{ data: { text: string } }>(`${ADMIN_ROUTES.BILL_SUMMARY_BY_ID(id)}/preview`)
+    return res.data.data.text
+  },
+
+  /** ยอดตั้งแต่วันที่ 1 ถึง to (YYYY-MM-DD) แยกเซลล์ */
+  async monthByRep(to: string): Promise<BillRepMonth[]> {
+    const res = await apiClient.get<{ data: BillRepMonth[] }>(ADMIN_ROUTES.BILL_SUMMARY_MONTH_BY_REP, { params: { to } })
+    return res.data.data
+  },
+
   async upload(file: File): Promise<BillUploadResponse> {
     const formData = new FormData()
     formData.append('file', file)

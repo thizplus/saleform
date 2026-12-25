@@ -112,7 +112,9 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	// Bill summary
 	admin.Get("/bill-summary", h.AdminBill.ListByMonth)
 	admin.Post("/bill-summary/upload", h.AdminBill.Upload)
+	admin.Get("/bill-summary/month-by-rep", h.AdminBill.MonthByRep)
 	admin.Get("/bill-summary/:id", h.AdminBill.GetByID)
+	admin.Get("/bill-summary/:id/preview", h.AdminBill.Preview)
 	admin.Post("/bill-summary/:id/send", h.AdminBill.SendToLINE)
 	admin.Delete("/bill-summary/:id", h.AdminBill.Delete)
 

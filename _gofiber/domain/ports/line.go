@@ -1,6 +1,12 @@
 package ports
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+// ErrLineQuotaExceeded โควตาข้อความ LINE ของเดือนนี้เต็ม
+var ErrLineQuotaExceeded = errors.New("LINE monthly message quota exceeded")
 
 // LineAuthVerifier verifies LIFF ID tokens
 type LineAuthVerifier interface {

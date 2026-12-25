@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"line-sales-api/domain/ports"
 	"line-sales-api/pkg/logger"
@@ -118,6 +119,10 @@ func (m *Messenger) sendRequest(ctx context.Context, path string, body any) erro
 	if resp.StatusCode != http.StatusOK {
 		data, _ := io.ReadAll(resp.Body)
 		logger.ErrorContext(ctx, "LINE API error", "status", resp.StatusCode, "body", string(data))
+		// 429 ใช้ทั้งโควตาเต็มและส่งถี่เกินไป — แยกด้วยข้อความ
+		if resp.StatusCode == http.StatusTooManyRequests && strings.Contains(string(data), "monthly limit") {
+			return fmt.Errorf("%w: %s", ports.ErrLineQuotaExceeded, string(data))
+		}
 		return fmt.Errorf("LINE API error %d: %s", resp.StatusCode, string(data))
 	}
 

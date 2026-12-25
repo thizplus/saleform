@@ -40,6 +40,7 @@ export const ADMIN_ROUTES = {
   DAILY_SUMMARY_TEST: `${API_BASE}/admin/daily-summary/test`,
   // Bill summary
   BILL_SUMMARY: `${API_BASE}/admin/bill-summary`,
+  BILL_SUMMARY_MONTH_BY_REP: `${API_BASE}/admin/bill-summary/month-by-rep`,
   BILL_SUMMARY_UPLOAD: `${API_BASE}/admin/bill-summary/upload`,
   BILL_SUMMARY_BY_ID: (id: string) => `${API_BASE}/admin/bill-summary/${id}`,
 } as const
