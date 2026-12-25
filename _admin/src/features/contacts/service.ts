@@ -18,6 +18,8 @@ export interface ContactItem {
 export interface ContactListParams {
   q?: string
   repId?: string
+  /** true = เฉพาะที่ซ่อนไว้ */
+  hidden?: boolean
   page?: number
   limit?: number
 }
@@ -29,5 +31,10 @@ export const contactService = {
       { params },
     )
     return res.data
+  },
+
+  /** ซ่อน/เลิกซ่อนจากหน้าผู้ติดต่อ — ใบงานยังเห็นตามปกติ */
+  async setHidden(id: string, hidden: boolean) {
+    await apiClient.patch(ADMIN_ROUTES.CONTACT_BY_ID(id), { hidden })
   },
 }

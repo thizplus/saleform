@@ -101,6 +101,7 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 
 	// Contacts
 	admin.Get("/contacts", h.AdminContact.ListContacts)
+	admin.Patch("/contacts/:id", middleware.AdminOnlyMiddleware(), h.AdminContact.SetHidden)
 
 	// Customers (Express master data)
 	admin.Get("/customers", h.AdminCustomer.ListCustomers)

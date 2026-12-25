@@ -5,6 +5,7 @@ import "time"
 type ContactListFilter struct {
 	RepID  string `query:"repId"`
 	Search string `query:"q"`
+	Hidden bool   `query:"hidden"`
 	Page   int    `query:"page"`
 	Limit  int    `query:"limit"`
 }
@@ -21,6 +22,10 @@ type ContactItem struct {
 	CustomerName string    `json:"customerName"`
 	RepNickname  string    `json:"repNickname"`
 	CreatedAt    time.Time `json:"createdAt"`
+}
+
+type SetContactHiddenRequest struct {
+	Hidden *bool `json:"hidden" validate:"required"`
 }
 
 type ContactListResponse struct {

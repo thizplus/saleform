@@ -1,5 +1,6 @@
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Search, Phone, ExternalLink, Star } from 'lucide-react'
+import { Search, Phone, ExternalLink, Star, Eye, EyeOff } from 'lucide-react'
+import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -17,16 +18,24 @@ import { PageHeader, Empty } from '@/components/shared'
 import { formatPhone, formatThaiDate } from '@/lib/format-th'
 import { useReps } from '@/features/analytics'
 import { Button } from '@/components/ui/button'
-import { useContacts, type ContactListParams } from '../hooks'
+import { useAuthStore } from '@/stores/auth'
+import { useContacts, useSetContactHidden } from '../hooks'
+import type { ContactItem, ContactListParams } from '../service'
 
 export function ContactsPage() {
   const navigate = useNavigate()
   const { data: reps } = useReps()
   const [searchParams, setSearchParams] = useSearchParams()
 
+  const isAdmin = useAuthStore((s) => s.user?.role === 'admin')
+  const setHidden = useSetContactHidden()
+  const showHidden = searchParams.get('hidden') === '1'
+  const colCount = isAdmin ? 8 : 7
+
   const params: ContactListParams = {
     q: searchParams.get('q') || undefined,
     repId: searchParams.get('repId') || undefined,
+    hidden: showHidden || undefined,
     page: Number(searchParams.get('page')) || 1,
     limit: 50,
   }
@@ -37,6 +46,7 @@ export function ContactsPage() {
     const sp = new URLSearchParams()
     if (next.q) sp.set('q', next.q)
     if (next.repId) sp.set('repId', next.repId)
+    if (next.hidden) sp.set('hidden', '1')
     if (next.page && next.page > 1) sp.set('page', String(next.page))
     setSearchParams(sp, { replace: true })
   }
@@ -46,7 +56,6 @@ export function ContactsPage() {
   const meta = data?.meta
 
   function handleSearch(q: string) {
-    setSearch(q)
     setParams((p) => ({ ...p, q: q || undefined, page: 1 }))
   }
 
@@ -56,6 +65,16 @@ export function ContactsPage() {
 
   function handlePage(page: number) {
     setParams((p) => ({ ...p, page }))
+  }
+
+  function handleToggleHidden(c: ContactItem) {
+    const hide = !showHidden
+    const label = c.name || formatPhone(c.phone) || 'ผู้ติดต่อนี้'
+    if (hide && !confirm(`ซ่อน "${label}" จากหน้าผู้ติดต่อ?\nใบงาน #${c.siteCode} ยังเห็นชื่อและเบอร์ตามปกติ`)) return
+    setHidden.mutate({ id: c.id, hidden: hide }, {
+      onSuccess: () => toast.success(hide ? 'ซ่อนแล้ว' : 'นำกลับมาแสดงแล้ว'),
+      onError: (err) => toast.error(err instanceof Error ? err.message : 'บันทึกไม่สำเร็จ'),
+    })
   }
 
   return (
@@ -83,6 +102,15 @@ export function ContactsPage() {
             ))}
           </SelectContent>
         </Select>
+        {isAdmin && (
+          <Button
+            variant={showHidden ? 'default' : 'outline'}
+            onClick={() => setParams((p) => ({ ...p, hidden: !showHidden || undefined, page: 1 }))}
+          >
+            {showHidden ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+            {showHidden ? 'กลับไปรายชื่อปกติ' : 'ดูที่ซ่อนไว้'}
+          </Button>
+        )}
       </div>
 
       <div className="border rounded-lg overflow-x-auto">
@@ -96,20 +124,21 @@ export function ContactsPage() {
               <TableHead>ใบงาน</TableHead>
               <TableHead>เซลล์</TableHead>
               <TableHead>วันที่</TableHead>
+              {isAdmin && <TableHead className="w-28" />}
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
-                  {Array.from({ length: 7 }).map((_, j) => (
+                  {Array.from({ length: colCount }).map((_, j) => (
                     <TableCell key={j}><Skeleton className="h-4 w-20" /></TableCell>
                   ))}
                 </TableRow>
               ))
             ) : !contacts.length ? (
               <TableRow>
-                <TableCell colSpan={7}><Empty>ไม่พบผู้ติดต่อ</Empty></TableCell>
+                <TableCell colSpan={colCount}><Empty>{showHidden ? 'ไม่มีผู้ติดต่อที่ซ่อนไว้' : 'ไม่พบผู้ติดต่อ'}</Empty></TableCell>
               </TableRow>
             ) : (
               contacts.map((c) => (
@@ -157,6 +186,20 @@ export function ContactsPage() {
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">{c.repNickname || '-'}</TableCell>
                   <TableCell className="text-xs text-muted-foreground num">{formatThaiDate(c.createdAt)}</TableCell>
+                  {isAdmin && (
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-xs text-muted-foreground"
+                        disabled={setHidden.isPending}
+                        onClick={() => handleToggleHidden(c)}
+                      >
+                        {showHidden ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+                        {showHidden ? 'เลิกซ่อน' : 'ซ่อน'}
+                      </Button>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))
             )}

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { contactService, type ContactListParams } from './service'
 
 export const contactKeys = {
@@ -10,5 +10,13 @@ export function useContacts(params?: ContactListParams) {
   return useQuery({
     queryKey: contactKeys.list(params),
     queryFn: () => contactService.list(params),
+  })
+}
+
+export function useSetContactHidden() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, hidden }: { id: string; hidden: boolean }) => contactService.setHidden(id, hidden),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: contactKeys.all }),
   })
 }

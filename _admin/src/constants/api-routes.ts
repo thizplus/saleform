@@ -30,6 +30,7 @@ export const ADMIN_ROUTES = {
   CUSTOMERS_STATS: `${API_BASE}/admin/customers/stats`,
   // Contacts
   CONTACTS: `${API_BASE}/admin/contacts`,
+  CONTACT_BY_ID: (id: string) => `${API_BASE}/admin/contacts/${id}`,
   // Check-ins
   CHECK_INS: `${API_BASE}/admin/check-ins`,
   CHECK_INS_SUMMARY: `${API_BASE}/admin/check-ins/summary`,

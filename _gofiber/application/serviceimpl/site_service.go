@@ -754,20 +754,7 @@ func (s *siteServiceImpl) AddFollowUp(ctx context.Context, repID uuid.UUID, code
 		}
 		// Replace contacts ถ้าส่ง contacts array มา
 		if req.Contacts != nil {
-			_ = s.contactRepo.DeleteBySiteID(txCtx, site.ID)
-			for i, c := range req.Contacts {
-				contact := &models.Contact{
-					BaseModel:   models.BaseModel{ID: uuid.New()},
-					SiteID:      site.ID,
-					Name:        c.Name,
-					Phone:       normalizePhone(c.Phone),
-					ContactType: c.ContactType,
-					Authority:   c.Authority,
-					Role:        c.Role,
-					IsPrimary:   i == 0,
-				}
-				_ = s.contactRepo.Create(txCtx, contact)
-			}
+			s.replaceContacts(txCtx, site.ID, req.Contacts)
 		} else if req.NewPhone != "" {
 			// Backward compat: เพิ่ม contact เดี่ยว
 			newPhone := normalizePhone(req.NewPhone)
@@ -886,20 +873,7 @@ func (s *siteServiceImpl) LIFFUpdate(ctx context.Context, repID uuid.UUID, code 
 
 	// Replace contacts ถ้าส่งมา
 	if req.Contacts != nil {
-		_ = s.contactRepo.DeleteBySiteID(ctx, site.ID)
-		for i, c := range req.Contacts {
-			contact := &models.Contact{
-				BaseModel:   models.BaseModel{ID: uuid.New()},
-				SiteID:      site.ID,
-				Name:        c.Name,
-				Phone:       normalizePhone(c.Phone),
-				ContactType: c.ContactType,
-				Authority:   c.Authority,
-				Role:        c.Role,
-				IsPrimary:   i == 0,
-			}
-			_ = s.contactRepo.Create(ctx, contact)
-		}
+		s.replaceContacts(ctx, site.ID, req.Contacts)
 	}
 
 	logger.InfoContext(ctx, "LIFF site updated", "code", code, "rep_id", repID)
@@ -942,20 +916,7 @@ func (s *siteServiceImpl) AdminLIFFUpdate(ctx context.Context, code string, req 
 	}
 
 	if req.Contacts != nil {
-		_ = s.contactRepo.DeleteBySiteID(ctx, site.ID)
-		for i, c := range req.Contacts {
-			contact := &models.Contact{
-				BaseModel:   models.BaseModel{ID: uuid.New()},
-				SiteID:      site.ID,
-				Name:        c.Name,
-				Phone:       normalizePhone(c.Phone),
-				ContactType: c.ContactType,
-				Authority:   c.Authority,
-				Role:        c.Role,
-				IsPrimary:   i == 0,
-			}
-			_ = s.contactRepo.Create(ctx, contact)
-		}
+		s.replaceContacts(ctx, site.ID, req.Contacts)
 	}
 
 	logger.InfoContext(ctx, "Admin LIFF site updated", "code", code)
@@ -1065,20 +1026,7 @@ func (s *siteServiceImpl) Update(ctx context.Context, code string, req *dto.Upda
 
 	// Replace contacts ถ้าส่งมา
 	if req.Contacts != nil {
-		_ = s.contactRepo.DeleteBySiteID(ctx, site.ID)
-		for i, c := range req.Contacts {
-			contact := &models.Contact{
-				BaseModel:   models.BaseModel{ID: uuid.New()},
-				SiteID:      site.ID,
-				Name:        c.Name,
-				Phone:       normalizePhone(c.Phone),
-				ContactType: c.ContactType,
-				Authority:   c.Authority,
-				Role:        c.Role,
-				IsPrimary:   i == 0,
-			}
-			_ = s.contactRepo.Create(ctx, contact)
-		}
+		s.replaceContacts(ctx, site.ID, req.Contacts)
 	}
 
 	return nil
@@ -1361,4 +1309,32 @@ func haversineDistance(lat1, lng1, lat2, lng2 float64) float64 {
 			math.Sin(dLng/2)*math.Sin(dLng/2)
 	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
 	return R * c
+}
+
+// replaceContacts แทนที่ผู้ติดต่อทั้งชุดของใบงาน โดยคงสถานะที่แอดมินซ่อนไว้
+func (s *siteServiceImpl) replaceContacts(ctx context.Context, siteID uuid.UUID, inputs []dto.ContactInput) {
+	contacts := make([]*models.Contact, 0, len(inputs))
+	for i, c := range inputs {
+		contacts = append(contacts, &models.Contact{
+			BaseModel:   models.BaseModel{ID: uuid.New()},
+			SiteID:      siteID,
+			Name:        c.Name,
+			Phone:       normalizePhone(c.Phone),
+			ContactType: c.ContactType,
+			Authority:   c.Authority,
+			Role:        c.Role,
+			IsPrimary:   i == 0,
+		})
+	}
+
+	old, err := s.contactRepo.GetBySiteID(ctx, siteID)
+	if err != nil {
+		logger.WarnContext(ctx, "Failed to load contacts before replace", "error", err, "site_id", siteID)
+	}
+	carryAdminHidden(old, contacts)
+
+	_ = s.contactRepo.DeleteBySiteID(ctx, siteID)
+	for _, contact := range contacts {
+		_ = s.contactRepo.Create(ctx, contact)
+	}
 }

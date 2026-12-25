@@ -2,6 +2,7 @@ package repoimpl
 
 import (
 	"context"
+	"time"
 
 	"line-sales-api/domain/models"
 	"line-sales-api/domain/repositories"
@@ -43,6 +44,18 @@ func (r *contactRepository) DeleteBySiteID(ctx context.Context, siteID uuid.UUID
 	return postgres.GetDB(ctx, r.db).Where("site_id = ?", siteID).Delete(&models.Contact{}).Error
 }
 
+func (r *contactRepository) SetAdminHidden(ctx context.Context, id uuid.UUID, hiddenAt *time.Time) error {
+	res := postgres.GetDB(ctx, r.db).Model(&models.Contact{}).Where("id = ?", id).
+		Updates(map[string]any{"admin_hidden_at": hiddenAt})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
 func (r *contactRepository) ListWithSite(ctx context.Context, filter repositories.ContactListFilter) ([]repositories.ContactWithSite, int64, error) {
 	db := postgres.GetDB(ctx, r.db)
 
@@ -52,6 +65,11 @@ func (r *contactRepository) ListWithSite(ctx context.Context, filter repositorie
 		Joins("LEFT JOIN sales_reps ON sales_reps.id = sites.owner_rep_id AND sales_reps.deleted_at IS NULL").
 		Where("contacts.deleted_at IS NULL")
 
+	if filter.Hidden {
+		query = query.Where("contacts.admin_hidden_at IS NOT NULL")
+	} else {
+		query = query.Where("contacts.admin_hidden_at IS NULL")
+	}
 	if filter.RepID != nil {
 		query = query.Where("sites.owner_rep_id = ?", *filter.RepID)
 	}

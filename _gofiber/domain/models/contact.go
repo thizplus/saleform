@@ -1,6 +1,10 @@
 package models
 
-import "github.com/google/uuid"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // Contact stores contacts linked to sites (ผู้ติดต่อหลายคนต่อใบงาน)
 type Contact struct {
@@ -12,4 +16,7 @@ type Contact struct {
 	Authority   string    // มีอำนาจตัดสินใจ, ไม่มีอำนาจ, ไม่แน่ใจ
 	Role        string    // เจ้าของ, ช่าง, ไม่แน่ใจ
 	IsPrimary   bool      `gorm:"not null;default:false"`
+
+	// AdminHiddenAt แอดมินซ่อนจากหน้า "ผู้ติดต่อ" — ใบงานยังเห็นตามปกติ (nil = ไม่ซ่อน)
+	AdminHiddenAt *time.Time
 }
