@@ -1,9 +1,13 @@
+import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Search, Phone, ExternalLink, Star, Eye, EyeOff } from 'lucide-react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog'
 import {
   Pagination, PaginationContent, PaginationItem, PaginationLink,
   PaginationNext, PaginationPrevious, PaginationEllipsis,
@@ -29,6 +33,8 @@ export function ContactsPage() {
 
   const isAdmin = useAuthStore((s) => s.user?.role === 'admin')
   const setHidden = useSetContactHidden()
+  const [hideTarget, setHideTarget] = useState<ContactItem | null>(null)
+  const [hideOpen, setHideOpen] = useState(false)
   const showHidden = searchParams.get('hidden') === '1'
   const colCount = isAdmin ? 8 : 7
 
@@ -67,14 +73,24 @@ export function ContactsPage() {
     setParams((p) => ({ ...p, page }))
   }
 
-  function handleToggleHidden(c: ContactItem) {
-    const hide = !showHidden
-    const label = c.name || formatPhone(c.phone) || 'ผู้ติดต่อนี้'
-    if (hide && !confirm(`ซ่อน "${label}" จากหน้าผู้ติดต่อ?\nใบงาน #${c.siteCode} ยังเห็นชื่อและเบอร์ตามปกติ`)) return
-    setHidden.mutate({ id: c.id, hidden: hide }, {
-      onSuccess: () => toast.success(hide ? 'ซ่อนแล้ว' : 'นำกลับมาแสดงแล้ว'),
+  function saveHidden(c: ContactItem, hidden: boolean) {
+    setHidden.mutate({ id: c.id, hidden }, {
+      onSuccess: () => {
+        setHideOpen(false)
+        toast.success(hidden ? 'ซ่อนแล้ว' : 'นำกลับมาแสดงแล้ว')
+      },
       onError: (err) => toast.error(err instanceof Error ? err.message : 'บันทึกไม่สำเร็จ'),
     })
+  }
+
+  // ซ่อน → ถามยืนยันก่อน, เลิกซ่อน → ทำทันที
+  function handleToggleHidden(c: ContactItem) {
+    if (showHidden) {
+      saveHidden(c, false)
+      return
+    }
+    setHideTarget(c)
+    setHideOpen(true)
   }
 
   return (
@@ -206,6 +222,25 @@ export function ContactsPage() {
           </TableBody>
         </Table>
       </div>
+
+      {/* ยืนยันซ่อนผู้ติดต่อ */}
+      <Dialog open={hideOpen} onOpenChange={setHideOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>ซ่อนผู้ติดต่อ</DialogTitle>
+            <DialogDescription>
+              ซ่อน <b className="text-foreground">{hideTarget?.name || formatPhone(hideTarget?.phone ?? '') || 'ผู้ติดต่อนี้'}</b> จากหน้าผู้ติดต่อ
+              โดยใบงาน #{hideTarget?.siteCode} ยังเห็นชื่อและเบอร์ตามปกติ
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button variant="outline" />}>ยกเลิก</DialogClose>
+            <Button onClick={() => hideTarget && saveHidden(hideTarget, true)} disabled={setHidden.isPending}>
+              {setHidden.isPending ? 'กำลังซ่อน...' : 'ซ่อน'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Pagination */}
       {meta && meta.total > meta.limit && (
