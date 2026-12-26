@@ -30,4 +30,6 @@ type RepDailySales struct {
 	BillDate    time.Time
 	SalesAmount int64
 	BillCount   int
+	// CreditNoteAmount ยอดลดหนี้ (บวก) ที่หักไปแล้วใน SalesAmount
+	CreditNoteAmount int64
 }

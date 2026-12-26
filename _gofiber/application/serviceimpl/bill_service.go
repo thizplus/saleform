@@ -349,21 +349,26 @@ func (s *billServiceImpl) MonthByRep(ctx context.Context, to time.Time) ([]dto.B
 // groupMonthByRep รวมแถวรายวัน (เรียงตามรหัสแล้ว) เป็นรายเซลล์ — บวกเป็นสตางค์ก่อนแปลงเป็นบาท
 func groupMonthByRep(rows []repositories.RepDailySales) []dto.BillRepMonth {
 	result := make([]dto.BillRepMonth, 0)
-	var total int64
+	var total, credit int64
 	for _, r := range rows {
 		if len(result) == 0 || result[len(result)-1].RawCode != r.RawCode {
 			result = append(result, dto.BillRepMonth{RawCode: r.RawCode})
-			total = 0
+			total, credit = 0, 0
 		}
 		rep := &result[len(result)-1]
 		total += r.SalesAmount
+		credit += r.CreditNoteAmount
 		rep.RawName = r.RawName
 		rep.BillCount += r.BillCount
 		rep.TotalSales = float64(total) / 100
+		rep.GrossSales = float64(total+credit) / 100
+		rep.CreditNoteAmount = float64(credit) / 100
 		rep.Days = append(rep.Days, dto.BillRepDay{
 			Date:        r.BillDate.Format("2006-01-02"),
 			SalesAmount: float64(r.SalesAmount) / 100,
 			BillCount:   r.BillCount,
+			GrossSales:       float64(r.SalesAmount+r.CreditNoteAmount) / 100,
+			CreditNoteAmount: float64(r.CreditNoteAmount) / 100,
 		})
 	}
 	return result

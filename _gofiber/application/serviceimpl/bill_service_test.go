@@ -46,7 +46,7 @@ func TestGroupMonthByRep(t *testing.T) {
 	got := groupMonthByRep([]repositories.RepDailySales{
 		{RawCode: "200", RawName: "A", BillDate: day(1), SalesAmount: 10010, BillCount: 2},
 		{RawCode: "212", RawName: "B", BillDate: day(1), SalesAmount: 100000, BillCount: 1},
-		{RawCode: "212", RawName: "B", BillDate: day(23), SalesAmount: -79920, BillCount: 0},
+		{RawCode: "212", RawName: "B", BillDate: day(23), SalesAmount: -79920, BillCount: 0, CreditNoteAmount: 79920},
 	})
 	if len(got) != 2 {
 		t.Fatalf("got %d reps, want 2", len(got))
@@ -56,5 +56,11 @@ func TestGroupMonthByRep(t *testing.T) {
 	}
 	if got[1].TotalSales != 200.8 || len(got[1].Days) != 2 || got[1].Days[1].Date != "2026-12-23" {
 		t.Errorf("rep 212 = %+v", got[1])
+	}
+	if got[1].GrossSales != 1000 || got[1].CreditNoteAmount != 799.2 || got[1].Days[1].GrossSales != 0 {
+		t.Errorf("rep 212 gross/credit = %+v", got[1])
+	}
+	if got[0].GrossSales != 100.1 || got[0].CreditNoteAmount != 0 {
+		t.Errorf("rep 200 gross/credit = %+v", got[0])
 	}
 }

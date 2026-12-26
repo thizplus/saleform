@@ -9,6 +9,8 @@ import type { BillRepMonth } from '../service'
 
 const baht = (n: number) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
+const credit = (n: number) => (n ? `-${baht(n)}` : '-')
+
 const thaiDate = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Date(date + 'T00:00:00').toLocaleDateString('th-TH', options)
 
@@ -33,7 +35,7 @@ export function MonthByRepTable({ to }: { to: string }) {
       <div>
         <h3 className="text-base font-bold">ยอดรวมเดือนรายเซลล์</h3>
         <p className="text-xs text-muted-foreground">
-          1–{thaiDate(to, { day: 'numeric', month: 'short', year: '2-digit' })} · หักลดหนี้แล้ว · กดที่ชื่อเพื่อดูยอดรายวัน
+          1–{thaiDate(to, { day: 'numeric', month: 'short', year: '2-digit' })} · กดที่ชื่อเพื่อดูยอดรายวัน
         </p>
       </div>
 
@@ -50,7 +52,9 @@ export function MonthByRepTable({ to }: { to: string }) {
               <TableRow>
                 <TableHead>พนักงาน</TableHead>
                 <TableHead className="text-right">บิล</TableHead>
-                <TableHead className="text-right">รวมเดือน (฿)</TableHead>
+                <TableHead className="text-right">ยอดรวม (฿)</TableHead>
+                <TableHead className="text-right">ลดหนี้ (฿)</TableHead>
+                <TableHead className="text-right">ยอดสุทธิ (฿)</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -75,12 +79,16 @@ export function MonthByRepTable({ to }: { to: string }) {
                         </button>
                       </TableCell>
                       <TableCell className="text-right num">{rep.billCount}</TableCell>
+                      <TableCell className="text-right num">{baht(rep.grossSales)}</TableCell>
+                      <TableCell className="text-right num">{credit(rep.creditNoteAmount)}</TableCell>
                       <TableCell className="text-right num font-medium">{baht(rep.totalSales)}</TableCell>
                     </TableRow>
                     {open && rep.days.map((d) => (
                       <TableRow key={d.date} className="bg-muted/30">
                         <TableCell className="pl-10 text-muted-foreground">{thaiDate(d.date, { weekday: 'short', day: 'numeric', month: 'short' })}</TableCell>
                         <TableCell className="text-right num">{d.billCount}</TableCell>
+                        <TableCell className="text-right num">{baht(d.grossSales)}</TableCell>
+                        <TableCell className="text-right num">{credit(d.creditNoteAmount)}</TableCell>
                         <TableCell className="text-right num">{baht(d.salesAmount)}</TableCell>
                       </TableRow>
                     ))}
@@ -90,6 +98,8 @@ export function MonthByRepTable({ to }: { to: string }) {
               <TableRow className="font-bold bg-muted/50">
                 <TableCell>รวมทั้งหมด</TableCell>
                 <TableCell className="text-right num">{reps.reduce((s, r) => s + r.billCount, 0)}</TableCell>
+                <TableCell className="text-right num">{baht(reps.reduce((s, r) => s + r.grossSales, 0))}</TableCell>
+                <TableCell className="text-right num">{credit(reps.reduce((s, r) => s + r.creditNoteAmount, 0))}</TableCell>
                 <TableCell className="text-right num">{baht(reps.reduce((s, r) => s + r.totalSales, 0))}</TableCell>
               </TableRow>
             </TableBody>

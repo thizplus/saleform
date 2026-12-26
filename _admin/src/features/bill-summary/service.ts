@@ -48,8 +48,11 @@ export interface BillRepMonth {
   rawCode: string
   rawName: string
   billCount: number
+  /** ยอดสุทธิ = grossSales - creditNoteAmount */
   totalSales: number
-  days: { date: string; salesAmount: number; billCount: number }[]
+  grossSales: number
+  creditNoteAmount: number
+  days: { date: string; salesAmount: number; billCount: number; grossSales: number; creditNoteAmount: number }[]
 }
 
 export const billService = {

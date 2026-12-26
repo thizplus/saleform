@@ -59,6 +59,9 @@ type BillRepMonth struct {
 	RawName    string       `json:"rawName"`
 	BillCount  int          `json:"billCount"`
 	TotalSales float64      `json:"totalSales"` // บาท (หักลดหนี้แล้ว)
+	// GrossSales - CreditNoteAmount = TotalSales
+	GrossSales       float64 `json:"grossSales"`       // บาท (ก่อนลดหนี้)
+	CreditNoteAmount float64 `json:"creditNoteAmount"` // บาท
 	Days       []BillRepDay `json:"days"`
 }
 
@@ -66,4 +69,6 @@ type BillRepDay struct {
 	Date        string  `json:"date"`
 	SalesAmount float64 `json:"salesAmount"` // บาท (หักลดหนี้แล้ว)
 	BillCount   int     `json:"billCount"`
+	GrossSales       float64 `json:"grossSales"`       // บาท (ก่อนลดหนี้)
+	CreditNoteAmount float64 `json:"creditNoteAmount"` // บาท
 }

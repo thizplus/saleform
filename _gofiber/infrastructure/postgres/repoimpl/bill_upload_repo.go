@@ -91,7 +91,7 @@ func (r *billUploadRepository) ListDailySalesByRep(ctx context.Context, from, to
 	var rows []repositories.RepDailySales
 	err := postgres.GetDB(ctx, r.db).
 		Table("bill_items").
-		Select("bill_items.raw_code, MAX(bill_items.raw_name) AS raw_name, bill_uploads.bill_date, SUM(bill_items.sales_amount) AS sales_amount, SUM(bill_items.bill_count) AS bill_count").
+		Select("bill_items.raw_code, MAX(bill_items.raw_name) AS raw_name, bill_uploads.bill_date, SUM(bill_items.sales_amount) AS sales_amount, SUM(bill_items.bill_count) AS bill_count, COALESCE(SUM(bill_items.credit_note_amount), 0) AS credit_note_amount").
 		Joins("JOIN bill_uploads ON bill_uploads.id = bill_items.bill_upload_id").
 		// เงื่อนไขต้องตรงกับ GetMTDSalesByRep เพื่อให้ผลรวมเท่ากับ "รวมเดือน" ในข้อความ LINE
 		Where("bill_uploads.deleted_at IS NULL AND bill_items.deleted_at IS NULL").
