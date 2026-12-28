@@ -26,6 +26,7 @@ func (h *AdminExportHandler) ExportSites(c *fiber.Ctx) error {
 	resp, err := h.siteService.List(ctx, nil, &dto.SiteListFilter{
 		Page:  1,
 		Limit: 10000,
+		GroupID: c.Query("groupId"),
 	})
 	if err != nil {
 		logger.ErrorContext(ctx, "Export failed", "error", err)

@@ -9,8 +9,10 @@ export interface LineGroup {
   expressSourceId: string | null
   memberCount: number
   repCount: number
-  /** ถูกเลือกให้รับสรุป/แจ้งเตือนอยู่ */
-  receivesSummary: boolean
+  /** รับแจ้งเตือนอัปโหลดและสรุปบิล */
+  notifyEnabled: boolean
+  /** HH:MM, ว่าง = ไม่ส่งสรุปอัตโนมัติ */
+  summaryTime: string
   /** บอทไม่อยู่ในกลุ่มแล้ว */
   leftAt: string | null
   createdAt: string
@@ -20,6 +22,8 @@ export interface GroupSettings {
   expressSourceId: string
   /** เซลล์ทั้งหมดของกลุ่ม */
   repIds: string[]
+  notifyEnabled: boolean
+  summaryTime: string
 }
 
 export const groupService = {

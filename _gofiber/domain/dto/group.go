@@ -10,7 +10,8 @@ type GroupResponse struct {
 	ExpressSourceID *string    `json:"expressSourceId"` // null = ยังไม่ได้เลือก
 	MemberCount     int        `json:"memberCount"`
 	RepCount        int        `json:"repCount"`
-	ReceivesSummary bool       `json:"receivesSummary"` // ถูกเลือกให้รับสรุป/แจ้งเตือนอยู่
+	NotifyEnabled   bool       `json:"notifyEnabled"` // รับแจ้งเตือนอัปโหลดและสรุปบิล
+	SummaryTime     string     `json:"summaryTime"`   // "HH:MM", ว่าง = ไม่ส่งอัตโนมัติ
 	LeftAt          *time.Time `json:"leftAt"`          // บอทไม่อยู่ในกลุ่มแล้ว
 	CreatedAt       time.Time  `json:"createdAt"`
 }
@@ -23,6 +24,8 @@ type UpdateGroupRequest struct {
 type ConfigureGroupRequest struct {
 	ExpressSourceID string   `json:"expressSourceId"`
 	RepIDs          []string `json:"repIds"`
+	NotifyEnabled   *bool    `json:"notifyEnabled"` // null = คงค่าเดิม
+	SummaryTime     *string  `json:"summaryTime"`   // null = คงค่าเดิม
 }
 
 // RefreshGroupsResponse ผลการดึงข้อมูลกลุ่มจาก LINE

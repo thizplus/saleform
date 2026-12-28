@@ -72,6 +72,9 @@ func (r *siteRepository) List(ctx context.Context, filter repositories.SiteFilte
 	if filter.RepID != nil {
 		db = db.Where("owner_rep_id = ?", *filter.RepID)
 	}
+	if filter.GroupID != nil {
+		db = db.Where("line_group_id = ?", *filter.GroupID)
+	}
 	if filter.Amphoe != "" {
 		db = db.Where("amphoe = ?", filter.Amphoe)
 	}
@@ -183,15 +186,15 @@ func (r *siteRepository) CountOverdue(ctx context.Context, repID uuid.UUID) (int
 	return int(count), err
 }
 
-func (r *siteRepository) CountByStatusAll(ctx context.Context, repID *uuid.UUID) (map[string]int, error) {
+func (r *siteRepository) CountByStatusAll(ctx context.Context, groupID *uuid.UUID) (map[string]int, error) {
 	type row struct {
 		Status string
 		Count  int
 	}
 	var rows []row
 	db := postgres.GetDB(ctx, r.db).Model(&models.Site{})
-	if repID != nil {
-		db = db.Where("owner_rep_id = ?", *repID)
+	if groupID != nil {
+		db = db.Where("line_group_id = ?", *groupID)
 	}
 	err := db.Select("status, count(*) as count").Group("status").Scan(&rows).Error
 	if err != nil {

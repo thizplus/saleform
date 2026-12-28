@@ -133,6 +133,7 @@ type AnalyticsFilter struct {
 	To     string `query:"to"`
 	RepID  string `query:"repId"`
 	Amphoe string `query:"amphoe"`
+	GroupID string `query:"groupId"`
 }
 
 type TrendFilter struct {
@@ -141,4 +142,5 @@ type TrendFilter struct {
 	Bucket string `query:"bucket"` // day, week
 	RepID  string `query:"repId"`
 	Amphoe string `query:"amphoe"`
+	GroupID string `query:"groupId"`
 }

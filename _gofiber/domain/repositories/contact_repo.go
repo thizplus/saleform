@@ -10,19 +10,20 @@ import (
 )
 
 type ContactListFilter struct {
-	RepID  *uuid.UUID
-	Search string
-	Hidden bool // true = เฉพาะที่แอดมินซ่อนไว้, false = เฉพาะที่ไม่ซ่อน
-	Limit  int
-	Offset int
+	RepID   *uuid.UUID
+	GroupID *uuid.UUID
+	Search  string
+	Hidden  bool // true = เฉพาะที่แอดมินซ่อนไว้, false = เฉพาะที่ไม่ซ่อน
+	Limit   int
+	Offset  int
 }
 
 type ContactWithSite struct {
 	models.Contact
-	SiteCode     string
-	CustomerName string
-	OwnerRepID   uuid.UUID
-	RepNickname  string
+	SiteCode       string
+	CustomerName   string
+	OwnerRepID     uuid.UUID
+	RepNickname    string
 	RepDisplayName string
 }
 

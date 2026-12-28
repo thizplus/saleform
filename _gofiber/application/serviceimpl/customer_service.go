@@ -27,7 +27,7 @@ func NewCustomerService(customerRepo repositories.CustomerRepository, expressRep
 	return &customerServiceImpl{customerRepo: customerRepo, expressRepo: expressRepo}
 }
 
-func (s *customerServiceImpl) ImportXLSX(ctx context.Context, reader io.Reader) (*dto.CustomerImportResponse, error) {
+func (s *customerServiceImpl) ImportXLSX(ctx context.Context, reader io.Reader, expressSourceID string) (*dto.CustomerImportResponse, error) {
 	f, err := excelize.OpenReader(reader)
 	if err != nil {
 		return nil, fmt.Errorf("ไม่สามารถอ่านไฟล์ XLSX ได้: %w", err)
@@ -44,9 +44,9 @@ func (s *customerServiceImpl) ImportXLSX(ctx context.Context, reader io.Reader) 
 		return nil, fmt.Errorf("ไฟล์ไม่มีข้อมูล (พบแค่ %d แถว)", len(rows))
 	}
 
-	express, err := s.expressRepo.GetDefault(ctx)
+	express, err := resolveExpress(ctx, s.expressRepo, expressSourceID)
 	if err != nil {
-		return nil, fmt.Errorf("ไม่พบ Express ที่เปิดใช้งาน: %w", err)
+		return nil, err
 	}
 
 	var customers []models.Customer
@@ -159,6 +159,7 @@ func (s *customerServiceImpl) List(ctx context.Context, filter *dto.CustomerList
 	rows, total, err := s.customerRepo.List(ctx, repositories.CustomerListFilter{
 		Search:  filter.Search,
 		RepCode: filter.RepCode,
+		ExpressSourceID: parseUUID(filter.ExpressSourceID),
 		Tab:     filter.Tab,
 		Limit:   limit,
 		Offset:  (page - 1) * limit,
@@ -217,8 +218,12 @@ func (s *customerServiceImpl) Update(ctx context.Context, id uuid.UUID, req *dto
 	return s.customerRepo.Update(ctx, c)
 }
 
-func (s *customerServiceImpl) Count(ctx context.Context) (int64, error) {
-	return s.customerRepo.Count(ctx)
+func (s *customerServiceImpl) Count(ctx context.Context, expressSourceID string) (int64, error) {
+	return s.customerRepo.Count(ctx, parseUUID(expressSourceID))
+}
+
+func (s *customerServiceImpl) RepCodes(ctx context.Context, expressSourceID string) ([]string, error) {
+	return s.customerRepo.RepCodes(ctx, parseUUID(expressSourceID))
 }
 
 // ─── Phone Parsing ───

@@ -51,11 +51,13 @@ func (r *checkInRepository) GetLastDrivingBefore(ctx context.Context, repID uuid
 	return &checkIn, nil
 }
 
-func (r *checkInRepository) ListByDate(ctx context.Context, date time.Time) ([]models.DailyCheckIn, error) {
+func (r *checkInRepository) ListByDate(ctx context.Context, date time.Time, groupID *uuid.UUID) ([]models.DailyCheckIn, error) {
+	db := postgres.GetDB(ctx, r.db).Where("check_in_date = ?", date)
+	if groupID != nil {
+		db = db.Where("line_group_id = ?", *groupID)
+	}
 	var checkIns []models.DailyCheckIn
-	err := postgres.GetDB(ctx, r.db).
-		Where("check_in_date = ?", date).
-		Order("created_at ASC").
+	err := db.Order("created_at ASC").
 		Find(&checkIns).Error
 	return checkIns, err
 }
@@ -83,13 +85,15 @@ func (r *checkInRepository) SummaryByRep(ctx context.Context, repID uuid.UUID, f
 	return res.TotalKM, res.Days, err
 }
 
-func (r *checkInRepository) SummaryAllReps(ctx context.Context, from, to time.Time) ([]repositories.RepCheckInSummaryRow, error) {
-	var rows []repositories.RepCheckInSummaryRow
-	err := postgres.GetDB(ctx, r.db).
+func (r *checkInRepository) SummaryAllReps(ctx context.Context, groupID *uuid.UUID, from, to time.Time) ([]repositories.RepCheckInSummaryRow, error) {
+	db := postgres.GetDB(ctx, r.db).
 		Table("daily_check_ins").
 		Select("rep_id, COALESCE(SUM(daily_km), 0) as total_km, COUNT(*) as days").
-		Where("check_in_date >= ? AND check_in_date <= ? AND deleted_at IS NULL", from, to).
-		Group("rep_id").
-		Scan(&rows).Error
+		Where("check_in_date >= ? AND check_in_date <= ? AND deleted_at IS NULL", from, to)
+	if groupID != nil {
+		db = db.Where("line_group_id = ?", *groupID)
+	}
+	var rows []repositories.RepCheckInSummaryRow
+	err := db.Group("rep_id").Scan(&rows).Error
 	return rows, err
 }

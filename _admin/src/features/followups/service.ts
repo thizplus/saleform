@@ -10,9 +10,9 @@ interface SiteListResponse {
 }
 
 export const followUpService = {
-  async getByTab(tab: string): Promise<SiteBrief[]> {
+  async getByTab(tab: string, groupId: string | null): Promise<SiteBrief[]> {
     const res = await apiClient.get<{ data: SiteListResponse }>(ADMIN_ROUTES.SITES, {
-      params: { tab, limit: 200 },
+      params: { tab, limit: 200, groupId: groupId || undefined },
     })
     return res.data.data.sites
   },

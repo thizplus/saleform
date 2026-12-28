@@ -2,12 +2,12 @@ import * as React from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Empty, OutcomeLegend, PageHeader, Panel } from '@/components/shared'
 import { FilterBar } from '@/components/shared/filter-bar'
-import { useByArea, useReps } from '@/features/analytics'
+import { useByArea, useGroupReps } from '@/features/analytics'
 import { AreaChart } from '../components/AreaChart'
 import { AreaTable } from '../components/AreaTable'
 
 export function AreasPage() {
-  const { data: reps } = useReps()
+  const { data: reps } = useGroupReps()
   const { data: areas, isLoading } = useByArea()
 
   const repItems = React.useMemo(

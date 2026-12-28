@@ -39,12 +39,6 @@ func (r *expressSourceRepository) List(ctx context.Context) ([]models.ExpressSou
 	return sources, err
 }
 
-func (r *expressSourceRepository) GetDefault(ctx context.Context) (*models.ExpressSource, error) {
-	var source models.ExpressSource
-	err := postgres.GetDB(ctx, r.db).Where("is_active").Order("created_at ASC").Take(&source).Error
-	return &source, err
-}
-
 func (r *expressSourceRepository) BillStats(ctx context.Context) ([]repositories.ExpressBillStat, error) {
 	var stats []repositories.ExpressBillStat
 	err := postgres.GetDB(ctx, r.db).

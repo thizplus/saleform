@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '@/stores/auth'
+import { useGroupId } from '@/stores/group-filter'
 import { apiClient } from '@/lib/api-client'
 import { ADMIN_ROUTES } from '@/constants/api-routes'
 import {
@@ -52,11 +53,12 @@ const NAV = [
 ]
 
 function useSidebarBadges() {
+  const groupId = useGroupId()
   const { data: overdueData } = useQuery({
-    queryKey: ['sidebar-badge', 'overdue'],
+    queryKey: ['sidebar-badge', 'overdue', groupId],
     queryFn: async () => {
       const res = await apiClient.get<{ data: { total: number } }>(ADMIN_ROUTES.SITES, {
-        params: { tab: 'overdue', limit: 1 },
+        params: { tab: 'overdue', limit: 1, groupId: groupId || undefined },
       })
       return res.data.data.total
     },

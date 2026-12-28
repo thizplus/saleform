@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useGroupId } from '@/stores/group-filter'
 import { contactService, type ContactListParams } from './service'
 
 export const contactKeys = {
@@ -7,9 +8,10 @@ export const contactKeys = {
 }
 
 export function useContacts(params?: ContactListParams) {
+  const scoped = { ...params, groupId: useGroupId() ?? undefined }
   return useQuery({
-    queryKey: contactKeys.list(params),
-    queryFn: () => contactService.list(params),
+    queryKey: contactKeys.list(scoped),
+    queryFn: () => contactService.list(scoped),
   })
 }
 

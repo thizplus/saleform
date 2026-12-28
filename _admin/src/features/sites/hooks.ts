@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useGroupId } from '@/stores/group-filter'
 import { siteService, type SiteListParams } from './service'
 
 export const siteKeys = {
@@ -8,9 +9,10 @@ export const siteKeys = {
 }
 
 export function useSiteList(params?: SiteListParams) {
+  const scoped = { ...params, groupId: useGroupId() ?? undefined }
   return useQuery({
-    queryKey: siteKeys.list(params),
-    queryFn: () => siteService.getList(params),
+    queryKey: siteKeys.list(scoped),
+    queryFn: () => siteService.getList(scoped),
   })
 }
 

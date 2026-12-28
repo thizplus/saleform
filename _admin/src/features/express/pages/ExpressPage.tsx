@@ -14,7 +14,9 @@ import { Empty, PageHeader } from '@/components/shared'
 import { apiErrorMessage } from '@/lib/api-error'
 import { formatThaiDate } from '@/lib/format-th'
 import { useCreateExpress, useExpressSources, useUpdateExpress } from '../hooks'
-import type { ExpressSource } from '../service'
+import type { ExpressInput, ExpressSource } from '../service'
+
+const EMPTY: ExpressInput = { name: '', storePrefix: '1', specialPrefix: '3' }
 
 export function ExpressPage() {
   const { data: sources, isLoading, isError } = useExpressSources()
@@ -23,20 +25,19 @@ export function ExpressPage() {
 
   const [open, setOpen] = React.useState(false)
   const [editing, setEditing] = React.useState<ExpressSource | null>(null)
-  const [name, setName] = React.useState('')
+  const [form, setForm] = React.useState<ExpressInput>(EMPTY)
   const saving = create.isPending || update.isPending
-  const defaultName = sources?.find((s) => s.isDefault)?.name
 
   function openDialog(source: ExpressSource | null) {
     setEditing(source)
-    setName(source?.name ?? '')
+    setForm(source ? { name: source.name, storePrefix: source.storePrefix, specialPrefix: source.specialPrefix } : EMPTY)
     setOpen(true)
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    const value = name.trim()
-    if (!value || saving) return
+    const data = { ...form, name: form.name.trim() }
+    if (!data.name || saving) return
     const options = {
       onSuccess: () => {
         toast.success(editing ? 'บันทึกแล้ว' : 'เพิ่ม Express แล้ว')
@@ -44,8 +45,8 @@ export function ExpressPage() {
       },
       onError: (err: unknown) => toast.error(apiErrorMessage(err, 'บันทึกไม่สำเร็จ')),
     }
-    if (editing) update.mutate({ id: editing.id, data: { name: value } }, options)
-    else create.mutate(value, options)
+    if (editing) update.mutate({ id: editing.id, data }, options)
+    else create.mutate(data, options)
   }
 
   function toggleActive(source: ExpressSource, isActive: boolean) {
@@ -61,12 +62,6 @@ export function ExpressPage() {
         <Button onClick={() => openDialog(null)}><Plus className="size-4" />เพิ่ม Express</Button>
       </PageHeader>
 
-      {(sources?.length ?? 0) > 1 && (
-        <p className="rounded-lg border bg-muted/50 px-4 py-3 text-sm">
-          ตอนนี้ยังเลือก Express ตอนอัปโหลดบิลไม่ได้ ทุกไฟล์จะเข้า <b>{defaultName}</b> — อย่าเพิ่งอัปไฟล์ของชุดอื่น
-        </p>
-      )}
-
       {isLoading ? (
         <Skeleton className="h-16 rounded-lg border" />
       ) : isError ? (
@@ -80,14 +75,13 @@ export function ExpressPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-bold">{s.name}</span>
-                  {s.isDefault && <Badge variant="secondary">ใช้อัปโหลดบิลอยู่</Badge>}
                   {!s.isActive && <Badge variant="outline">ปิดใช้งาน</Badge>}
                 </div>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {s.billCount > 0 ? `ไฟล์บิล ${s.billCount} วัน · ล่าสุด ${formatThaiDate(s.lastBillDate)}` : 'ยังไม่มีไฟล์บิล'}
                 </p>
               </div>
-              <Button variant="ghost" size="icon-sm" aria-label={`แก้ชื่อ ${s.name}`} onClick={() => openDialog(s)}>
+              <Button variant="ghost" size="icon-sm" aria-label={`แก้ไข ${s.name}`} onClick={() => openDialog(s)}>
                 <Pencil className="size-3.5" />
               </Button>
               <Switch
@@ -105,16 +99,27 @@ export function ExpressPage() {
         <DialogContent className="sm:max-w-sm">
           <form onSubmit={handleSubmit} className="space-y-4">
             <DialogHeader>
-              <DialogTitle>{editing ? 'แก้ชื่อ Express' : 'เพิ่ม Express'}</DialogTitle>
+              <DialogTitle>{editing ? 'แก้ไข Express' : 'เพิ่ม Express'}</DialogTitle>
               <DialogDescription>ตั้งชื่อให้แอดมินแยกออกว่าไฟล์มาจากชุดไหน</DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
               <Label htmlFor="express-name">ชื่อ</Label>
-              <Input id="express-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น Express 2" autoFocus />
+              <Input id="express-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="เช่น Express 2" autoFocus />
             </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="express-store">รหัสหน้าร้านขึ้นต้นด้วย</Label>
+                <Input id="express-store" inputMode="numeric" maxLength={3} value={form.storePrefix} onChange={(e) => setForm({ ...form, storePrefix: e.target.value })} placeholder="ไม่มี" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="express-special">กรณีพิเศษขึ้นต้นด้วย</Label>
+                <Input id="express-special" inputMode="numeric" maxLength={3} value={form.specialPrefix} onChange={(e) => setForm({ ...form, specialPrefix: e.target.value })} placeholder="ไม่มี" />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">ใช้แยกยอดหน้าร้านและกรณีพิเศษออกจากเซลล์ในข้อความสรุป</p>
             <DialogFooter>
               <DialogClose render={<Button type="button" variant="outline" />}>ยกเลิก</DialogClose>
-              <Button type="submit" disabled={!name.trim() || saving}>{saving ? 'กำลังบันทึก...' : 'บันทึก'}</Button>
+              <Button type="submit" disabled={!form.name.trim() || saving}>{saving ? 'กำลังบันทึก...' : 'บันทึก'}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

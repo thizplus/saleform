@@ -44,6 +44,7 @@ export interface SiteListParams {
   q?: string
   status?: string
   repId?: string
+  groupId?: string
   amphoe?: string
   stage?: string
   repRole?: string

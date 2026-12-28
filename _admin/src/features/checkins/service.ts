@@ -38,13 +38,13 @@ export interface TeamSummary {
 }
 
 export const checkInsService = {
-  async listByDate(date: string): Promise<CheckInRow[]> {
-    const res = await apiClient.get<{ data: CheckInRow[] }>(ADMIN_ROUTES.CHECK_INS, { params: { date } })
+  async listByDate(date: string, groupId: string | null): Promise<CheckInRow[]> {
+    const res = await apiClient.get<{ data: CheckInRow[] }>(ADMIN_ROUTES.CHECK_INS, { params: { date, groupId: groupId || undefined } })
     return res.data.data
   },
 
-  async teamSummary(period: string): Promise<TeamSummary> {
-    const res = await apiClient.get<{ data: TeamSummary }>(ADMIN_ROUTES.CHECK_INS_SUMMARY, { params: { period } })
+  async teamSummary(period: string, groupId: string | null): Promise<TeamSummary> {
+    const res = await apiClient.get<{ data: TeamSummary }>(ADMIN_ROUTES.CHECK_INS_SUMMARY, { params: { period, groupId: groupId || undefined } })
     return res.data.data
   },
 

@@ -20,6 +20,7 @@ type CustomerItem struct {
 type CustomerListFilter struct {
 	Search   string `query:"q"`
 	RepCode  string `query:"repCode"`
+	ExpressSourceID string `query:"expressSourceId"`
 	Tab      string `query:"tab"` // all, complete, incomplete
 	Page     int    `query:"page"`
 	Limit    int    `query:"limit"`

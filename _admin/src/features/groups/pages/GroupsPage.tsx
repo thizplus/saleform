@@ -19,7 +19,7 @@ function GroupStatus({ group }: { group: LineGroup }) {
   if (group.leftAt) return <Badge variant="destructive">บอทออกจากกลุ่มแล้ว</Badge>
   return (
     <>
-      {group.receivesSummary ? <Badge>รับสรุปและแจ้งเตือน</Badge> : <Badge variant="secondary">ยังไม่เปิดแจ้งเตือน</Badge>}
+      {group.notifyEnabled ? <Badge>{group.summaryTime ? `ส่งสรุป ${group.summaryTime} น.` : 'เปิดแจ้งเตือน'}</Badge> : <Badge variant="secondary">ยังไม่เปิดแจ้งเตือน</Badge>}
       {!group.expressSourceId && <Badge variant="outline">ยังไม่ได้เลือก Express</Badge>}
       {group.repCount === 0 && <Badge variant="outline">ยังไม่ได้จัดเซลล์</Badge>}
     </>
@@ -65,7 +65,7 @@ export function GroupsPage() {
 
   return (
     <>
-      <PageHeader title="กลุ่ม LINE" description="เชิญบอทเข้ากลุ่ม LINE แล้วกลุ่มจะขึ้นที่นี่เอง จากนั้นเลือก Express และเซลล์ของแต่ละกลุ่ม">
+      <PageHeader title="กลุ่ม LINE" description="เชิญบอทเข้ากลุ่ม LINE แล้วกลุ่มจะขึ้นที่นี่เอง จากนั้นตั้งค่า Express เซลล์ และการแจ้งเตือนของแต่ละกลุ่ม">
         <Button variant="outline" onClick={handleRefresh} disabled={refresh.isPending}>
           <RefreshCw className={refresh.isPending ? 'size-4 animate-spin' : 'size-4'} />
           อัปเดตจาก LINE
@@ -109,7 +109,7 @@ export function GroupsPage() {
                   <Button variant="outline" size="sm" onClick={() => { setTarget(g); setSettingsOpen(true) }}>
                     <Settings className="size-3.5" />ตั้งค่า
                   </Button>
-                  {!g.receivesSummary && g.repCount === 0 && (
+                  {!g.notifyEnabled && g.repCount === 0 && (
                     <Button variant="ghost" size="icon-sm" aria-label="ลบกลุ่ม" onClick={() => { setTarget(g); setDeleteOpen(true) }}>
                       <Trash2 className="size-3.5" />
                     </Button>

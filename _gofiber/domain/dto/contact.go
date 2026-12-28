@@ -4,6 +4,7 @@ import "time"
 
 type ContactListFilter struct {
 	RepID  string `query:"repId"`
+	GroupID string `query:"groupId"`
 	Search string `query:"q"`
 	Hidden bool   `query:"hidden"`
 	Page   int    `query:"page"`

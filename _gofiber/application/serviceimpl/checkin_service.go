@@ -213,8 +213,8 @@ func (s *checkInServiceImpl) EveningSummary(ctx context.Context, repID uuid.UUID
 	}, nil
 }
 
-func (s *checkInServiceImpl) ListByDate(ctx context.Context, date time.Time) ([]dto.AdminCheckInRow, error) {
-	checkIns, err := s.checkInRepo.ListByDate(ctx, date)
+func (s *checkInServiceImpl) ListByDate(ctx context.Context, date time.Time, groupID *uuid.UUID) ([]dto.AdminCheckInRow, error) {
+	checkIns, err := s.checkInRepo.ListByDate(ctx, date, groupID)
 	if err != nil {
 		return nil, err
 	}
@@ -300,8 +300,8 @@ func (s *checkInServiceImpl) RepSummary(ctx context.Context, repID uuid.UUID, fr
 	}, nil
 }
 
-func (s *checkInServiceImpl) TeamSummary(ctx context.Context, from, to time.Time) (*dto.TeamCheckInSummary, error) {
-	rows, err := s.checkInRepo.SummaryAllReps(ctx, from, to)
+func (s *checkInServiceImpl) TeamSummary(ctx context.Context, groupID *uuid.UUID, from, to time.Time) (*dto.TeamCheckInSummary, error) {
+	rows, err := s.checkInRepo.SummaryAllReps(ctx, groupID, from, to)
 	if err != nil {
 		return nil, err
 	}

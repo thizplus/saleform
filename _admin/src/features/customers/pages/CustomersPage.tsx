@@ -24,7 +24,9 @@ import {
 } from '@/components/ui/pagination'
 import { PageHeader, Empty } from '@/components/shared'
 import { formatPhone, formatThaiDate } from '@/lib/format-th'
-import { useCustomers, useCustomerStats, useIncompleteCount, customerKeys } from '../hooks'
+import { useExpressSources } from '@/features/express'
+import { apiErrorMessage } from '@/lib/api-error'
+import { useCustomers, useCustomerRepCodes, useCustomerStats, useIncompleteCount, customerKeys } from '../hooks'
 import { customerService, type CustomerItem, type CustomerPhone, type CustomerListParams } from '../service'
 
 const TABS = [
@@ -39,7 +41,13 @@ export function CustomersPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [editCustomer, setEditCustomer] = useState<CustomerItem | null>(null)
 
+  const { data: sources } = useExpressSources()
+  const expressId = searchParams.get('express') || sources?.find((s) => s.isActive)?.id
+  const express = sources?.find((s) => s.id === expressId)
+  const expressItems = (sources ?? []).map((s) => ({ value: s.id, label: s.name }))
+
   const params: CustomerListParams = {
+    expressSourceId: expressId,
     q: searchParams.get('q') || undefined,
     repCode: searchParams.get('repCode') || undefined,
     tab: searchParams.get('tab') || 'all',
@@ -52,6 +60,7 @@ export function CustomersPage() {
   function setParams(updater: (prev: CustomerListParams) => CustomerListParams) {
     const next = updater(params)
     const sp = new URLSearchParams()
+    if (searchParams.get('express') && next.expressSourceId) sp.set('express', next.expressSourceId)
     if (next.q) sp.set('q', next.q)
     if (next.repCode) sp.set('repCode', next.repCode)
     if (next.tab && next.tab !== 'all') sp.set('tab', next.tab)
@@ -60,21 +69,22 @@ export function CustomersPage() {
   }
 
   const { data, isLoading } = useCustomers(params)
-  const { data: stats } = useCustomerStats()
-  const { data: incompleteCount } = useIncompleteCount()
+  const { data: stats } = useCustomerStats(expressId)
+  const { data: incompleteCount } = useIncompleteCount(expressId)
   const customers = data?.data ?? []
   const meta = data?.meta
 
   const importMutation = useMutation({
-    mutationFn: (file: File) => customerService.importXLSX(file),
+    mutationFn: (file: File) => customerService.importXLSX(file, expressId!),
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: customerKeys.all })
       toast.success(`นำเข้าสำเร็จ — ใหม่ ${result.created} / อัปเดต ${result.updated}`)
     },
-    onError: (err) => toast.error(err instanceof Error ? err.message : 'นำเข้าไม่สำเร็จ'),
+    onError: (err) => toast.error(apiErrorMessage(err, 'นำเข้าไม่สำเร็จ')),
   })
 
-  const repCodes = ['101', '102', '107', '108', '109', '200', '203', '204', '210', '211', '212', '213']
+  const { data: repCodes } = useCustomerRepCodes(expressId)
+  const repItems = [{ value: 'all', label: 'ทุกพนักงาน' }, ...(repCodes ?? []).map((c) => ({ value: c, label: `พนักงาน ${c}` }))]
 
   return (
     <>
@@ -101,24 +111,31 @@ export function CustomersPage() {
 
       {/* Filters */}
       <div className="flex flex-wrap gap-3 items-center">
+        {expressItems.length > 1 && (
+          <Select items={expressItems} value={expressId ?? null} onValueChange={(v) => { if (v) setSearchParams(new URLSearchParams({ express: v }), { replace: true }) }}>
+            <SelectTrigger className="w-40" aria-label="Express"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {expressItems.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}
         <div className="relative flex-1 min-w-48">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
           <Input placeholder="ค้นหารหัส ชื่อ เบอร์โทร" value={search}
             onChange={(e) => setParams((p) => ({ ...p, q: e.target.value || undefined, page: 1 }))}
             className="pl-8" />
         </div>
-        <Select value={params.repCode || 'all'} onValueChange={(v) => setParams((p) => ({ ...p, repCode: v === 'all' ? undefined : v, page: 1 }))}>
+        <Select items={repItems} value={params.repCode || 'all'} onValueChange={(v) => setParams((p) => ({ ...p, repCode: v === 'all' ? undefined : v, page: 1 }))}>
           <SelectTrigger className="w-40"><SelectValue placeholder="ทุกพนักงาน" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">ทุกพนักงาน</SelectItem>
-            {repCodes.map((c) => <SelectItem key={c} value={c}>พนักงาน {c}</SelectItem>)}
+            {repItems.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
           </SelectContent>
         </Select>
         <div>
           <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; if (f) importMutation.mutate(f); e.target.value = '' }} />
-          <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={importMutation.isPending}>
-            {importMutation.isPending ? 'กำลังนำเข้า...' : <><Upload className="size-4 mr-1.5" /> นำเข้า XLSX</>}
+          <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={importMutation.isPending || !expressId}>
+            {importMutation.isPending ? 'กำลังนำเข้า...' : <><Upload className="size-4 mr-1.5" /> นำเข้า XLSX{expressItems.length > 1 && express && ` เข้า ${express.name}`}</>}
           </Button>
         </div>
       </div>

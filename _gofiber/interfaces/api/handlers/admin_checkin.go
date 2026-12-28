@@ -22,7 +22,7 @@ func (h *AdminCheckInHandler) ListByDate(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 	date := parseDateParam(c, "date")
 
-	rows, err := h.checkInService.ListByDate(ctx, date)
+	rows, err := h.checkInService.ListByDate(ctx, date, groupIDParam(c))
 	if err != nil {
 		return utils.InternalErrorResponse(c, "Failed to list check-ins")
 	}
@@ -34,7 +34,7 @@ func (h *AdminCheckInHandler) TeamSummary(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 	from, to := parsePeriodParams(c)
 
-	resp, err := h.checkInService.TeamSummary(ctx, from, to)
+	resp, err := h.checkInService.TeamSummary(ctx, groupIDParam(c), from, to)
 	if err != nil {
 		return utils.InternalErrorResponse(c, "Failed to get summary")
 	}
@@ -61,6 +61,15 @@ func (h *AdminCheckInHandler) RepSummary(c *fiber.Ctx) error {
 }
 
 // helpers
+
+// groupIDParam กลุ่มที่เลือกดู (nil = ทุกกลุ่ม)
+func groupIDParam(c *fiber.Ctx) *uuid.UUID {
+	id, err := uuid.Parse(c.Query("groupId"))
+	if err != nil {
+		return nil
+	}
+	return &id
+}
 
 func parseDateParam(c *fiber.Ctx, param string) time.Time {
 	loc, _ := time.LoadLocation("Asia/Bangkok")

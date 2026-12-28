@@ -54,15 +54,11 @@ type Container struct {
 	AdminCustomerHandler       *handlers.AdminCustomerHandler
 	AdminBillHandler           *handlers.AdminBillHandler
 	AdminExpressHandler        *handlers.AdminExpressHandler
-	AdminDailySummaryHandler   *handlers.AdminDailySummaryHandler
 	LIFFCheckInHandler         *handlers.LIFFCheckInHandler
 	StatusChecker              *middleware.StatusChecker
 
-	// Services exposed for scheduler
-	DailySummaryService *serviceimpl.DailySummaryService
-	BillService         services.BillService
-	BillUploadRepo      repositories.BillUploadRepository
-	AppConfigRepo       repositories.AppConfigRepository
+	// ใช้โดย scheduler
+	BillService services.BillService
 }
 
 func NewContainer(cfg *config.Config) *Container {
@@ -96,7 +92,7 @@ func NewContainer(cfg *config.Config) *Container {
 	}
 
 	repService := serviceimpl.NewRepService(repos.salesRep, repos.lineGroup)
-	groupService := serviceimpl.NewGroupService(repos.lineGroup, repos.salesRep, repos.appConfig, repos.expressSource, txManager, lineMessenger)
+	groupService := serviceimpl.NewGroupService(repos.lineGroup, repos.salesRep, repos.expressSource, txManager, lineMessenger)
 	optionsService := serviceimpl.NewOptionsService(repos.appConfig)
 
 	// LIFF Handlers
@@ -124,11 +120,10 @@ func NewContainer(cfg *config.Config) *Container {
 	c.AdminCustomerHandler = handlers.NewAdminCustomerHandler(customerService)
 
 	// Daily summary (ต้องสร้างก่อน BillService)
-	c.DailySummaryService = serviceimpl.NewDailySummaryService(c.DB, repos.appConfig, lineMessenger)
+	dailySummaryService := serviceimpl.NewDailySummaryService(c.DB)
 
-	billService := serviceimpl.NewBillService(repos.billUpload, repos.salesRep, repos.customer, repos.appConfig, repos.expressSource, lineMessenger, c.DailySummaryService)
+	billService := serviceimpl.NewBillService(repos.billUpload, repos.salesRep, repos.customer, repos.lineGroup, repos.expressSource, repos.expressRepCode, txManager, lineMessenger, dailySummaryService)
 	c.BillService = billService
-	c.BillUploadRepo = repos.billUpload
 	c.AdminBillHandler = handlers.NewAdminBillHandler(billService)
 	c.AdminExpressHandler = handlers.NewAdminExpressHandler(serviceimpl.NewExpressService(repos.expressSource))
 	c.AdminExportHandler = handlers.NewAdminExportHandler(c.SiteService)
@@ -137,7 +132,6 @@ func NewContainer(cfg *config.Config) *Container {
 	c.LIFFCheckInHandler = handlers.NewLIFFCheckInHandler(checkInService)
 	c.AdminCheckInHandler = handlers.NewAdminCheckInHandler(checkInService)
 
-	c.AppConfigRepo = repos.appConfig
 	c.StatusChecker = &middleware.StatusChecker{
 		SalesRepRepo: repos.salesRep,
 		AdminRepo:    repos.adminUser,

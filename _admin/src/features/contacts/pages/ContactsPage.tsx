@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/table'
 import { PageHeader, Empty } from '@/components/shared'
 import { formatPhone, formatThaiDate } from '@/lib/format-th'
-import { useReps } from '@/features/analytics'
+import { useGroupReps } from '@/features/analytics'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/stores/auth'
 import { useContacts, useSetContactHidden } from '../hooks'
@@ -28,7 +28,7 @@ import type { ContactItem, ContactListParams } from '../service'
 
 export function ContactsPage() {
   const navigate = useNavigate()
-  const { data: reps } = useReps()
+  const { data: reps } = useGroupReps()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const isAdmin = useAuthStore((s) => s.user?.role === 'admin')

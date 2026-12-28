@@ -378,6 +378,11 @@ func (s *siteServiceImpl) CheckDuplicate(ctx context.Context, phone string, lat,
 	resp := &dto.DuplicateCheckResponse{}
 	matched := make(map[string]bool) // track siteCode เพื่อไม่ให้ซ้ำ
 
+	var callerGroupID *uuid.UUID
+	if callerRepID != nil {
+		callerGroupID = s.repLineGroupID(ctx, *callerRepID)
+	}
+
 	// helper สร้าง match + set isMine
 	addMatch := func(site models.Site, reason string, distM *int) {
 		owner, _ := s.salesRepRepo.GetByID(ctx, site.OwnerRepID)
@@ -386,7 +391,7 @@ func (s *siteServiceImpl) CheckDuplicate(ctx context.Context, phone string, lat,
 			ownerName = owner.DisplayName
 		}
 		isMine := callerRepID != nil && site.OwnerRepID == *callerRepID
-		resp.Matches = append(resp.Matches, dto.DuplicateMatch{
+		match := dto.DuplicateMatch{
 			SiteCode:     site.SiteCode,
 			CustomerName: site.CustomerName,
 			Phone:        site.Phone,
@@ -395,7 +400,13 @@ func (s *siteServiceImpl) CheckDuplicate(ctx context.Context, phone string, lat,
 			OwnerName:    ownerName,
 			Status:       site.Status,
 			IsMine:       isMine,
-		})
+		}
+		if !isMine && isOtherGroup(callerGroupID, site.LineGroupID) {
+			match.OtherGroup = true
+			match.CustomerName = ""
+			match.Phone = ""
+		}
+		resp.Matches = append(resp.Matches, match)
 		matched[site.SiteCode] = true
 	}
 
@@ -441,6 +452,11 @@ func (s *siteServiceImpl) CheckDuplicate(ctx context.Context, phone string, lat,
 
 	resp.HasDuplicate = len(resp.Matches) > 0
 	return resp, nil
+}
+
+// isOtherGroup งานอยู่คนละกลุ่มกับผู้เรียก — ถ้าฝั่งใดยังไม่จัดกลุ่มถือว่าไม่ใช่กลุ่มอื่น
+func isOtherGroup(caller, site *uuid.UUID) bool {
+	return caller != nil && site != nil && *caller != *site
 }
 
 func (s *siteServiceImpl) GetByCode(ctx context.Context, code string, viewerRepID *uuid.UUID) (*dto.SiteDetailResponse, error) {
@@ -576,6 +592,8 @@ func (s *siteServiceImpl) List(ctx context.Context, repID *uuid.UUID, filter *dt
 		repoFilter.RepID = repID
 	}
 
+	repoFilter.GroupID = parseUUID(filter.GroupID)
+
 	if repoFilter.Page <= 0 {
 		repoFilter.Page = 1
 	}
@@ -643,7 +661,7 @@ func (s *siteServiceImpl) List(ctx context.Context, repID *uuid.UUID, filter *dt
 	// StatusCounts (เฉพาะ admin — repID == nil)
 	var statusCounts *dto.StatusCounts
 	if repID == nil {
-		if counts, err := s.siteRepo.CountByStatusAll(ctx, nil); err == nil {
+		if counts, err := s.siteRepo.CountByStatusAll(ctx, repoFilter.GroupID); err == nil {
 			statusCounts = &dto.StatusCounts{
 				Following: counts["following"],
 				Won:       counts["won"],

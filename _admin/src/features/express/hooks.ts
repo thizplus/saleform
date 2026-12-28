@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { expressService } from './service'
+import { expressService, type ExpressInput } from './service'
 
 const EXPRESS_KEY = ['express'] as const
 
@@ -18,7 +18,7 @@ export function useCreateExpress() {
 export function useUpdateExpress() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: { name?: string; isActive?: boolean } }) => expressService.update(id, data),
+    mutationFn: ({ id, data }: { id: string; data: Partial<ExpressInput> & { isActive?: boolean } }) => expressService.update(id, data),
     onSettled: () => qc.invalidateQueries({ queryKey: EXPRESS_KEY }),
   })
 }

@@ -43,6 +43,8 @@ func (s *contactServiceImpl) List(ctx context.Context, filter *dto.ContactListFi
 		}
 	}
 
+	repoFilter.GroupID = parseUUID(filter.GroupID)
+
 	rows, total, err := s.contactRepo.ListWithSite(ctx, repoFilter)
 	if err != nil {
 		return nil, err

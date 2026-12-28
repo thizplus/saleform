@@ -19,13 +19,11 @@ func NewAnalyticsRepository(db *gorm.DB) repositories.AnalyticsRepository {
 	return &analyticsRepository{db: db}
 }
 
-func (r *analyticsRepository) CountReports(ctx context.Context, from, to time.Time, repID *uuid.UUID, amphoe string) (int, int, int, error) {
+func (r *analyticsRepository) CountReports(ctx context.Context, from, to time.Time, scope repositories.AnalyticsScope, amphoe string) (int, int, int, error) {
 	db := postgres.GetDB(ctx, r.db).
 		Table("site_reports").
 		Where("report_date >= ? AND report_date < ?", from, to)
-	if repID != nil {
-		db = db.Where("rep_id = ?", *repID)
-	}
+	db = scopeReports(db, scope, "site_reports")
 	if amphoe != "" {
 		db = db.Joins("JOIN sites ON sites.id = site_reports.site_id").Where("sites.amphoe = ?", amphoe)
 	}
@@ -51,14 +49,12 @@ func (r *analyticsRepository) CountReports(ctx context.Context, from, to time.Ti
 	return visits, newSites, followUps, nil
 }
 
-func (r *analyticsRepository) CountSitesByStatus(ctx context.Context, from, to time.Time, repID *uuid.UUID, amphoe string) (int, int, int, int, error) {
+func (r *analyticsRepository) CountSitesByStatus(ctx context.Context, from, to time.Time, scope repositories.AnalyticsScope, amphoe string) (int, int, int, int, error) {
 	// จบได้/จบที่อื่น/ยกเลิก: นับตาม closed_at (วันปิดงาน)
 	closedDB := postgres.GetDB(ctx, r.db).
 		Table("sites").
 		Where("closed_at >= ? AND closed_at < ? AND deleted_at IS NULL", from, to)
-	if repID != nil {
-		closedDB = closedDB.Where("owner_rep_id = ?", *repID)
-	}
+	closedDB = scopeSites(closedDB, scope, "sites")
 	if amphoe != "" {
 		closedDB = closedDB.Where("amphoe = ?", amphoe)
 	}
@@ -88,9 +84,7 @@ func (r *analyticsRepository) CountSitesByStatus(ctx context.Context, from, to t
 	followDB := postgres.GetDB(ctx, r.db).
 		Table("sites").
 		Where("status = 'following' AND deleted_at IS NULL")
-	if repID != nil {
-		followDB = followDB.Where("owner_rep_id = ?", *repID)
-	}
+	followDB = scopeSites(followDB, scope, "sites")
 	if amphoe != "" {
 		followDB = followDB.Where("amphoe = ?", amphoe)
 	}
@@ -100,35 +94,23 @@ func (r *analyticsRepository) CountSitesByStatus(ctx context.Context, from, to t
 	return won, lost, int(following), cancelled, nil
 }
 
-func (r *analyticsRepository) CountOverdueAll(ctx context.Context, repID *uuid.UUID) (int, error) {
+func (r *analyticsRepository) CountOverdueAll(ctx context.Context, scope repositories.AnalyticsScope) (int, error) {
 	loc, _ := time.LoadLocation("Asia/Bangkok")
 	now := time.Now().In(loc)
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 	db := postgres.GetDB(ctx, r.db).Table("sites").
 		Where("status = 'following' AND next_follow_up_date < ? AND deleted_at IS NULL", today)
-	if repID != nil {
-		db = db.Where("owner_rep_id = ?", *repID)
-	}
+	db = scopeSites(db, scope, "sites")
 	var count int64
 	err := db.Count(&count).Error
 	return int(count), err
 }
 
-func (r *analyticsRepository) CountOverdueByRep(ctx context.Context, repID uuid.UUID) (int, error) {
-	loc, _ := time.LoadLocation("Asia/Bangkok")
-	now := time.Now().In(loc)
-	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
-	var count int64
-	err := postgres.GetDB(ctx, r.db).Table("sites").
-		Where("owner_rep_id = ? AND status = 'following' AND next_follow_up_date < ? AND deleted_at IS NULL", repID, today).
-		Count(&count).Error
-	return int(count), err
-}
-
-func (r *analyticsRepository) ReportCountsByRep(ctx context.Context, from, to time.Time, amphoe string) ([]repositories.RepReportRow, error) {
+func (r *analyticsRepository) ReportCountsByRep(ctx context.Context, from, to time.Time, amphoe string, scope repositories.AnalyticsScope) ([]repositories.RepReportRow, error) {
 	db := postgres.GetDB(ctx, r.db).
 		Table("site_reports").
 		Where("report_date >= ? AND report_date < ?", from, to)
+	db = scopeReports(db, scope, "site_reports")
 	if amphoe != "" {
 		db = db.Joins("JOIN sites ON sites.id = site_reports.site_id").Where("sites.amphoe = ?", amphoe)
 	}
@@ -165,11 +147,12 @@ func (r *analyticsRepository) ReportCountsByRep(ctx context.Context, from, to ti
 	return result, nil
 }
 
-func (r *analyticsRepository) SiteCountsByRep(ctx context.Context, from, to time.Time, amphoe string) ([]repositories.RepSiteRow, error) {
+func (r *analyticsRepository) SiteCountsByRep(ctx context.Context, from, to time.Time, amphoe string, scope repositories.AnalyticsScope) ([]repositories.RepSiteRow, error) {
 	// จบได้/จบที่อื่น: ใช้ closed_at
 	closedDB := postgres.GetDB(ctx, r.db).
 		Table("sites").
 		Where("closed_at >= ? AND closed_at < ? AND deleted_at IS NULL", from, to)
+	closedDB = scopeSites(closedDB, scope, "sites")
 	if amphoe != "" {
 		closedDB = closedDB.Where("amphoe = ?", amphoe)
 	}
@@ -203,6 +186,7 @@ func (r *analyticsRepository) SiteCountsByRep(ctx context.Context, from, to time
 	followDB := postgres.GetDB(ctx, r.db).
 		Table("sites").
 		Where("status = 'following' AND deleted_at IS NULL")
+	followDB = scopeSites(followDB, scope, "sites")
 	if amphoe != "" {
 		followDB = followDB.Where("amphoe = ?", amphoe)
 	}
@@ -222,14 +206,12 @@ func (r *analyticsRepository) SiteCountsByRep(ctx context.Context, from, to time
 	return result, nil
 }
 
-func (r *analyticsRepository) ReportTrend(ctx context.Context, from, to time.Time, bucket string, repID *uuid.UUID) ([]repositories.TrendRow, error) {
+func (r *analyticsRepository) ReportTrend(ctx context.Context, from, to time.Time, bucket string, scope repositories.AnalyticsScope) ([]repositories.TrendRow, error) {
 	truncFn := dateTrunc(bucket)
 	db := postgres.GetDB(ctx, r.db).
 		Table("site_reports").
 		Where("report_date >= ? AND report_date < ?", from, to)
-	if repID != nil {
-		db = db.Where("rep_id = ?", *repID)
-	}
+	db = scopeReports(db, scope, "site_reports")
 
 	var rows []repositories.TrendRow
 	err := db.Select(truncFn+" as bucket, count(*) as value").
@@ -237,14 +219,12 @@ func (r *analyticsRepository) ReportTrend(ctx context.Context, from, to time.Tim
 	return rows, err
 }
 
-func (r *analyticsRepository) WonTrend(ctx context.Context, from, to time.Time, bucket string, repID *uuid.UUID) ([]repositories.TrendRow, error) {
+func (r *analyticsRepository) WonTrend(ctx context.Context, from, to time.Time, bucket string, scope repositories.AnalyticsScope) ([]repositories.TrendRow, error) {
 	truncFn := dateTruncField(bucket, "closed_at")
 	db := postgres.GetDB(ctx, r.db).
 		Table("sites").
 		Where("closed_at >= ? AND closed_at < ? AND status = 'won' AND deleted_at IS NULL", from, to)
-	if repID != nil {
-		db = db.Where("owner_rep_id = ?", *repID)
-	}
+	db = scopeSites(db, scope, "sites")
 
 	var rows []repositories.TrendRow
 	err := db.Select(truncFn+" as bucket, count(*) as value").
@@ -252,15 +232,13 @@ func (r *analyticsRepository) WonTrend(ctx context.Context, from, to time.Time, 
 	return rows, err
 }
 
-func (r *analyticsRepository) SiteCountsByArea(ctx context.Context, from, to time.Time, repID *uuid.UUID, level string) ([]repositories.AreaRow, error) {
+func (r *analyticsRepository) SiteCountsByArea(ctx context.Context, from, to time.Time, scope repositories.AnalyticsScope, level string) ([]repositories.AreaRow, error) {
 	// visits = จำนวน reports ในช่วง (LEFT JOIN), won/lost ตาม closed_at, following = สถานะปัจจุบัน
 	db := postgres.GetDB(ctx, r.db).
 		Table("sites s").
 		Joins("LEFT JOIN site_reports sr ON sr.site_id = s.id AND sr.report_date >= ? AND sr.report_date < ?", from, to).
 		Where("s.deleted_at IS NULL AND s.amphoe != ''")
-	if repID != nil {
-		db = db.Where("s.owner_rep_id = ?", *repID)
-	}
+	db = scopeSites(db, scope, "s")
 
 	groupCol := "s.amphoe"
 	selectCols := "s.amphoe, '' as tambon"
@@ -279,13 +257,11 @@ func (r *analyticsRepository) SiteCountsByArea(ctx context.Context, from, to tim
 	return rows, err
 }
 
-func (r *analyticsRepository) LostReasonCounts(ctx context.Context, from, to time.Time, repID *uuid.UUID, amphoe string) ([]repositories.ReasonRow, error) {
+func (r *analyticsRepository) LostReasonCounts(ctx context.Context, from, to time.Time, scope repositories.AnalyticsScope, amphoe string) ([]repositories.ReasonRow, error) {
 	db := postgres.GetDB(ctx, r.db).
 		Table("sites").
 		Where("status = 'lost' AND lost_reason != '' AND closed_at >= ? AND closed_at < ? AND deleted_at IS NULL", from, to)
-	if repID != nil {
-		db = db.Where("owner_rep_id = ?", *repID)
-	}
+	db = scopeSites(db, scope, "sites")
 	if amphoe != "" {
 		db = db.Where("amphoe = ?", amphoe)
 	}
@@ -296,13 +272,11 @@ func (r *analyticsRepository) LostReasonCounts(ctx context.Context, from, to tim
 	return rows, err
 }
 
-func (r *analyticsRepository) CompetitorCounts(ctx context.Context, from, to time.Time, repID *uuid.UUID, amphoe string) ([]repositories.ReasonRow, error) {
+func (r *analyticsRepository) CompetitorCounts(ctx context.Context, from, to time.Time, scope repositories.AnalyticsScope, amphoe string) ([]repositories.ReasonRow, error) {
 	db := postgres.GetDB(ctx, r.db).
 		Table("sites").
 		Where("status = 'lost' AND competitor != '' AND closed_at >= ? AND closed_at < ? AND deleted_at IS NULL", from, to)
-	if repID != nil {
-		db = db.Where("owner_rep_id = ?", *repID)
-	}
+	db = scopeSites(db, scope, "sites")
 	if amphoe != "" {
 		db = db.Where("amphoe = ?", amphoe)
 	}
@@ -313,13 +287,11 @@ func (r *analyticsRepository) CompetitorCounts(ctx context.Context, from, to tim
 	return rows, err
 }
 
-func (r *analyticsRepository) ActivityByDate(ctx context.Context, from, to time.Time, repID *uuid.UUID) ([]repositories.ActivityRow, error) {
+func (r *analyticsRepository) ActivityByDate(ctx context.Context, from, to time.Time, scope repositories.AnalyticsScope) ([]repositories.ActivityRow, error) {
 	db := postgres.GetDB(ctx, r.db).
 		Table("site_reports").
 		Where("report_date >= ? AND report_date < ?", from, to)
-	if repID != nil {
-		db = db.Where("rep_id = ?", *repID)
-	}
+	db = scopeReports(db, scope, "site_reports")
 
 	var rows []repositories.ActivityRow
 	err := db.Select("to_char(report_date AT TIME ZONE 'Asia/Bangkok', 'YYYY-MM-DD') as date, count(*) as count").
@@ -327,14 +299,12 @@ func (r *analyticsRepository) ActivityByDate(ctx context.Context, from, to time.
 	return rows, err
 }
 
-func (r *analyticsRepository) ReportTrendDetailed(ctx context.Context, from, to time.Time, bucket string, repID *uuid.UUID, amphoe string) ([]repositories.DetailedTrendRow, error) {
+func (r *analyticsRepository) ReportTrendDetailed(ctx context.Context, from, to time.Time, bucket string, scope repositories.AnalyticsScope, amphoe string) ([]repositories.DetailedTrendRow, error) {
 	truncFn := dateTrunc(bucket)
 	db := postgres.GetDB(ctx, r.db).
 		Table("site_reports").
 		Where("report_date >= ? AND report_date < ?", from, to)
-	if repID != nil {
-		db = db.Where("rep_id = ?", *repID)
-	}
+	db = scopeReports(db, scope, "site_reports")
 	if amphoe != "" {
 		db = db.Joins("JOIN sites ON sites.id = site_reports.site_id").Where("sites.amphoe = ?", amphoe)
 	}
@@ -348,14 +318,12 @@ func (r *analyticsRepository) ReportTrendDetailed(ctx context.Context, from, to 
 	return rows, err
 }
 
-func (r *analyticsRepository) LostTrend(ctx context.Context, from, to time.Time, bucket string, repID *uuid.UUID) ([]repositories.TrendRow, error) {
+func (r *analyticsRepository) LostTrend(ctx context.Context, from, to time.Time, bucket string, scope repositories.AnalyticsScope) ([]repositories.TrendRow, error) {
 	truncFn := dateTruncField(bucket, "closed_at")
 	db := postgres.GetDB(ctx, r.db).
 		Table("sites").
 		Where("closed_at >= ? AND closed_at < ? AND status = 'lost' AND deleted_at IS NULL", from, to)
-	if repID != nil {
-		db = db.Where("owner_rep_id = ?", *repID)
-	}
+	db = scopeSites(db, scope, "sites")
 
 	var rows []repositories.TrendRow
 	err := db.Select(truncFn+" as bucket, count(*) as value").
@@ -363,13 +331,11 @@ func (r *analyticsRepository) LostTrend(ctx context.Context, from, to time.Time,
 	return rows, err
 }
 
-func (r *analyticsRepository) AvgDaysToWin(ctx context.Context, from, to time.Time, repID *uuid.UUID, amphoe string) (*float64, error) {
+func (r *analyticsRepository) AvgDaysToWin(ctx context.Context, from, to time.Time, scope repositories.AnalyticsScope, amphoe string) (*float64, error) {
 	db := postgres.GetDB(ctx, r.db).
 		Table("sites").
 		Where("status = 'won' AND closed_at >= ? AND closed_at < ? AND closed_at IS NOT NULL AND deleted_at IS NULL", from, to)
-	if repID != nil {
-		db = db.Where("owner_rep_id = ?", *repID)
-	}
+	db = scopeSites(db, scope, "sites")
 	if amphoe != "" {
 		db = db.Where("amphoe = ?", amphoe)
 	}
@@ -382,15 +348,13 @@ func (r *analyticsRepository) AvgDaysToWin(ctx context.Context, from, to time.Ti
 	return result, nil
 }
 
-func (r *analyticsRepository) RecentReports(ctx context.Context, from, to time.Time, repID *uuid.UUID, amphoe string, limit int) ([]repositories.RecentReportRow, error) {
+func (r *analyticsRepository) RecentReports(ctx context.Context, from, to time.Time, scope repositories.AnalyticsScope, amphoe string, limit int) ([]repositories.RecentReportRow, error) {
 	db := postgres.GetDB(ctx, r.db).
 		Table("site_reports sr").
 		Joins("JOIN sites s ON s.id = sr.site_id").
 		Joins("JOIN sales_reps rp ON rp.id = sr.rep_id").
 		Where("sr.report_date >= ? AND sr.report_date < ?", from, to)
-	if repID != nil {
-		db = db.Where("sr.rep_id = ?", *repID)
-	}
+	db = scopeReports(db, scope, "sr")
 	if amphoe != "" {
 		db = db.Where("s.amphoe = ?", amphoe)
 	}
@@ -401,14 +365,12 @@ func (r *analyticsRepository) RecentReports(ctx context.Context, from, to time.T
 	return rows, err
 }
 
-func (r *analyticsRepository) LostSites(ctx context.Context, from, to time.Time, repID *uuid.UUID, amphoe string) ([]repositories.LostSiteRow, error) {
+func (r *analyticsRepository) LostSites(ctx context.Context, from, to time.Time, scope repositories.AnalyticsScope, amphoe string) ([]repositories.LostSiteRow, error) {
 	db := postgres.GetDB(ctx, r.db).
 		Table("sites s").
 		Joins("JOIN sales_reps rp ON rp.id = s.owner_rep_id").
 		Where("s.status = 'lost' AND s.closed_at >= ? AND s.closed_at < ? AND s.deleted_at IS NULL", from, to)
-	if repID != nil {
-		db = db.Where("s.owner_rep_id = ?", *repID)
-	}
+	db = scopeSites(db, scope, "s")
 	if amphoe != "" {
 		db = db.Where("s.amphoe = ?", amphoe)
 	}
@@ -419,13 +381,11 @@ func (r *analyticsRepository) LostSites(ctx context.Context, from, to time.Time,
 	return rows, err
 }
 
-func (r *analyticsRepository) LostByStage(ctx context.Context, from, to time.Time, repID *uuid.UUID, amphoe string) ([]repositories.ReasonRow, error) {
+func (r *analyticsRepository) LostByStage(ctx context.Context, from, to time.Time, scope repositories.AnalyticsScope, amphoe string) ([]repositories.ReasonRow, error) {
 	db := postgres.GetDB(ctx, r.db).
 		Table("sites").
 		Where("status = 'lost' AND closed_at >= ? AND closed_at < ? AND deleted_at IS NULL", from, to)
-	if repID != nil {
-		db = db.Where("owner_rep_id = ?", *repID)
-	}
+	db = scopeSites(db, scope, "sites")
 	if amphoe != "" {
 		db = db.Where("amphoe = ?", amphoe)
 	}
@@ -434,6 +394,28 @@ func (r *analyticsRepository) LostByStage(ctx context.Context, from, to time.Tim
 	err := db.Select("stage as name, count(*) as count").
 		Group("stage").Order("count DESC").Scan(&rows).Error
 	return rows, err
+}
+
+// scopeReports กรองรายงานตามเซลล์ที่เขียน และกลุ่มของเซลล์ตอนที่เขียน
+func scopeReports(db *gorm.DB, scope repositories.AnalyticsScope, table string) *gorm.DB {
+	if scope.RepID != nil {
+		db = db.Where(table+".rep_id = ?", *scope.RepID)
+	}
+	if scope.GroupID != nil {
+		db = db.Where(table+".line_group_id = ?", *scope.GroupID)
+	}
+	return db
+}
+
+// scopeSites กรองหน้างานตามเจ้าของงานและกลุ่มของงาน
+func scopeSites(db *gorm.DB, scope repositories.AnalyticsScope, table string) *gorm.DB {
+	if scope.RepID != nil {
+		db = db.Where(table+".owner_rep_id = ?", *scope.RepID)
+	}
+	if scope.GroupID != nil {
+		db = db.Where(table+".line_group_id = ?", *scope.GroupID)
+	}
+	return db
 }
 
 func dateTrunc(bucket string) string {

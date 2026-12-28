@@ -98,6 +98,7 @@ type SiteListFilter struct {
 	// Admin filters
 	Status  string `query:"status"`
 	RepID   string `query:"repId"`
+	GroupID string `query:"groupId"`
 	Amphoe  string `query:"amphoe"`
 	Stage   string `query:"stage"`
 	RepRole string `query:"repRole"` // filter ตาม role เซลล์: sales, surveyor
@@ -214,6 +215,7 @@ type DuplicateMatch struct {
 	OwnerName    string `json:"ownerName"`
 	Status       string `json:"status"`
 	IsMine       bool   `json:"isMine"`
+	OtherGroup   bool   `json:"otherGroup"` // งานของกลุ่มอื่น — ไม่ส่งชื่อและเบอร์ลูกค้า
 }
 
 // My Stats (L10)

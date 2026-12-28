@@ -2,12 +2,12 @@ import * as React from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { BarList, Empty, KpiCard, PageHeader, Panel } from '@/components/shared'
 import { FilterBar } from '@/components/shared/filter-bar'
-import { useLostReasons, useByArea, useReps } from '@/features/analytics'
+import { useLostReasons, useByArea, useGroupReps } from '@/features/analytics'
 import { n } from '@/lib/fmt'
 import { LostSiteTable } from '../components/LostSiteTable'
 
 export function LostPage() {
-  const { data: reps } = useReps()
+  const { data: reps } = useGroupReps()
   const { data: areas } = useByArea()
   const { data: lostData, isLoading } = useLostReasons()
 

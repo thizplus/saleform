@@ -35,13 +35,13 @@ func (s *expressServiceImpl) List(ctx context.Context) ([]dto.ExpressResponse, e
 	}
 
 	result := make([]dto.ExpressResponse, 0, len(sources))
-	hasDefault := false
 	for _, src := range sources {
-		item := dto.ExpressResponse{ID: src.ID.String(), Name: src.Name, IsActive: src.IsActive}
-		// ลำดับเดียวกับ GetDefault: ชุดแรกที่เปิดใช้งาน
-		if src.IsActive && !hasDefault {
-			item.IsDefault = true
-			hasDefault = true
+		item := dto.ExpressResponse{
+			ID:            src.ID.String(),
+			Name:          src.Name,
+			IsActive:      src.IsActive,
+			StorePrefix:   src.StorePrefix,
+			SpecialPrefix: src.SpecialPrefix,
 		}
 		if st, ok := statByID[src.ID]; ok {
 			item.BillCount = st.BillCount
@@ -61,11 +61,17 @@ func (s *expressServiceImpl) Create(ctx context.Context, req *dto.CreateExpressR
 	if err != nil {
 		return err
 	}
-	return s.expressRepo.Create(ctx, &models.ExpressSource{
-		BaseModel: models.BaseModel{ID: uuid.New()},
-		Name:      name,
-		IsActive:  true,
-	})
+	source := &models.ExpressSource{
+		BaseModel:     models.BaseModel{ID: uuid.New()},
+		Name:          name,
+		IsActive:      true,
+		StorePrefix:   "1",
+		SpecialPrefix: "3",
+	}
+	if err := setExpressPrefixes(source, req.StorePrefix, req.SpecialPrefix); err != nil {
+		return err
+	}
+	return s.expressRepo.Create(ctx, source)
 }
 
 func (s *expressServiceImpl) Update(ctx context.Context, id uuid.UUID, req *dto.UpdateExpressRequest) error {
@@ -91,7 +97,60 @@ func (s *expressServiceImpl) Update(ctx context.Context, id uuid.UUID, req *dto.
 		}
 		source.IsActive = *req.IsActive
 	}
+	if err := setExpressPrefixes(source, req.StorePrefix, req.SpecialPrefix); err != nil {
+		return err
+	}
 	return s.expressRepo.Update(ctx, source)
+}
+
+// resolveExpress หา Express จาก id — ว่างได้เฉพาะเมื่อเปิดใช้งานอยู่ชุดเดียว
+func resolveExpress(ctx context.Context, repo repositories.ExpressSourceRepository, rawID string) (*models.ExpressSource, error) {
+	if rawID != "" {
+		id, err := uuid.Parse(rawID)
+		if err != nil {
+			return nil, errors.New("Express ไม่ถูกต้อง")
+		}
+		source, err := repo.GetByID(ctx, id)
+		if err != nil {
+			return nil, errors.New("ไม่พบ Express นี้")
+		}
+		return source, nil
+	}
+	sources, err := repo.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var active []models.ExpressSource
+	for _, src := range sources {
+		if src.IsActive {
+			active = append(active, src)
+		}
+	}
+	if len(active) != 1 {
+		return nil, errors.New("กรุณาเลือก Express")
+	}
+	return &active[0], nil
+}
+
+// setExpressPrefixes ตั้งเลขขึ้นต้นรหัสของหน้าร้านและกรณีพิเศษ (nil = คงค่าเดิม)
+func setExpressPrefixes(source *models.ExpressSource, store, special *string) error {
+	for _, p := range []struct {
+		target *string
+		value  *string
+	}{{&source.StorePrefix, store}, {&source.SpecialPrefix, special}} {
+		if p.value == nil {
+			continue
+		}
+		v := strings.TrimSpace(*p.value)
+		if len(v) > 3 || strings.Trim(v, "0123456789") != "" {
+			return errors.New("เลขขึ้นต้นรหัสต้องเป็นตัวเลขไม่เกิน 3 หลัก")
+		}
+		*p.target = v
+	}
+	if source.StorePrefix != "" && source.StorePrefix == source.SpecialPrefix {
+		return errors.New("เลขขึ้นต้นของหน้าร้านกับกรณีพิเศษต้องไม่ซ้ำกัน")
+	}
+	return nil
 }
 
 // validExpressName ตัดช่องว่างและเช็คว่าชื่อไม่ว่าง ไม่ซ้ำกับชุดอื่น

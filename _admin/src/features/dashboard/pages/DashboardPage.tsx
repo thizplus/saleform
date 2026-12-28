@@ -9,7 +9,7 @@ import { PageHeader, Panel } from '@/components/shared'
 import { FilterBar } from '@/components/shared/filter-bar'
 import { ActivityChart } from '@/components/shared/charts/ActivityChart'
 import { LostSummary } from '../components/LostSummary'
-import { useSummary, useByRep, useTrend, useByArea, useLostReasons, useRecentActivity, useReps } from '@/features/analytics'
+import { useSummary, useByRep, useTrend, useByArea, useLostReasons, useRecentActivity, useGroupReps } from '@/features/analytics'
 import type { RecentActivityItem } from '@/features/analytics'
 import { useFilters } from '@/lib/filters'
 import { delta as calcDelta, n, pct, thRange } from '@/lib/fmt'
@@ -20,7 +20,7 @@ export function DashboardPage() {
   const [bucket, setBucket] = React.useState<'day' | 'week'>('day')
 
   const { data: summary } = useSummary()
-  const { data: reps } = useReps()
+  const { data: reps } = useGroupReps()
   const { data: repRows } = useByRep()
   const { data: trend } = useTrend(bucket)
   const { data: areas } = useByArea()

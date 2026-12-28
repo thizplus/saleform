@@ -32,6 +32,7 @@ export const ADMIN_ROUTES = {
   CUSTOMER_BY_ID: (id: string) => `${API_BASE}/admin/customers/${id}`,
   CUSTOMERS_IMPORT: `${API_BASE}/admin/customers/import`,
   CUSTOMERS_STATS: `${API_BASE}/admin/customers/stats`,
+  CUSTOMERS_REP_CODES: `${API_BASE}/admin/customers/rep-codes`,
   // Contacts
   CONTACTS: `${API_BASE}/admin/contacts`,
   CONTACT_BY_ID: (id: string) => `${API_BASE}/admin/contacts/${id}`,
@@ -39,12 +40,10 @@ export const ADMIN_ROUTES = {
   CHECK_INS: `${API_BASE}/admin/check-ins`,
   CHECK_INS_SUMMARY: `${API_BASE}/admin/check-ins/summary`,
   CHECK_INS_REP: (repId: string) => `${API_BASE}/admin/check-ins/summary/${repId}`,
-  // Daily summary (settings)
-  DAILY_SUMMARY: `${API_BASE}/admin/daily-summary`,
-  DAILY_SUMMARY_TEST: `${API_BASE}/admin/daily-summary/test`,
   // Bill summary
   BILL_SUMMARY: `${API_BASE}/admin/bill-summary`,
   BILL_SUMMARY_MONTH_BY_REP: `${API_BASE}/admin/bill-summary/month-by-rep`,
   BILL_SUMMARY_UPLOAD: `${API_BASE}/admin/bill-summary/upload`,
+  BILL_SUMMARY_PLAN: `${API_BASE}/admin/bill-summary/upload/plan`,
   BILL_SUMMARY_BY_ID: (id: string) => `${API_BASE}/admin/bill-summary/${id}`,
 } as const

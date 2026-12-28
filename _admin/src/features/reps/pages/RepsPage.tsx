@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Empty, PageHeader } from '@/components/shared'
 import { useReps, useByRep } from '@/features/analytics'
+import { useGroupId } from '@/stores/group-filter'
 import type { RepStatus } from '@/lib/types'
 import { RepCard } from '../components/RepCard'
 
@@ -14,7 +15,8 @@ const TABS: { id: RepStatus; label: string }[] = [
 
 export function RepsPage() {
   const [tab, setTab] = React.useState<RepStatus>('active')
-  const { data: reps, isLoading } = useReps()
+  const { data: allReps, isLoading } = useReps()
+  const groupId = useGroupId()
   const { data: repAnalytics } = useByRep()
 
   const analyticsMap = React.useMemo(() => {
@@ -23,7 +25,13 @@ export function RepsPage() {
     return m
   }, [repAnalytics])
 
-  const list = React.useMemo(() => (reps ?? []).filter(r => r.status === tab), [reps, tab])
+  // คนที่รออนุมัติยังไม่มีกลุ่ม ต้องเห็นเสมอ
+  const reps = React.useMemo(
+    () => (allReps ?? []).filter((r) => !groupId || r.lineGroupId === groupId || r.status === 'pending'),
+    [allReps, groupId],
+  )
+
+  const list = React.useMemo(() => reps.filter(r => r.status === tab), [reps, tab])
 
   if (isLoading) {
     return (
@@ -42,7 +50,7 @@ export function RepsPage() {
 
       <div className="flex gap-1 border-b">
         {TABS.map((t) => {
-          const c = (reps ?? []).filter(r => r.status === t.id).length
+          const c = reps.filter(r => r.status === t.id).length
           return (
             <button key={t.id} type="button" onClick={() => setTab(t.id)}
               className={cn('-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm',

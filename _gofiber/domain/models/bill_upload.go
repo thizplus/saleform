@@ -18,7 +18,7 @@ type BillUpload struct {
 	TotalCost   int64   // ต้นทุนรวม
 	TotalProfit int64   // กำไรรวม
 	ProfitPct   float64 // %กำไร
-	SentAt      *time.Time
+	SentAt      *time.Time // ส่งครบทุกกลุ่มแล้ว (รายกลุ่มอยู่ที่ BillGroupSend)
 	UploadedByID *uuid.UUID `gorm:"type:uuid"`
 
 	Items []BillItem `gorm:"foreignKey:BillUploadID"`
@@ -31,6 +31,7 @@ type BillItem struct {
 	RawName      string     // ชื่อจากไฟล์ เช่น "กฤติมา (ฝน)"
 	RawCode      string     // รหัสจากไฟล์ เช่น "211"
 	MatchedRepID *uuid.UUID `gorm:"type:uuid"` // FK → sales_reps (nullable)
+	LineGroupID  *uuid.UUID `gorm:"type:uuid;index"` // กลุ่ม ณ วันที่อัปโหลด (nil = ไม่ส่งเข้ากลุ่ม หรือยังไม่ได้เลือก)
 	Deposit       int64      // เงินมัดจำ (satang)
 	SalesAmount   int64      // ยอดขาย (satang)
 	Cost          int64      // ต้นทุน (satang)

@@ -2,7 +2,6 @@ package serviceimpl
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"time"
 
@@ -20,7 +19,6 @@ const refreshGroupsTimeout = 25 * time.Second
 type groupServiceImpl struct {
 	groupRepo     repositories.LineGroupRepository
 	repRepo       repositories.SalesRepRepository
-	configRepo    repositories.AppConfigRepository
 	expressRepo   repositories.ExpressSourceRepository
 	txManager     ports.TxManager
 	lineMessenger ports.LineMessenger
@@ -29,7 +27,6 @@ type groupServiceImpl struct {
 func NewGroupService(
 	groupRepo repositories.LineGroupRepository,
 	repRepo repositories.SalesRepRepository,
-	configRepo repositories.AppConfigRepository,
 	expressRepo repositories.ExpressSourceRepository,
 	txManager ports.TxManager,
 	lineMessenger ports.LineMessenger,
@@ -37,7 +34,6 @@ func NewGroupService(
 	return &groupServiceImpl{
 		groupRepo:     groupRepo,
 		repRepo:       repRepo,
-		configRepo:    configRepo,
 		expressRepo:   expressRepo,
 		txManager:     txManager,
 		lineMessenger: lineMessenger,
@@ -53,7 +49,6 @@ func (s *groupServiceImpl) List(ctx context.Context) ([]dto.GroupResponse, error
 	if err != nil {
 		return nil, err
 	}
-	receiving := s.summaryGroupIDs(ctx)
 
 	result := make([]dto.GroupResponse, 0, len(groups))
 	for _, g := range groups {
@@ -70,7 +65,8 @@ func (s *groupServiceImpl) List(ctx context.Context) ([]dto.GroupResponse, error
 			ExpressSourceID: expressID,
 			MemberCount:     g.MemberCount,
 			RepCount:        repCounts[g.ID],
-			ReceivesSummary: receiving[g.GroupID],
+			NotifyEnabled:   g.NotifyEnabled,
+			SummaryTime:     g.SummaryTime,
 			LeftAt:          g.LeftAt,
 			CreatedAt:       g.CreatedAt,
 		})
@@ -83,8 +79,8 @@ func (s *groupServiceImpl) Delete(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return errors.New("ไม่พบกลุ่มนี้")
 	}
-	if s.summaryGroupIDs(ctx)[group.GroupID] {
-		return errors.New("กลุ่มนี้ยังรับสรุปอยู่ — เอาติ๊กออกในหน้าสรุปประจำวันก่อน")
+	if group.NotifyEnabled {
+		return errors.New("กลุ่มนี้ยังเปิดแจ้งเตือนอยู่ — ปิดแจ้งเตือนก่อน")
 	}
 	repCounts, err := s.repCountByGroup(ctx)
 	if err != nil {
@@ -109,7 +105,7 @@ func (s *groupServiceImpl) Update(ctx context.Context, id uuid.UUID, req *dto.Up
 	return s.groupRepo.Update(ctx, group)
 }
 
-// Configure ตั้ง Express และรายชื่อเซลล์ของกลุ่มพร้อมกัน
+// Configure ตั้ง Express รายชื่อเซลล์ และการแจ้งเตือนของกลุ่มพร้อมกัน
 func (s *groupServiceImpl) Configure(ctx context.Context, id uuid.UUID, req *dto.ConfigureGroupRequest) error {
 	group, err := s.groupRepo.GetByID(ctx, id)
 	if err != nil {
@@ -132,12 +128,36 @@ func (s *groupServiceImpl) Configure(ctx context.Context, id uuid.UUID, req *dto
 	}
 
 	group.ExpressSourceID = &expressID
+	if err := setGroupNotification(group, req.NotifyEnabled, req.SummaryTime); err != nil {
+		return err
+	}
 	return s.txManager.WithTx(ctx, func(txCtx context.Context) error {
 		if err := s.groupRepo.Update(txCtx, group); err != nil {
 			return err
 		}
 		return s.repRepo.SetLineGroupMembers(txCtx, id, repIDs)
 	})
+}
+
+// setGroupNotification เปิด/ปิดแจ้งเตือนและตั้งเวลาส่งสรุป (nil = คงค่าเดิม)
+func setGroupNotification(group *models.LineGroup, enabled *bool, summaryTime *string) error {
+	if enabled != nil {
+		if *enabled && !group.NotifyEnabled && group.LeftAt != nil {
+			return errors.New("บอทไม่อยู่ในกลุ่มนี้แล้ว — เชิญบอทกลับเข้ากลุ่มก่อนเปิดแจ้งเตือน")
+		}
+		group.NotifyEnabled = *enabled
+	}
+	if summaryTime != nil {
+		if *summaryTime != "" {
+			t, err := time.Parse("15:04", *summaryTime)
+			if err != nil {
+				return errors.New("เวลาส่งสรุปไม่ถูกต้อง")
+			}
+			*summaryTime = t.Format("15:04")
+		}
+		group.SummaryTime = *summaryTime
+	}
+	return nil
 }
 
 // Refresh ดึงชื่อกลุ่มและจำนวนสมาชิกล่าสุดจาก LINE และเช็คว่าบอทยังอยู่ในกลุ่มไหม
@@ -207,21 +227,4 @@ func (s *groupServiceImpl) repCountByGroup(ctx context.Context) (map[uuid.UUID]i
 		}
 	}
 	return counts, nil
-}
-
-// summaryGroupIDs LINE group ID ที่ถูกเลือกให้รับสรุปอยู่
-func (s *groupServiceImpl) summaryGroupIDs(ctx context.Context) map[string]bool {
-	ids := make(map[string]bool)
-	cfg, err := s.configRepo.Get(ctx, "daily_summary_config")
-	if err != nil || cfg == nil {
-		return ids
-	}
-	var config DailySummaryConfig
-	if err := json.Unmarshal([]byte(cfg.Value), &config); err != nil {
-		return ids
-	}
-	for _, id := range config.ResolvedGroupIDs() {
-		ids[id] = true
-	}
-	return ids
 }

@@ -29,22 +29,22 @@ func NewAnalyticsService(
 
 func (s *analyticsServiceImpl) Summary(ctx context.Context, filter *dto.AnalyticsFilter) (*dto.AnalyticsSummaryResponse, error) {
 	from, to := parseRange(filter.From, filter.To)
-	repID := parseUUID(filter.RepID)
+	scope := repositories.AnalyticsScope{RepID: parseUUID(filter.RepID), GroupID: parseUUID(filter.GroupID)}
 
-	visits, newSites, followUps, err := s.analyticsRepo.CountReports(ctx, from, to, repID, filter.Amphoe)
+	visits, newSites, followUps, err := s.analyticsRepo.CountReports(ctx, from, to, scope, filter.Amphoe)
 	if err != nil {
 		logger.ErrorContext(ctx, "Failed to count reports", "error", err)
 		return nil, err
 	}
 
-	won, lost, following, cancelled, err := s.analyticsRepo.CountSitesByStatus(ctx, from, to, repID, filter.Amphoe)
+	won, lost, following, cancelled, err := s.analyticsRepo.CountSitesByStatus(ctx, from, to, scope, filter.Amphoe)
 	if err != nil {
 		logger.ErrorContext(ctx, "Failed to count sites", "error", err)
 		return nil, err
 	}
 
-	overdue, _ := s.analyticsRepo.CountOverdueAll(ctx, repID)
-	avgDays, _ := s.analyticsRepo.AvgDaysToWin(ctx, from, to, repID, filter.Amphoe)
+	overdue, _ := s.analyticsRepo.CountOverdueAll(ctx, scope)
+	avgDays, _ := s.analyticsRepo.AvgDaysToWin(ctx, from, to, scope, filter.Amphoe)
 
 	winRate := calcWinRate(won, lost)
 
@@ -53,8 +53,8 @@ func (s *analyticsServiceImpl) Summary(ctx context.Context, filter *dto.Analytic
 	prevFrom := from.Add(-duration)
 	prevTo := from
 
-	pVisits, pNewSites, pFollowUps, _ := s.analyticsRepo.CountReports(ctx, prevFrom, prevTo, repID, filter.Amphoe)
-	pWon, pLost, _, _, _ := s.analyticsRepo.CountSitesByStatus(ctx, prevFrom, prevTo, repID, filter.Amphoe)
+	pVisits, pNewSites, pFollowUps, _ := s.analyticsRepo.CountReports(ctx, prevFrom, prevTo, scope, filter.Amphoe)
+	pWon, pLost, _, _, _ := s.analyticsRepo.CountSitesByStatus(ctx, prevFrom, prevTo, scope, filter.Amphoe)
 	pWinRate := calcWinRate(pWon, pLost)
 
 	return &dto.AnalyticsSummaryResponse{
@@ -81,13 +81,15 @@ func (s *analyticsServiceImpl) Summary(ctx context.Context, filter *dto.Analytic
 
 func (s *analyticsServiceImpl) ByRep(ctx context.Context, filter *dto.AnalyticsFilter) ([]dto.RepAnalytics, error) {
 	from, to := parseRange(filter.From, filter.To)
+	groupID := parseUUID(filter.GroupID)
+	scope := repositories.AnalyticsScope{GroupID: groupID}
 
-	reportRows, err := s.analyticsRepo.ReportCountsByRep(ctx, from, to, filter.Amphoe)
+	reportRows, err := s.analyticsRepo.ReportCountsByRep(ctx, from, to, filter.Amphoe, scope)
 	if err != nil {
 		return nil, err
 	}
 
-	siteRows, err := s.analyticsRepo.SiteCountsByRep(ctx, from, to, filter.Amphoe)
+	siteRows, err := s.analyticsRepo.SiteCountsByRep(ctx, from, to, filter.Amphoe, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +107,7 @@ func (s *analyticsServiceImpl) ByRep(ctx context.Context, filter *dto.AnalyticsF
 		siteMap[r.RepID] = r
 	}
 
-	var results []dto.RepAnalytics
+	results := make([]dto.RepAnalytics, 0, len(repIDs))
 	for id := range repIDs {
 		rep, err := s.salesRepRepo.GetByID(ctx, id)
 		if err != nil || rep == nil || rep.Status != "active" {
@@ -115,8 +117,9 @@ func (s *analyticsServiceImpl) ByRep(ctx context.Context, filter *dto.AnalyticsF
 		rr := reportMap[id]
 		rs := siteMap[id]
 		winRate := calcWinRate(rs.Won, rs.Lost)
-		overdue, _ := s.analyticsRepo.CountOverdueByRep(ctx, id)
-		avgDays, _ := s.analyticsRepo.AvgDaysToWin(ctx, from, to, &id, filter.Amphoe)
+		repScope := repositories.AnalyticsScope{RepID: &id, GroupID: groupID}
+		overdue, _ := s.analyticsRepo.CountOverdueAll(ctx, repScope)
+		avgDays, _ := s.analyticsRepo.AvgDaysToWin(ctx, from, to, repScope, filter.Amphoe)
 
 		results = append(results, dto.RepAnalytics{
 			RepID:        id.String(),
@@ -142,17 +145,17 @@ func (s *analyticsServiceImpl) ByRep(ctx context.Context, filter *dto.AnalyticsF
 
 func (s *analyticsServiceImpl) Trend(ctx context.Context, filter *dto.TrendFilter) ([]dto.TrendPoint, error) {
 	from, to := parseRange(filter.From, filter.To)
-	repID := parseUUID(filter.RepID)
+	scope := repositories.AnalyticsScope{RepID: parseUUID(filter.RepID), GroupID: parseUUID(filter.GroupID)}
 	bucket := filter.Bucket
 	if bucket == "" {
 		bucket = "day"
 	}
 
 	// reports (newSites + followUps)
-	reportRows, err := s.analyticsRepo.ReportTrendDetailed(ctx, from, to, bucket, repID, filter.Amphoe)
+	reportRows, err := s.analyticsRepo.ReportTrendDetailed(ctx, from, to, bucket, scope, filter.Amphoe)
 	if err != nil {
 		// fallback to simple trend
-		simpleRows, err2 := s.analyticsRepo.ReportTrend(ctx, from, to, bucket, repID)
+		simpleRows, err2 := s.analyticsRepo.ReportTrend(ctx, from, to, bucket, scope)
 		if err2 != nil {
 			return nil, err2
 		}
@@ -164,8 +167,8 @@ func (s *analyticsServiceImpl) Trend(ctx context.Context, filter *dto.TrendFilte
 	}
 
 	// won/lost trend (by closed_at)
-	wonRows, _ := s.analyticsRepo.WonTrend(ctx, from, to, bucket, repID)
-	lostRows, _ := s.analyticsRepo.LostTrend(ctx, from, to, bucket, repID)
+	wonRows, _ := s.analyticsRepo.WonTrend(ctx, from, to, bucket, scope)
+	lostRows, _ := s.analyticsRepo.LostTrend(ctx, from, to, bucket, scope)
 
 	wonMap := make(map[string]int)
 	for _, r := range wonRows {
@@ -178,13 +181,18 @@ func (s *analyticsServiceImpl) Trend(ctx context.Context, filter *dto.TrendFilte
 
 	// team avg
 	reps, _ := s.salesRepRepo.ListActive(ctx)
-	repCount := len(reps)
+	repCount := 0
+	for _, r := range reps {
+		if scope.GroupID == nil || (r.LineGroupID != nil && *r.LineGroupID == *scope.GroupID) {
+			repCount++
+		}
+	}
 	if repCount == 0 {
 		repCount = 1
 	}
 	var teamRows []repositories.DetailedTrendRow
-	if repID != nil {
-		teamRows, _ = s.analyticsRepo.ReportTrendDetailed(ctx, from, to, bucket, nil, filter.Amphoe)
+	if scope.RepID != nil {
+		teamRows, _ = s.analyticsRepo.ReportTrendDetailed(ctx, from, to, bucket, repositories.AnalyticsScope{GroupID: scope.GroupID}, filter.Amphoe)
 	}
 	teamMap := make(map[string]int)
 	for _, r := range teamRows {
@@ -201,7 +209,7 @@ func (s *analyticsServiceImpl) Trend(ctx context.Context, filter *dto.TrendFilte
 			Won:       wonMap[r.Bucket],
 			Lost:      lostMap[r.Bucket],
 		}
-		if repID != nil {
+		if scope.RepID != nil {
 			avg := math.Round(float64(teamMap[r.Bucket])/float64(repCount)*10) / 10
 			results[i].TeamAvg = &avg
 		}
@@ -212,16 +220,16 @@ func (s *analyticsServiceImpl) Trend(ctx context.Context, filter *dto.TrendFilte
 
 func (s *analyticsServiceImpl) ByArea(ctx context.Context, filter *dto.AnalyticsFilter, level string) ([]dto.AreaAnalytics, error) {
 	from, to := parseRange(filter.From, filter.To)
-	repID := parseUUID(filter.RepID)
+	scope := repositories.AnalyticsScope{RepID: parseUUID(filter.RepID), GroupID: parseUUID(filter.GroupID)}
 
 	// Amphoe level
-	amphoeRows, err := s.analyticsRepo.SiteCountsByArea(ctx, from, to, repID, "amphoe")
+	amphoeRows, err := s.analyticsRepo.SiteCountsByArea(ctx, from, to, scope, "amphoe")
 	if err != nil {
 		return nil, err
 	}
 
 	// Tambon level
-	tambonRows, _ := s.analyticsRepo.SiteCountsByArea(ctx, from, to, repID, "tambon")
+	tambonRows, _ := s.analyticsRepo.SiteCountsByArea(ctx, from, to, scope, "tambon")
 
 	// Group tambons by amphoe
 	tambonMap := make(map[string][]dto.AreaAnalytics)
@@ -258,20 +266,20 @@ func (s *analyticsServiceImpl) ByArea(ctx context.Context, filter *dto.Analytics
 
 func (s *analyticsServiceImpl) LostReasons(ctx context.Context, filter *dto.AnalyticsFilter) (*dto.LostReasonsResponse, error) {
 	from, to := parseRange(filter.From, filter.To)
-	repID := parseUUID(filter.RepID)
+	scope := repositories.AnalyticsScope{RepID: parseUUID(filter.RepID), GroupID: parseUUID(filter.GroupID)}
 
-	reasons, err := s.analyticsRepo.LostReasonCounts(ctx, from, to, repID, filter.Amphoe)
+	reasons, err := s.analyticsRepo.LostReasonCounts(ctx, from, to, scope, filter.Amphoe)
 	if err != nil {
 		return nil, err
 	}
 
-	competitors, err := s.analyticsRepo.CompetitorCounts(ctx, from, to, repID, filter.Amphoe)
+	competitors, err := s.analyticsRepo.CompetitorCounts(ctx, from, to, scope, filter.Amphoe)
 	if err != nil {
 		return nil, err
 	}
 
-	byStage, _ := s.analyticsRepo.LostByStage(ctx, from, to, repID, filter.Amphoe)
-	lostSites, _ := s.analyticsRepo.LostSites(ctx, from, to, repID, filter.Amphoe)
+	byStage, _ := s.analyticsRepo.LostByStage(ctx, from, to, scope, filter.Amphoe)
+	lostSites, _ := s.analyticsRepo.LostSites(ctx, from, to, scope, filter.Amphoe)
 
 	resp := &dto.LostReasonsResponse{
 		Reasons:     make([]dto.ReasonCount, len(reasons)),
@@ -312,9 +320,9 @@ func (s *analyticsServiceImpl) LostReasons(ctx context.Context, filter *dto.Anal
 
 func (s *analyticsServiceImpl) Activity(ctx context.Context, filter *dto.AnalyticsFilter) ([]dto.ActivityPoint, error) {
 	from, to := parseRange(filter.From, filter.To)
-	repID := parseUUID(filter.RepID)
+	scope := repositories.AnalyticsScope{RepID: parseUUID(filter.RepID), GroupID: parseUUID(filter.GroupID)}
 
-	rows, err := s.analyticsRepo.ActivityByDate(ctx, from, to, repID)
+	rows, err := s.analyticsRepo.ActivityByDate(ctx, from, to, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -329,12 +337,12 @@ func (s *analyticsServiceImpl) Activity(ctx context.Context, filter *dto.Analyti
 
 func (s *analyticsServiceImpl) RecentActivity(ctx context.Context, filter *dto.AnalyticsFilter, limit int) ([]dto.RecentActivityItem, error) {
 	from, to := parseRange(filter.From, filter.To)
-	repID := parseUUID(filter.RepID)
+	scope := repositories.AnalyticsScope{RepID: parseUUID(filter.RepID), GroupID: parseUUID(filter.GroupID)}
 	if limit <= 0 {
 		limit = 12
 	}
 
-	rows, err := s.analyticsRepo.RecentReports(ctx, from, to, repID, filter.Amphoe, limit)
+	rows, err := s.analyticsRepo.RecentReports(ctx, from, to, scope, filter.Amphoe, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -51,6 +51,8 @@ func AutoMigrate(db *gorm.DB) {
 		&models.Customer{},
 		&models.BillUpload{},
 		&models.BillItem{},
+		&models.BillGroupSend{},
+		&models.ExpressRepCode{},
 	)
 	if err != nil {
 		slog.Error("Failed to auto migrate", "error", err)
@@ -59,6 +61,14 @@ func AutoMigrate(db *gorm.DB) {
 	if err := backfillExpressAndGroups(db); err != nil {
 		slog.Error("Failed to backfill express and groups", "error", err)
 		panic("failed to backfill express and groups")
+	}
+	if err := backfillBillGroups(db); err != nil {
+		slog.Error("Failed to backfill bill groups", "error", err)
+		panic("failed to backfill bill groups")
+	}
+	if err := applyExpressConstraints(db); err != nil {
+		slog.Error("Failed to apply express constraints", "error", err)
+		panic("failed to apply express constraints")
 	}
 	slog.Info("Database migration completed")
 }

@@ -15,8 +15,6 @@ type ExpressSourceRepository interface {
 	Update(ctx context.Context, source *models.ExpressSource) error
 	// List เรียงตามลำดับที่เพิ่ม
 	List(ctx context.Context) ([]models.ExpressSource, error)
-	// GetDefault ชุดแรกที่เปิดใช้งาน — ใช้กับบิลและลูกค้าจนกว่าจะเลือก Express ตอนอัปโหลดได้
-	GetDefault(ctx context.Context) (*models.ExpressSource, error)
 	BillStats(ctx context.Context) ([]ExpressBillStat, error)
 }
 

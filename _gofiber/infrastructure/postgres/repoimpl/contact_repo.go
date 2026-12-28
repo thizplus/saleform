@@ -73,6 +73,9 @@ func (r *contactRepository) ListWithSite(ctx context.Context, filter repositorie
 	if filter.RepID != nil {
 		query = query.Where("sites.owner_rep_id = ?", *filter.RepID)
 	}
+	if filter.GroupID != nil {
+		query = query.Where("sites.line_group_id = ?", *filter.GroupID)
+	}
 	if filter.Search != "" {
 		s := "%" + filter.Search + "%"
 		query = query.Where("contacts.name ILIKE ? OR contacts.phone ILIKE ? OR sites.customer_name ILIKE ? OR sites.site_code ILIKE ?", s, s, s, s)

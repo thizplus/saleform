@@ -33,7 +33,7 @@ import {
 } from '@/components/ui/dialog'
 import { useSiteList, siteKeys } from '../hooks'
 import { siteService } from '../service'
-import { useReps } from '@/features/analytics/hooks'
+import { useGroupReps, useReps } from '@/features/analytics/hooks'
 import { useOptions } from '@/features/options'
 import { useAuthStore } from '@/stores/auth'
 import type { SiteBrief, SiteListParams } from '../service'
@@ -157,10 +157,11 @@ export function SitesPage() {
   const [searchInput, setSearchInput] = useState('')
   const { data, isLoading } = useSiteList(params)
   const { data: reps } = useReps()
+  const { data: groupReps } = useGroupReps()
   const { data: options } = useOptions()
 
   // Filter out admin from rep list + lookup display name
-  const activeReps = (reps || []).filter((r) => r.status === 'active' && r.role !== 'admin' && !r.isAdmin)
+  const activeReps = (groupReps || []).filter((r) => r.status === 'active' && r.role !== 'admin' && !r.isAdmin)
   const selectedRep = activeReps.find((r) => r.id === params.repId)
   const repDisplayName = selectedRep ? (selectedRep.nickname || selectedRep.displayName) : 'เซลล์ทั้งหมด'
 

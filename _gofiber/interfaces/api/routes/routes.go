@@ -28,7 +28,6 @@ type Handlers struct {
 	AdminExpress   *handlers.AdminExpressHandler
 	AdminExport    *handlers.AdminExportHandler
 	AdminCheckIn        *handlers.AdminCheckInHandler
-	AdminDailySummary   *handlers.AdminDailySummaryHandler
 	LIFFCheckIn         *handlers.LIFFCheckInHandler
 	// Status checker for auth middleware
 	StatusChecker *middleware.StatusChecker
@@ -109,6 +108,7 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	// Customers (Express master data)
 	admin.Get("/customers", h.AdminCustomer.ListCustomers)
 	admin.Get("/customers/stats", h.AdminCustomer.GetStats)
+	admin.Get("/customers/rep-codes", h.AdminCustomer.RepCodes)
 	admin.Post("/customers/import", h.AdminCustomer.ImportXLSX)
 	admin.Patch("/customers/:id", h.AdminCustomer.UpdateCustomer)
 
@@ -120,6 +120,7 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	// Bill summary
 	admin.Get("/bill-summary", h.AdminBill.ListByMonth)
 	admin.Post("/bill-summary/upload", h.AdminBill.Upload)
+	admin.Post("/bill-summary/upload/plan", h.AdminBill.PlanUpload)
 	admin.Get("/bill-summary/month-by-rep", h.AdminBill.MonthByRep)
 	admin.Get("/bill-summary/:id", h.AdminBill.GetByID)
 	admin.Get("/bill-summary/:id/preview", h.AdminBill.Preview)
@@ -133,11 +134,4 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	admin.Get("/check-ins", h.AdminCheckIn.ListByDate)
 	admin.Get("/check-ins/summary", h.AdminCheckIn.TeamSummary)
 	admin.Get("/check-ins/summary/:repId", h.AdminCheckIn.RepSummary)
-
-	// Daily summary config
-	if h.AdminDailySummary != nil {
-		admin.Get("/daily-summary", h.AdminDailySummary.GetConfig)
-		admin.Put("/daily-summary", h.AdminDailySummary.UpdateConfig)
-		admin.Post("/daily-summary/test", h.AdminDailySummary.TestSend)
-	}
 }

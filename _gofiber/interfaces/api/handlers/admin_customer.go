@@ -32,7 +32,7 @@ func (h *AdminCustomerHandler) ImportXLSX(c *fiber.Ctx) error {
 	}
 	defer f.Close()
 
-	resp, err := h.customerService.ImportXLSX(ctx, f)
+	resp, err := h.customerService.ImportXLSX(ctx, f, c.FormValue("expressSourceId"))
 	if err != nil {
 		logger.ErrorContext(ctx, "Failed to import customers", "error", err)
 		return utils.BadRequestResponse(c, err.Error())
@@ -92,9 +92,20 @@ func (h *AdminCustomerHandler) UpdateCustomer(c *fiber.Ctx) error {
 
 func (h *AdminCustomerHandler) GetStats(c *fiber.Ctx) error {
 	ctx := c.UserContext()
-	count, err := h.customerService.Count(ctx)
+	count, err := h.customerService.Count(ctx, c.Query("expressSourceId"))
 	if err != nil {
 		return utils.InternalErrorResponse(c, "Failed to count")
 	}
 	return utils.SuccessResponse(c, fiber.Map{"total": count})
+}
+
+// RepCodes GET /admin/customers/rep-codes — รหัสพนักงานที่มีลูกค้า ใช้เป็นตัวกรอง
+func (h *AdminCustomerHandler) RepCodes(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+	codes, err := h.customerService.RepCodes(ctx, c.Query("expressSourceId"))
+	if err != nil {
+		logger.ErrorContext(ctx, "Failed to list customer rep codes", "error", err)
+		return utils.InternalErrorResponse(c, "Failed to list rep codes")
+	}
+	return utils.SuccessResponse(c, codes)
 }

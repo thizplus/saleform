@@ -56,6 +56,8 @@ export interface DuplicateMatch {
   ownerName: string
   status: string
   isMine: boolean
+  /** งานของกลุ่มอื่น — API ไม่ส่งชื่อและเบอร์ลูกค้ามา */
+  otherGroup: boolean
 }
 
 export interface UploadedPhoto {

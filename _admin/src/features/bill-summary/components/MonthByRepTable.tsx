@@ -5,6 +5,7 @@ import {
 } from '@/components/ui/table'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMonthByRep } from '../hooks'
+import type { ExpressSource } from '@/features/express'
 import type { BillRepMonth } from '../service'
 
 const baht = (n: number) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -14,20 +15,20 @@ const credit = (n: number) => (n ? `-${baht(n)}` : '-')
 const thaiDate = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Date(date + 'T00:00:00').toLocaleDateString('th-TH', options)
 
-/** เซลล์ก่อน (ยอดมากไปน้อย) แล้วหน้าร้าน 1xx และกรณีพิเศษ 3xx — กลุ่มเดียวกับข้อความ LINE */
-function groupOf(rep: BillRepMonth) {
-  if (rep.rawCode.startsWith('1')) return { order: 1, label: 'หน้าร้าน' }
-  if (rep.rawCode.startsWith('3')) return { order: 2, label: 'กรณีพิเศษ' }
+/** เซลล์ก่อน (ยอดมากไปน้อย) แล้วหน้าร้านและกรณีพิเศษ — กลุ่มเดียวกับข้อความ LINE */
+function groupOf(rep: BillRepMonth, { storePrefix, specialPrefix }: ExpressSource) {
+  if (storePrefix && rep.rawCode.startsWith(storePrefix)) return { order: 1, label: 'หน้าร้าน' }
+  if (specialPrefix && rep.rawCode.startsWith(specialPrefix)) return { order: 2, label: 'กรณีพิเศษ' }
   return { order: 0, label: '' }
 }
 
 /** ยอดรวมเดือนรายเซลล์ กดแถวเพื่อดูว่ามาจากวันไหนบ้าง */
-export function MonthByRepTable({ to }: { to: string }) {
-  const { data, isLoading, isError } = useMonthByRep(to)
+export function MonthByRepTable({ to, express, groupId }: { to: string; express: ExpressSource; groupId?: string }) {
+  const { data, isLoading, isError } = useMonthByRep(to, { expressSourceId: express.id, groupId })
   const [openCode, setOpenCode] = useState<string | null>(null)
 
   const reps = [...(data ?? [])].sort(
-    (a, b) => groupOf(a).order - groupOf(b).order || b.totalSales - a.totalSales,
+    (a, b) => groupOf(a, express).order - groupOf(b, express).order || b.totalSales - a.totalSales,
   )
 
   return (
@@ -60,7 +61,7 @@ export function MonthByRepTable({ to }: { to: string }) {
             <TableBody>
               {reps.map((rep) => {
                 const open = openCode === rep.rawCode
-                const group = groupOf(rep).label
+                const group = groupOf(rep, express).label
                 return (
                   <Fragment key={rep.rawCode}>
                     <TableRow>

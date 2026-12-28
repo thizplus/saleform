@@ -18,6 +18,7 @@ export interface ContactItem {
 export interface ContactListParams {
   q?: string
   repId?: string
+  groupId?: string
   /** true = เฉพาะที่ซ่อนไว้ */
   hidden?: boolean
   page?: number

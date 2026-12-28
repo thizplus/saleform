@@ -97,7 +97,7 @@ const ALL = '__all'
 export function RepSelect({ items, value, onChange }: { items: { value: string; label: string }[]; value: string | null; onChange: (v: string | null) => void }) {
   const allItems = [{ value: ALL, label: 'เซลล์ทั้งหมด' }, ...items]
   return (
-    <Select value={value ?? ALL} onValueChange={(v) => onChange(v === ALL || !v ? null : v)}>
+    <Select items={allItems} value={value ?? ALL} onValueChange={(v) => onChange(v === ALL || !v ? null : v)}>
       <SelectTrigger className="h-9 min-w-36 gap-2 data-[size=default]:h-9">
         <UserRound className="size-4 text-muted-foreground" />
         <SelectValue />
@@ -112,7 +112,7 @@ export function RepSelect({ items, value, onChange }: { items: { value: string; 
 export function AmphoeSelect({ items, value, onChange }: { items: string[]; value: string | null; onChange: (v: string | null) => void }) {
   const allItems = [{ value: ALL, label: 'ทุกอำเภอ' }, ...items.map((a) => ({ value: a, label: `อ.${a}` }))]
   return (
-    <Select value={value ?? ALL} onValueChange={(v) => onChange(v === ALL || !v ? null : v)}>
+    <Select items={allItems} value={value ?? ALL} onValueChange={(v) => onChange(v === ALL || !v ? null : v)}>
       <SelectTrigger className="h-9 min-w-40 gap-2 data-[size=default]:h-9">
         <MapPin className="size-4 text-muted-foreground" />
         <SelectValue />

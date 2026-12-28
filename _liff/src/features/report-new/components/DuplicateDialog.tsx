@@ -62,7 +62,7 @@ export function DuplicateDialog({
                 <div className="flex items-center gap-2 text-xs text-muted-foreground mb-0.5">
                   <span className={m.isMine ? 'text-primary font-semibold' : ''}>{m.isMine ? 'งานของฉัน' : m.ownerName}</span>
                 </div>
-                <p className="font-semibold text-[15px] truncate">{m.customerName || 'ไม่มีชื่อ'}</p>
+                <p className="font-semibold text-[15px] truncate">{m.otherGroup ? 'งานของกลุ่มอื่น' : m.customerName || 'ไม่มีชื่อ'}</p>
                 <p className="text-xs text-muted-foreground">
                   <span className="num">#{m.siteCode}</span>
                   {m.phone && <> · <span className="num">{formatPhone(m.phone)}</span></>}
@@ -75,7 +75,7 @@ export function DuplicateDialog({
                 <Button size="default" className="w-full" onClick={() => handleUpdateInstead(m)}>
                   อัปเดตงานนี้แทน
                 </Button>
-              ) : (
+              ) : !m.otherGroup && (
                 <Button variant="outline" size="default" className="w-full" onClick={() => navigate(`/sites/${m.siteCode}`)}>
                   ดูงานของ {m.ownerName}
                 </Button>

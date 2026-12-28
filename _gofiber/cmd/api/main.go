@@ -7,7 +7,6 @@ import (
 	"os/signal"
 	"syscall"
 
-	"line-sales-api/interfaces/api/handlers"
 	"line-sales-api/interfaces/api/routes"
 	"line-sales-api/pkg/config"
 	"line-sales-api/pkg/di"
@@ -29,14 +28,10 @@ func main() {
 	container := di.NewContainer(cfg)
 
 	// Scheduler (bill summary auto-send cron)
-	sched := scheduler.New(container.AppConfigRepo, container.BillService, container.BillUploadRepo)
-
-	// Daily summary handler (ต้องสร้างหลัง scheduler เพื่อให้ reload ได้)
-	container.AdminDailySummaryHandler = handlers.NewAdminDailySummaryHandler(
-		container.AppConfigRepo, container.DailySummaryService, sched.Reload,
-	)
-
-	sched.Start()
+	sched := scheduler.New(container.BillService)
+	if err := sched.Start(); err != nil {
+		log.Fatalf("Failed to start scheduler: %v", err)
+	}
 	defer sched.Stop()
 
 	// Create Fiber app
@@ -65,7 +60,6 @@ func main() {
 		AdminExpress:   container.AdminExpressHandler,
 		AdminExport:    container.AdminExportHandler,
 		AdminCheckIn:      container.AdminCheckInHandler,
-		AdminDailySummary: container.AdminDailySummaryHandler,
 		LIFFCheckIn:       container.LIFFCheckInHandler,
 		StatusChecker:     container.StatusChecker,
 	})

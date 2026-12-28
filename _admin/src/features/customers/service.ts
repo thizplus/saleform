@@ -22,6 +22,7 @@ export interface CustomerItem {
 export interface CustomerListParams {
   q?: string
   repCode?: string
+  expressSourceId?: string
   tab?: string
   page?: number
   limit?: number
@@ -42,9 +43,10 @@ export const customerService = {
     return res.data
   },
 
-  async importXLSX(file: File): Promise<ImportResult> {
+  async importXLSX(file: File, expressSourceId: string): Promise<ImportResult> {
     const formData = new FormData()
     formData.append('file', file)
+    formData.append('expressSourceId', expressSourceId)
     const res = await apiClient.post<{ data: ImportResult }>(ADMIN_ROUTES.CUSTOMERS_IMPORT, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
@@ -55,8 +57,14 @@ export const customerService = {
     await apiClient.patch(ADMIN_ROUTES.CUSTOMER_BY_ID(id), data)
   },
 
-  async stats(): Promise<{ total: number }> {
-    const res = await apiClient.get<{ data: { total: number } }>(ADMIN_ROUTES.CUSTOMERS_STATS)
+  async stats(expressSourceId?: string): Promise<{ total: number }> {
+    const res = await apiClient.get<{ data: { total: number } }>(ADMIN_ROUTES.CUSTOMERS_STATS, { params: { expressSourceId } })
+    return res.data.data
+  },
+
+  /** รหัสพนักงานที่มีลูกค้าใน Express นี้ */
+  async repCodes(expressSourceId?: string): Promise<string[]> {
+    const res = await apiClient.get<{ data: string[] }>(ADMIN_ROUTES.CUSTOMERS_REP_CODES, { params: { expressSourceId } })
     return res.data.data
   },
 }

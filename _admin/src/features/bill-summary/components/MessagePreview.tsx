@@ -5,8 +5,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useBillPreview } from '../hooks'
 
 /** ข้อความที่จะส่งเข้า LINE — ใช้ตรวจก่อนส่ง หรือคัดลอกไปวางเองเมื่อโควตาเต็ม */
-export function MessagePreview({ billId }: { billId: string }) {
-  const { data: text, isLoading } = useBillPreview(billId)
+export function MessagePreview({ billId, groupId, description }: { billId: string; groupId?: string; description: string }) {
+  const { data: text, isLoading } = useBillPreview(billId, groupId)
 
   async function copy() {
     if (!text) return
@@ -23,7 +23,7 @@ export function MessagePreview({ billId }: { billId: string }) {
       <div className="flex items-center justify-between gap-3 px-4 py-3 border-b">
         <div>
           <h3 className="text-sm font-medium">ตัวอย่างข้อความ LINE</h3>
-          <p className="text-xs text-muted-foreground">ข้อความเดียวกับที่จะส่งเข้ากลุ่ม ดูได้โดยไม่ใช้โควตา</p>
+          <p className="text-xs text-muted-foreground">{description}</p>
         </div>
         <Button variant="outline" size="sm" onClick={copy} disabled={!text}>
           <Copy className="size-3.5 mr-1" /> คัดลอกข้อความ

@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { PageHeader, KpiCard, RepAvatar, Empty } from '@/components/shared'
 import { n, thDate, time as fmtTime } from '@/lib/fmt'
 import { useCheckInsByDate, useTeamSummary } from '../hooks'
-import { useReps } from '@/features/analytics'
+import { useGroupReps } from '@/features/analytics'
 
 const TABS = [
   { id: 'log', label: 'เช็คอินวันนี้', icon: CalendarCheck },
@@ -63,7 +63,7 @@ export function CheckInsPage() {
 
 function LogTab({ date, setDate }: { date: string; setDate: (d: string) => void }) {
   const { data: rows, isLoading } = useCheckInsByDate(date)
-  const { data: reps } = useReps()
+  const { data: reps } = useGroupReps()
   const isToday = date === todayStr()
 
   const activeReps = React.useMemo(() => (reps ?? []).filter((r) => r.status === 'active' && r.role !== 'admin' && !r.isAdmin), [reps])

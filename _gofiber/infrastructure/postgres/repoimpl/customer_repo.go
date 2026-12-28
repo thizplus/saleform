@@ -3,6 +3,7 @@ package repoimpl
 import (
 	"context"
 	"strings"
+	"time"
 
 	"line-sales-api/domain/models"
 	"line-sales-api/domain/repositories"
@@ -24,13 +25,17 @@ func NewCustomerRepository(db *gorm.DB) *customerRepository {
 func (r *customerRepository) Upsert(ctx context.Context, customer *models.Customer) error {
 	return postgres.GetDB(ctx, r.db).
 		Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "code"}},
+			Columns:   []clause.Column{{Name: "express_source_id"}, {Name: "code"}},
 			DoUpdates: clause.AssignmentColumns([]string{"name", "phones", "rep_code", "note", "first_seen_at", "updated_at"}),
 		}).
 		Create(customer).Error
 }
 
+// BulkUpsert ลูกค้าทั้งชุดต้องมาจาก Express เดียวกัน
 func (r *customerRepository) BulkUpsert(ctx context.Context, customers []models.Customer) (int, int, error) {
+	if len(customers) == 0 {
+		return 0, 0, nil
+	}
 	db := postgres.GetDB(ctx, r.db)
 
 	codes := make([]string, len(customers))
@@ -38,7 +43,7 @@ func (r *customerRepository) BulkUpsert(ctx context.Context, customers []models.
 		codes[i] = c.Code
 	}
 	var existing []models.Customer
-	db.Where("code IN ?", codes).Select("code").Find(&existing)
+	db.Where("express_source_id = ? AND code IN ?", customers[0].ExpressSourceID, codes).Select("code").Find(&existing)
 	existingMap := make(map[string]bool, len(existing))
 	for _, e := range existing {
 		existingMap[e.Code] = true
@@ -54,7 +59,7 @@ func (r *customerRepository) BulkUpsert(ctx context.Context, customers []models.
 		batch := customers[i:end]
 
 		err := db.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "code"}},
+			Columns:   []clause.Column{{Name: "express_source_id"}, {Name: "code"}},
 			DoUpdates: clause.AssignmentColumns([]string{"name", "phones", "rep_code", "note", "first_seen_at", "updated_at"}),
 		}).Create(&batch).Error
 		if err != nil {
@@ -78,6 +83,9 @@ func (r *customerRepository) List(ctx context.Context, filter repositories.Custo
 	if filter.Search != "" {
 		s := "%" + strings.ToLower(filter.Search) + "%"
 		db = db.Where("LOWER(code) LIKE ? OR LOWER(name) LIKE ? OR phones::text LIKE ?", s, s, s)
+	}
+	if filter.ExpressSourceID != nil {
+		db = db.Where("express_source_id = ?", *filter.ExpressSourceID)
 	}
 	if filter.RepCode != "" {
 		db = db.Where("rep_code = ?", filter.RepCode)
@@ -108,25 +116,38 @@ func (r *customerRepository) GetByID(ctx context.Context, id uuid.UUID) (*models
 	return &customer, err
 }
 
-func (r *customerRepository) GetByCode(ctx context.Context, code string) (*models.Customer, error) {
-	var customer models.Customer
-	err := postgres.GetDB(ctx, r.db).Where("code = ?", code).First(&customer).Error
-	return &customer, err
-}
-
-func (r *customerRepository) GetByPhone(ctx context.Context, phone string) (*models.Customer, error) {
-	var customer models.Customer
-	// ค้นหาในทุกเบอร์ใน JSONB array
-	err := postgres.GetDB(ctx, r.db).
-		Where("phones @> ?", `[{"phone":"`+phone+`"}]`).
-		First(&customer).Error
-	return &customer, err
-}
-
-func (r *customerRepository) Count(ctx context.Context) (int64, error) {
+func (r *customerRepository) Count(ctx context.Context, expressID *uuid.UUID) (int64, error) {
+	db := postgres.GetDB(ctx, r.db).Model(&models.Customer{})
+	if expressID != nil {
+		db = db.Where("express_source_id = ?", *expressID)
+	}
 	var count int64
-	err := postgres.GetDB(ctx, r.db).Model(&models.Customer{}).Count(&count).Error
+	err := db.Count(&count).Error
 	return count, err
+}
+
+func (r *customerRepository) FirstSeenByCode(ctx context.Context, expressID uuid.UUID) (map[string]*time.Time, error) {
+	var customers []models.Customer
+	err := postgres.GetDB(ctx, r.db).Select("code, first_seen_at").
+		Where("express_source_id = ?", expressID).Find(&customers).Error
+	if err != nil {
+		return nil, err
+	}
+	firstSeen := make(map[string]*time.Time, len(customers))
+	for _, c := range customers {
+		firstSeen[c.Code] = c.FirstSeenAt
+	}
+	return firstSeen, nil
+}
+
+func (r *customerRepository) RepCodes(ctx context.Context, expressID *uuid.UUID) ([]string, error) {
+	db := postgres.GetDB(ctx, r.db).Model(&models.Customer{}).Where("rep_code <> ''")
+	if expressID != nil {
+		db = db.Where("express_source_id = ?", *expressID)
+	}
+	codes := []string{}
+	err := db.Distinct("rep_code").Order("rep_code").Pluck("rep_code", &codes).Error
+	return codes, err
 }
 
 func (r *customerRepository) Update(ctx context.Context, customer *models.Customer) error {

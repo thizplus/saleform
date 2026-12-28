@@ -16,4 +16,8 @@ type LineGroup struct {
 	BotJoinedAt     *time.Time
 	LeftAt          *time.Time // บอทไม่อยู่ในกลุ่มแล้ว (nil = ยังอยู่)
 	MemberCount     int        `gorm:"default:0"`
+	// NotifyEnabled รับแจ้งเตือนอัปโหลดบิลและสรุปบิล
+	NotifyEnabled bool `gorm:"not null;default:false"`
+	// SummaryTime เวลาส่งสรุปอัตโนมัติ "HH:MM" (ว่าง = ไม่ส่งอัตโนมัติ)
+	SummaryTime string `gorm:"not null;default:''"`
 }
