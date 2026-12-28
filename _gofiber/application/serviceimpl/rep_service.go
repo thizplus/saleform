@@ -11,11 +11,12 @@ import (
 )
 
 type repServiceImpl struct {
-	repRepo repositories.SalesRepRepository
+	repRepo   repositories.SalesRepRepository
+	groupRepo repositories.LineGroupRepository
 }
 
-func NewRepService(repRepo repositories.SalesRepRepository) *repServiceImpl {
-	return &repServiceImpl{repRepo: repRepo}
+func NewRepService(repRepo repositories.SalesRepRepository, groupRepo repositories.LineGroupRepository) *repServiceImpl {
+	return &repServiceImpl{repRepo: repRepo, groupRepo: groupRepo}
 }
 
 func (s *repServiceImpl) List(ctx context.Context) ([]dto.RepResponse, error) {
@@ -30,6 +31,11 @@ func (s *repServiceImpl) List(ctx context.Context) ([]dto.RepResponse, error) {
 		if role == "" {
 			role = "sales"
 		}
+		var lineGroupID *string
+		if r.LineGroupID != nil {
+			id := r.LineGroupID.String()
+			lineGroupID = &id
+		}
 		result = append(result, dto.RepResponse{
 			ID:           r.ID.String(),
 			LineUserID:   r.LineUserID,
@@ -41,6 +47,7 @@ func (s *repServiceImpl) List(ctx context.Context) ([]dto.RepResponse, error) {
 			Role:         role,
 			Status:       r.Status,
 			IsAdmin:      r.IsAdmin,
+			LineGroupID:  lineGroupID,
 			CreatedAt:    r.CreatedAt,
 		})
 	}
@@ -70,6 +77,21 @@ func (s *repServiceImpl) Update(ctx context.Context, id uuid.UUID, req *dto.Upda
 	}
 	if req.IsAdmin != nil {
 		rep.IsAdmin = *req.IsAdmin
+	}
+
+	if req.LineGroupID != nil {
+		if *req.LineGroupID == "" {
+			rep.LineGroupID = nil
+		} else {
+			groupID, err := uuid.Parse(*req.LineGroupID)
+			if err != nil {
+				return errors.New("กลุ่มไม่ถูกต้อง")
+			}
+			if _, err := s.groupRepo.GetByID(ctx, groupID); err != nil {
+				return errors.New("ไม่พบกลุ่มนี้")
+			}
+			rep.LineGroupID = &groupID
+		}
 	}
 
 	return s.repRepo.Update(ctx, rep)

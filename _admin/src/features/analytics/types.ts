@@ -111,6 +111,8 @@ export interface RepBrief {
   pictureUrl: string
   status: 'active' | 'pending' | 'inactive'
   isAdmin: boolean
+  /** id ของกลุ่ม LINE (null = ยังไม่จัดกลุ่ม) */
+  lineGroupId: string | null
   createdAt: string
 }
 

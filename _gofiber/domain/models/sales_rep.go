@@ -1,5 +1,7 @@
 package models
 
+import "github.com/google/uuid"
+
 type SalesRep struct {
 	BaseModel
 	LineUserID   string `gorm:"uniqueIndex;not null"` // LINE user ID (U...)
@@ -11,4 +13,5 @@ type SalesRep struct {
 	Role         string `gorm:"not null;default:'sales'"` // sales, surveyor
 	Status       string `gorm:"not null;default:'active'"` // active, inactive, pending
 	IsAdmin      bool   `gorm:"not null;default:false"`    // LIFF admin mode
+	LineGroupID  *uuid.UUID `gorm:"type:uuid;index"` // กลุ่มของเซลล์ (nil = ยังไม่จัดกลุ่ม) อยู่ได้กลุ่มเดียว
 }

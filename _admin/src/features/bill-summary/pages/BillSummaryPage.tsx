@@ -322,6 +322,7 @@ interface LineGroup {
   id: string
   groupId: string
   groupName: string
+  leftAt: string | null
 }
 
 function BillSettings() {
@@ -415,6 +416,7 @@ function BillSettings() {
           {/* กลุ่ม LINE */}
           <div className="space-y-2">
             <Label className="text-sm">กลุ่ม LINE ({selectedCount} กลุ่ม)</Label>
+            <p className="text-xs text-muted-foreground">ทุกกลุ่มที่ติ๊กจะเห็นยอดของเซลล์ทุกคน ยังไม่แยกตามกลุ่ม</p>
             {groups && groups.length > 0 ? (
               <div className="rounded-lg border divide-y max-h-48 overflow-y-auto">
                 {groups.map((g) => (
@@ -429,6 +431,7 @@ function BillSettings() {
                       className="size-4 rounded border-input accent-primary"
                     />
                     <span className="text-sm truncate">{g.groupName || g.groupId}</span>
+                    {g.leftAt && <span className="text-xs text-destructive shrink-0">บอทออกแล้ว</span>}
                   </label>
                 ))}
               </div>

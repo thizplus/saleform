@@ -23,6 +23,7 @@ type billServiceImpl struct {
 	repRepo        repositories.SalesRepRepository
 	customerRepo   repositories.CustomerRepository
 	configRepo     repositories.AppConfigRepository
+	expressRepo    repositories.ExpressSourceRepository
 	lineMessenger  ports.LineMessenger
 	summaryService *DailySummaryService
 }
@@ -32,6 +33,7 @@ func NewBillService(
 	repRepo repositories.SalesRepRepository,
 	customerRepo repositories.CustomerRepository,
 	configRepo repositories.AppConfigRepository,
+	expressRepo repositories.ExpressSourceRepository,
 	lineMessenger ports.LineMessenger,
 	summaryService *DailySummaryService,
 ) *billServiceImpl {
@@ -40,6 +42,7 @@ func NewBillService(
 		repRepo:        repRepo,
 		customerRepo:   customerRepo,
 		configRepo:     configRepo,
+		expressRepo:    expressRepo,
 		lineMessenger:  lineMessenger,
 		summaryService: summaryService,
 	}
@@ -55,6 +58,12 @@ func (s *billServiceImpl) Upload(ctx context.Context, reader io.Reader, fileName
 	reps, err := s.repRepo.List(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("ดึงข้อมูลเซลล์ไม่ได้: %w", err)
+	}
+
+	// ยังเลือก Express ตอนอัปโหลดไม่ได้ — ทุกไฟล์เข้าชุดแรกที่เปิดใช้งาน
+	express, err := s.expressRepo.GetDefault(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("ไม่พบ Express ที่เปิดใช้งาน: %w", err)
 	}
 
 	// สร้าง map สำหรับ matching
@@ -84,6 +93,7 @@ func (s *billServiceImpl) Upload(ctx context.Context, reader io.Reader, fileName
 	upload := &models.BillUpload{
 		BaseModel:   models.BaseModel{ID: uuid.New()},
 		BillDate:    billDate,
+		ExpressSourceID: &express.ID,
 		DateFrom:    parsed.DateFrom,
 		DateTo:      parsed.DateTo,
 		FileName:    fileName,
@@ -158,7 +168,7 @@ func (s *billServiceImpl) Upload(ctx context.Context, reader io.Reader, fileName
 	}
 
 	// Auto-create customers ที่ยังไม่มีใน master
-	s.autoCreateCustomers(ctx, parsed, billDate)
+	s.autoCreateCustomers(ctx, parsed, billDate, express.ID)
 
 	logger.InfoContext(ctx, "Bill uploaded", "date", billDate, "items", len(items))
 
@@ -567,7 +577,7 @@ func (s *billServiceImpl) buildBillMessage(ctx context.Context, upload *models.B
 }
 
 // autoCreateCustomers สร้างลูกค้าใหม่อัตโนมัติจากรหัสในบิลที่ยังไม่มีใน master
-func (s *billServiceImpl) autoCreateCustomers(ctx context.Context, parsed *ParsedBill, billDate time.Time) {
+func (s *billServiceImpl) autoCreateCustomers(ctx context.Context, parsed *ParsedBill, billDate time.Time, expressID uuid.UUID) {
 	if s.customerRepo == nil {
 		return
 	}
@@ -606,6 +616,7 @@ func (s *billServiceImpl) autoCreateCustomers(ctx context.Context, parsed *Parse
 			Phones:      "[]",
 			RepCode:     info.repCode,
 			FirstSeenAt: &billDate,
+			ExpressSourceID: &expressID,
 		}
 		if err := s.customerRepo.Upsert(ctx, customer); err == nil {
 			newCount++

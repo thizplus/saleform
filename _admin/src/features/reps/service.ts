@@ -6,6 +6,10 @@ export interface UpdateRepPayload {
   employeeCode?: string
   area?: string
   status?: string
+  role?: string
+  isAdmin?: boolean
+  /** '' = เอาออกจากกลุ่ม */
+  lineGroupId?: string
 }
 
 export const repService = {

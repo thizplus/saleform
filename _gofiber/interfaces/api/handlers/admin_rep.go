@@ -79,6 +79,38 @@ func (h *AdminRepHandler) UpdateGroup(c *fiber.Ctx) error {
 	return utils.SuccessResponse(c, fiber.Map{"updated": true})
 }
 
+// ConfigureGroup PUT /admin/groups/:id/settings
+func (h *AdminRepHandler) ConfigureGroup(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+	id, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return utils.BadRequestResponse(c, "Invalid ID")
+	}
+
+	var req dto.ConfigureGroupRequest
+	if err := c.BodyParser(&req); err != nil || req.RepIDs == nil {
+		return utils.BadRequestResponse(c, "Invalid request body")
+	}
+
+	if err := h.groupService.Configure(ctx, id, &req); err != nil {
+		logger.ErrorContext(ctx, "Failed to configure group", "error", err)
+		return utils.BadRequestResponse(c, err.Error())
+	}
+
+	return utils.SuccessResponse(c, fiber.Map{"updated": true})
+}
+
+// RefreshGroups POST /admin/groups/refresh
+func (h *AdminRepHandler) RefreshGroups(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+	result, err := h.groupService.Refresh(ctx)
+	if err != nil {
+		logger.ErrorContext(ctx, "Failed to refresh groups", "error", err)
+		return utils.BadRequestResponse(c, err.Error())
+	}
+	return utils.SuccessResponse(c, result)
+}
+
 func (h *AdminRepHandler) DeleteGroup(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 	id, err := uuid.Parse(c.Params("id"))

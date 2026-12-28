@@ -10,6 +10,7 @@ import (
 type DailyCheckIn struct {
 	BaseModel
 	RepID        uuid.UUID `gorm:"type:uuid;index;not null"`
+	LineGroupID *uuid.UUID `gorm:"type:uuid;index"` // กลุ่ม ณ วันที่บันทึก — เซลล์ย้ายกลุ่มแล้วไม่เปลี่ยน
 	CheckInDate  time.Time `gorm:"type:date;index;not null"` // วันที่เช็คอิน (ไม่รวมเวลา)
 	LicensePlate string    `gorm:"not null"`
 	Mileage      int       `gorm:"not null"` // เลขไมล์เช้า (0 = ไม่ได้ใช้รถ)

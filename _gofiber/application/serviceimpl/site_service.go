@@ -117,6 +117,16 @@ func (s *siteServiceImpl) resolveGroupID(ctx context.Context, liffGroupID string
 	return groupID
 }
 
+// repLineGroupID กลุ่มปัจจุบันของเซลล์ (nil = ยังไม่จัดกลุ่ม)
+func (s *siteServiceImpl) repLineGroupID(ctx context.Context, repID uuid.UUID) *uuid.UUID {
+	rep, err := s.salesRepRepo.GetByID(ctx, repID)
+	if err != nil || rep == nil {
+		logger.WarnContext(ctx, "Cannot resolve rep group", "rep_id", repID, "error", err)
+		return nil
+	}
+	return rep.LineGroupID
+}
+
 func (s *siteServiceImpl) photoURL(key string) string {
 	if key == "" || s.r2PublicURL == "" {
 		return ""
@@ -173,6 +183,7 @@ func (s *siteServiceImpl) Create(ctx context.Context, repID uuid.UUID, req *dto.
 	}
 
 	resolvedGroupID := s.resolveGroupID(ctx, req.GroupID, repID)
+	lineGroupID := s.repLineGroupID(ctx, repID)
 
 	// ถ้าไม่มีชื่อ ใช้ชื่อช่างแทน หรือ "ไม่ระบุชื่อ"
 	customerName := req.CustomerName
@@ -204,6 +215,7 @@ func (s *siteServiceImpl) Create(ctx context.Context, repID uuid.UUID, req *dto.
 		NextFollowUpDate:   followUpDate,
 		OwnerRepID:        repID,
 		GroupID:           resolvedGroupID,
+		LineGroupID:       lineGroupID,
 		ReportCount:       1,
 		LastReportAt:      &now,
 	}
@@ -228,6 +240,7 @@ func (s *siteServiceImpl) Create(ctx context.Context, repID uuid.UUID, req *dto.
 	report := &models.SiteReport{
 		BaseModel:        models.BaseModel{ID: reportID},
 		SiteID:           siteID,
+		LineGroupID:      lineGroupID,
 		RepID:            repID,
 		ReportType:       "new",
 		Note:             req.Detail,
@@ -681,6 +694,7 @@ func (s *siteServiceImpl) AddFollowUp(ctx context.Context, repID uuid.UUID, code
 	report := &models.SiteReport{
 		BaseModel:        models.BaseModel{ID: reportID},
 		SiteID:           site.ID,
+		LineGroupID:      s.repLineGroupID(ctx, repID),
 		RepID:            repID,
 		ReportType:       "follow_up",
 		Note:             req.Note,
@@ -1007,6 +1021,7 @@ func (s *siteServiceImpl) Update(ctx context.Context, code string, req *dto.Upda
 			return errors.New("rep not found")
 		}
 		site.OwnerRepID = newOwnerID
+		site.LineGroupID = newOwner.LineGroupID
 		logger.InfoContext(ctx, "Site owner changed", "code", code, "new_owner", newOwnerID)
 	}
 	if req.ExpectedOrderDate != nil {
@@ -1045,6 +1060,7 @@ func (s *siteServiceImpl) AdminAddNote(ctx context.Context, code string, req *dt
 	report := &models.SiteReport{
 		BaseModel:  models.BaseModel{ID: uuid.New()},
 		SiteID:     site.ID,
+		LineGroupID: site.LineGroupID,
 		RepID:      site.OwnerRepID, // ใช้เจ้าของงานเดิม
 		ReportType: "follow_up",
 		Note:       req.Note,
@@ -1291,6 +1307,7 @@ func (s *siteServiceImpl) BulkAssign(ctx context.Context, req *dto.BulkAssignReq
 			continue
 		}
 		site.OwnerRepID = repID
+		site.LineGroupID = rep.LineGroupID
 		if err := s.siteRepo.Update(ctx, site); err == nil {
 			count++
 		}

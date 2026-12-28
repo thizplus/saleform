@@ -10,6 +10,7 @@ import (
 type BillUpload struct {
 	BaseModel
 	BillDate    time.Time `gorm:"type:date;index;not null"` // วันที่ของข้อมูลบิล
+	ExpressSourceID *uuid.UUID `gorm:"type:uuid;index"` // มาจาก Express ชุดไหน
 	DateFrom    time.Time `gorm:"type:date"`                // ช่วงเริ่ม (จาก header)
 	DateTo      time.Time `gorm:"type:date"`                // ช่วงสิ้นสุด
 	FileName    string

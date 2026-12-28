@@ -9,6 +9,7 @@ export function useUpdateRep() {
       repService.updateRep(id, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['analytics', 'reps'] })
+      qc.invalidateQueries({ queryKey: ['line-groups'] })
     },
   })
 }

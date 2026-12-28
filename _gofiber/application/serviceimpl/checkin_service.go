@@ -75,6 +75,11 @@ func (s *checkInServiceImpl) CheckIn(ctx context.Context, repID uuid.UUID, req *
 		return nil, errors.New("กรุณากรอกเลขไมล์")
 	}
 
+	rep, _ := s.repRepo.GetByID(ctx, repID)
+	if rep != nil {
+		checkIn.LineGroupID = rep.LineGroupID
+	}
+
 	if err := s.checkInRepo.Create(ctx, checkIn); err != nil {
 		logger.ErrorContext(ctx, "Failed to create check-in", "error", err)
 		return nil, errors.New("ไม่สามารถเช็คอินได้")
@@ -83,7 +88,6 @@ func (s *checkInServiceImpl) CheckIn(ctx context.Context, repID uuid.UUID, req *
 	logger.InfoContext(ctx, "Daily check-in created", "rep_id", repID, "mileage", req.Mileage)
 
 	// สร้าง chat messages สำหรับส่งเข้ากลุ่ม LINE
-	rep, _ := s.repRepo.GetByID(ctx, repID)
 	repName := ""
 	if rep != nil {
 		repName = rep.DisplayName

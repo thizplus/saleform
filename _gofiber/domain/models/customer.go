@@ -1,6 +1,10 @@
 package models
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // CustomerPhone เบอร์โทรแต่ละเบอร์ของลูกค้า
 type CustomerPhone struct {
@@ -17,5 +21,6 @@ type Customer struct {
 	Phones      string     `gorm:"type:jsonb;default:'[]'"` // JSON array of CustomerPhone
 	RepCode     string     `gorm:"index"` // รหัสพนักงานขาย เช่น 101, 211
 	Note        string     // หมายเหตุ
+	ExpressSourceID *uuid.UUID `gorm:"type:uuid;index"` // มาจาก Express ชุดไหน
 	FirstSeenAt *time.Time // วันที่เปิดบิลครั้งแรก (จากบิลประจำวัน)
 }

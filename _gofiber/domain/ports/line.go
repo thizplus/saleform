@@ -8,6 +8,9 @@ import (
 // ErrLineQuotaExceeded โควตาข้อความ LINE ของเดือนนี้เต็ม
 var ErrLineQuotaExceeded = errors.New("LINE monthly message quota exceeded")
 
+// ErrLineGroupNotFound ไม่มีกลุ่มนี้ หรือบอทไม่ได้อยู่ในกลุ่มแล้ว
+var ErrLineGroupNotFound = errors.New("LINE group not found or bot is not a member")
+
 // LineAuthVerifier verifies LIFF ID tokens
 type LineAuthVerifier interface {
 	VerifyIDToken(ctx context.Context, idToken string, channelID string) (*LineIDTokenClaims, error)
@@ -25,6 +28,7 @@ type LineMessenger interface {
 	PushMessage(ctx context.Context, to string, messages ...any) error
 	GetGroupMemberProfile(ctx context.Context, groupID string, userID string) (*LineProfile, error)
 	GetGroupSummary(ctx context.Context, groupID string) (*LineGroupSummary, error)
+	GetGroupMemberCount(ctx context.Context, groupID string) (int, error)
 }
 
 type LineGroupSummary struct {

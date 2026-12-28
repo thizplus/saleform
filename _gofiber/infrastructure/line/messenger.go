@@ -84,6 +84,9 @@ func (m *Messenger) GetGroupSummary(ctx context.Context, groupID string) (*ports
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, ports.ErrLineGroupNotFound
+	}
 	if resp.StatusCode != http.StatusOK {
 		data, _ := io.ReadAll(resp.Body)
 		return nil, fmt.Errorf("LINE API error %d: %s", resp.StatusCode, string(data))
@@ -94,6 +97,34 @@ func (m *Messenger) GetGroupSummary(ctx context.Context, groupID string) (*ports
 		return nil, err
 	}
 	return &summary, nil
+}
+
+func (m *Messenger) GetGroupMemberCount(ctx context.Context, groupID string) (int, error) {
+	url := fmt.Sprintf("%s/group/%s/members/count", apiBase, groupID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("Authorization", "Bearer "+m.accessToken)
+
+	resp, err := m.client.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		data, _ := io.ReadAll(resp.Body)
+		return 0, fmt.Errorf("LINE API error %d: %s", resp.StatusCode, string(data))
+	}
+
+	var body struct {
+		Count int `json:"count"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return 0, err
+	}
+	return body.Count, nil
 }
 
 func (m *Messenger) sendRequest(ctx context.Context, path string, body any) error {

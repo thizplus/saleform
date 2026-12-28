@@ -2,6 +2,7 @@ package repoimpl
 
 import (
 	"context"
+	"errors"
 
 	"line-sales-api/domain/models"
 	"line-sales-api/infrastructure/postgres"
@@ -46,6 +47,29 @@ func (r *salesRepRepository) List(ctx context.Context) ([]models.SalesRep, error
 	var reps []models.SalesRep
 	err := postgres.GetDB(ctx, r.db).Order("display_name ASC").Find(&reps).Error
 	return reps, err
+}
+
+func (r *salesRepRepository) SetLineGroupMembers(ctx context.Context, groupID uuid.UUID, repIDs []uuid.UUID) error {
+	return postgres.GetDB(ctx, r.db).Transaction(func(tx *gorm.DB) error {
+		removed := tx.Model(&models.SalesRep{}).Where("line_group_id = ?", groupID)
+		if len(repIDs) > 0 {
+			removed = removed.Where("id NOT IN ?", repIDs)
+		}
+		if err := removed.Update("line_group_id", nil).Error; err != nil {
+			return err
+		}
+		if len(repIDs) == 0 {
+			return nil
+		}
+		res := tx.Model(&models.SalesRep{}).Where("id IN ?", repIDs).Update("line_group_id", groupID)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected != int64(len(repIDs)) {
+			return errors.New("ไม่พบเซลล์บางคนในรายการ")
+		}
+		return nil
+	})
 }
 
 func (r *salesRepRepository) ListActive(ctx context.Context) ([]models.SalesRep, error) {

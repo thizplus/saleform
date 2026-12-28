@@ -37,6 +37,7 @@ func AutoMigrate(db *gorm.DB) {
 	err := db.AutoMigrate(
 		&models.AdminUser{},
 		&models.LineGroup{},
+		&models.ExpressSource{},
 		&models.SalesRep{},
 		&models.LineEvent{},
 		&models.Site{},
@@ -54,6 +55,10 @@ func AutoMigrate(db *gorm.DB) {
 	if err != nil {
 		slog.Error("Failed to auto migrate", "error", err)
 		panic("failed to auto migrate")
+	}
+	if err := backfillExpressAndGroups(db); err != nil {
+		slog.Error("Failed to backfill express and groups", "error", err)
+		panic("failed to backfill express and groups")
 	}
 	slog.Info("Database migration completed")
 }

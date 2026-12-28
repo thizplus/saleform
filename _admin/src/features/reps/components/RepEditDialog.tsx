@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import type { RepBrief } from '@/features/analytics'
+import { useLineGroups } from '@/features/groups'
+import { apiErrorMessage } from '@/lib/api-error'
 import { useUpdateRep, useAmphoeOptions } from '../hooks'
 
 interface Props {
@@ -24,12 +26,14 @@ interface Props {
 export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
   const updateRep = useUpdateRep()
   const amphoeList = useAmphoeOptions()
+  const { data: groups } = useLineGroups()
 
   const [nickname, setNickname] = React.useState('')
   const [employeeCode, setEmployeeCode] = React.useState('')
   const [area, setArea] = React.useState('')
   const [role, setRole] = React.useState('sales')
   const [isAdmin, setIsAdmin] = React.useState(false)
+  const [lineGroupId, setLineGroupId] = React.useState('')
 
   // Reset form เมื่อเปิด dialog
   React.useEffect(() => {
@@ -39,18 +43,25 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
       setArea(rep.area || '')
       setRole(rep.role || 'sales')
       setIsAdmin(rep.isAdmin || false)
+      setLineGroupId(rep.lineGroupId || '')
     }
   }, [open, rep])
 
   const isApprove = mode === 'approve'
-  const canSubmit = nickname.trim() && area.trim() && !updateRep.isPending
+  // เซลล์ใหม่ต้องเลือกกลุ่มก่อนอนุมัติ (ถ้ามีกลุ่มให้เลือก)
+  const needsGroup = isApprove && !lineGroupId && groups?.length !== 0
+  const canSubmit = nickname.trim() && area.trim() && !needsGroup && !updateRep.isPending
+  const groupItems = [
+    { value: '', label: 'ยังไม่มีกลุ่ม' },
+    ...(groups ?? []).map((g) => ({ value: g.id, label: g.groupName || 'ไม่มีชื่อกลุ่ม' })),
+  ]
 
   function handleSubmit() {
     if (!canSubmit) return
 
     const data = isApprove
-      ? { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role, status: 'active', isAdmin }
-      : { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role, isAdmin }
+      ? { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role, status: 'active', isAdmin, lineGroupId }
+      : { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role, isAdmin, lineGroupId }
 
     updateRep.mutate(
       { id: rep.id, data },
@@ -59,8 +70,8 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
           toast.success(isApprove ? 'อนุมัติเซลล์แล้ว' : 'บันทึกแล้ว')
           onOpenChange(false)
         },
-        onError: () => {
-          toast.error('เกิดข้อผิดพลาด กรุณาลองใหม่')
+        onError: (err) => {
+          toast.error(apiErrorMessage(err, 'เกิดข้อผิดพลาด กรุณาลองใหม่'))
         },
       },
     )
@@ -113,6 +124,21 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
               onChange={e => setEmployeeCode(e.target.value)}
               placeholder="เช่น S001"
             />
+          </div>
+
+          {/* กลุ่ม LINE */}
+          <div className="space-y-1.5">
+            <Label>กลุ่ม LINE{isApprove && ' *'}</Label>
+            <Select items={groupItems} value={lineGroupId} onValueChange={(v) => setLineGroupId(v ?? '')}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {groupItems.map((g) => (
+                  <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Role */}

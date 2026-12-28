@@ -20,10 +20,11 @@ import (
 
 type customerServiceImpl struct {
 	customerRepo repositories.CustomerRepository
+	expressRepo  repositories.ExpressSourceRepository
 }
 
-func NewCustomerService(customerRepo repositories.CustomerRepository) *customerServiceImpl {
-	return &customerServiceImpl{customerRepo: customerRepo}
+func NewCustomerService(customerRepo repositories.CustomerRepository, expressRepo repositories.ExpressSourceRepository) *customerServiceImpl {
+	return &customerServiceImpl{customerRepo: customerRepo, expressRepo: expressRepo}
 }
 
 func (s *customerServiceImpl) ImportXLSX(ctx context.Context, reader io.Reader) (*dto.CustomerImportResponse, error) {
@@ -41,6 +42,11 @@ func (s *customerServiceImpl) ImportXLSX(ctx context.Context, reader io.Reader) 
 
 	if len(rows) < 2 {
 		return nil, fmt.Errorf("ไฟล์ไม่มีข้อมูล (พบแค่ %d แถว)", len(rows))
+	}
+
+	express, err := s.expressRepo.GetDefault(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("ไม่พบ Express ที่เปิดใช้งาน: %w", err)
 	}
 
 	var customers []models.Customer
@@ -103,6 +109,7 @@ func (s *customerServiceImpl) ImportXLSX(ctx context.Context, reader io.Reader) 
 			Phones:      string(phonesJSON),
 			RepCode:     repCode,
 			FirstSeenAt: firstSeenAt,
+			ExpressSourceID: &express.ID,
 			Note:        note,
 		})
 	}

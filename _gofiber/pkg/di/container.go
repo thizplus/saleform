@@ -53,6 +53,7 @@ type Container struct {
 	AdminContactHandler        *handlers.AdminContactHandler
 	AdminCustomerHandler       *handlers.AdminCustomerHandler
 	AdminBillHandler           *handlers.AdminBillHandler
+	AdminExpressHandler        *handlers.AdminExpressHandler
 	AdminDailySummaryHandler   *handlers.AdminDailySummaryHandler
 	LIFFCheckInHandler         *handlers.LIFFCheckInHandler
 	StatusChecker              *middleware.StatusChecker
@@ -94,8 +95,8 @@ func NewContainer(cfg *config.Config) *Container {
 		c.UploadService = serviceimpl.NewUploadService(c.Storage, repos.mediaFile)
 	}
 
-	repService := serviceimpl.NewRepService(repos.salesRep)
-	groupService := serviceimpl.NewGroupService(repos.lineGroup)
+	repService := serviceimpl.NewRepService(repos.salesRep, repos.lineGroup)
+	groupService := serviceimpl.NewGroupService(repos.lineGroup, repos.salesRep, repos.appConfig, repos.expressSource, txManager, lineMessenger)
 	optionsService := serviceimpl.NewOptionsService(repos.appConfig)
 
 	// LIFF Handlers
@@ -119,16 +120,17 @@ func NewContainer(cfg *config.Config) *Container {
 	c.AdminUserHandler = handlers.NewAdminUserHandler(repos.adminUser, repos.salesRep)
 	contactService := serviceimpl.NewContactService(repos.contact)
 	c.AdminContactHandler = handlers.NewAdminContactHandler(contactService)
-	customerService := serviceimpl.NewCustomerService(repos.customer)
+	customerService := serviceimpl.NewCustomerService(repos.customer, repos.expressSource)
 	c.AdminCustomerHandler = handlers.NewAdminCustomerHandler(customerService)
 
 	// Daily summary (ต้องสร้างก่อน BillService)
 	c.DailySummaryService = serviceimpl.NewDailySummaryService(c.DB, repos.appConfig, lineMessenger)
 
-	billService := serviceimpl.NewBillService(repos.billUpload, repos.salesRep, repos.customer, repos.appConfig, lineMessenger, c.DailySummaryService)
+	billService := serviceimpl.NewBillService(repos.billUpload, repos.salesRep, repos.customer, repos.appConfig, repos.expressSource, lineMessenger, c.DailySummaryService)
 	c.BillService = billService
 	c.BillUploadRepo = repos.billUpload
 	c.AdminBillHandler = handlers.NewAdminBillHandler(billService)
+	c.AdminExpressHandler = handlers.NewAdminExpressHandler(serviceimpl.NewExpressService(repos.expressSource))
 	c.AdminExportHandler = handlers.NewAdminExportHandler(c.SiteService)
 
 	checkInService := serviceimpl.NewCheckInService(repos.checkIn, repos.salesRep, repos.lineEvent, lineMessenger, cfg.R2.PublicURL)

@@ -13,6 +13,7 @@ type RepResponse struct {
 	Role         string    `json:"role"`
 	Status       string    `json:"status"`
 	IsAdmin      bool      `json:"isAdmin"`
+	LineGroupID  *string   `json:"lineGroupId"`
 	CreatedAt    time.Time `json:"createdAt"`
 }
 
@@ -23,4 +24,5 @@ type UpdateRepRequest struct {
 	Role         *string `json:"role"`
 	Status       *string `json:"status"`
 	IsAdmin      *bool   `json:"isAdmin"`
+	LineGroupID  *string `json:"lineGroupId"` // "" = เอาออกจากกลุ่ม
 }

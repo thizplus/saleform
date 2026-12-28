@@ -3,6 +3,7 @@ package serviceimpl
 import (
 	"context"
 	"errors"
+	"time"
 
 	"line-sales-api/domain/models"
 	"line-sales-api/domain/ports"
@@ -71,53 +72,95 @@ func (s *webhookServiceImpl) HandleEvent(ctx context.Context, body []byte, signa
 
 		// เก็บ group ทุกครั้งที่ได้ event จากกลุ่ม (ไม่ใช่แค่ join)
 		if event.GroupID != "" {
-			s.ensureGroupExists(ctx, event.GroupID)
+			s.syncGroup(ctx, event.GroupID, event.EventType)
 		}
 	}
 
 	return nil
 }
 
-func (s *webhookServiceImpl) ensureGroupExists(ctx context.Context, groupID string) {
-	existing, _ := s.lineGroupRepo.GetByGroupID(ctx, groupID)
-	if existing != nil && existing.GroupID != "" {
-		// ถ้ายังไม่มีชื่อกลุ่ม ลองดึงมาอัปเดต
-		if existing.GroupName == "" {
-			s.fetchAndUpdateGroupName(ctx, existing)
+// groupRefreshInterval ดึงชื่อกลุ่มและจำนวนสมาชิกใหม่อย่างมากวันละครั้งต่อกลุ่ม
+const groupRefreshInterval = 24 * time.Hour
+
+// syncGroup ให้ข้อมูลกลุ่มตรงกับ LINE: เพิ่มกลุ่มใหม่, กู้กลุ่มที่ลบเมื่อเชิญบอทกลับ, จำว่าบอทออกแล้ว
+func (s *webhookServiceImpl) syncGroup(ctx context.Context, groupID, eventType string) {
+	group, err := s.lineGroupRepo.FindByGroupID(ctx, groupID)
+	if err != nil {
+		logger.ErrorContext(ctx, "Failed to find line group", "error", err, "group_id", groupID)
+		return
+	}
+	now := time.Now()
+
+	if eventType == "leave" {
+		if group == nil || group.DeletedAt.Valid {
+			return
 		}
+		group.LeftAt = &now
+		s.saveGroup(ctx, group)
 		return
 	}
 
-	group := &models.LineGroup{
-		BaseModel:    models.BaseModel{ID: uuid.New()},
-		GroupID:      groupID,
-		IsSalesGroup: false,
+	if group == nil {
+		s.createGroup(ctx, groupID, now, eventType)
+		return
 	}
 
-	// ดึงชื่อกลุ่มจาก LINE API
-	if s.lineMessenger != nil {
-		if summary, err := s.lineMessenger.GetGroupSummary(ctx, groupID); err == nil {
-			group.GroupName = summary.GroupName
+	joined := eventType == "join"
+	if group.DeletedAt.Valid {
+		// แอดมินลบไว้แล้วบอทยังอยู่ในกลุ่ม → ไม่เพิ่มกลับเอง จนกว่าจะเชิญบอทเข้าใหม่
+		if !joined {
+			return
 		}
+		if err := s.lineGroupRepo.Restore(ctx, group.ID); err != nil {
+			logger.ErrorContext(ctx, "Failed to restore line group", "error", err, "group_id", groupID)
+			return
+		}
+		group.DeletedAt.Valid = false
 	}
+
+	stale := group.GroupName == "" || now.Sub(group.UpdatedAt) > groupRefreshInterval
+	if !joined && group.LeftAt == nil && !stale {
+		return
+	}
+	if joined {
+		group.BotJoinedAt = &now
+	}
+	// ได้รับ event จากกลุ่ม = บอทอยู่ในกลุ่ม
+	group.LeftAt = nil
+	s.refreshGroup(ctx, group)
+	s.saveGroup(ctx, group)
+}
+
+func (s *webhookServiceImpl) createGroup(ctx context.Context, groupID string, now time.Time, eventType string) {
+	group := &models.LineGroup{
+		BaseModel: models.BaseModel{ID: uuid.New()},
+		GroupID:   groupID,
+	}
+	if eventType == "join" {
+		group.BotJoinedAt = &now
+	}
+	s.refreshGroup(ctx, group)
 
 	if err := s.lineGroupRepo.Create(ctx, group); err != nil {
 		logger.ErrorContext(ctx, "Failed to create line group", "error", err, "group_id", groupID)
-	} else {
-		logger.InfoContext(ctx, "LINE group created", "group_id", groupID, "group_name", group.GroupName)
+		return
 	}
+	logger.InfoContext(ctx, "LINE group created", "group_id", groupID, "group_name", group.GroupName)
 }
 
-func (s *webhookServiceImpl) fetchAndUpdateGroupName(ctx context.Context, group *models.LineGroup) {
+func (s *webhookServiceImpl) refreshGroup(ctx context.Context, group *models.LineGroup) {
 	if s.lineMessenger == nil {
 		return
 	}
-	summary, err := s.lineMessenger.GetGroupSummary(ctx, group.GroupID)
-	if err != nil {
-		return
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if err := refreshLineGroup(ctx, s.lineMessenger, group); err != nil {
+		logger.WarnContext(ctx, "Failed to refresh line group", "group_id", group.GroupID, "error", err)
 	}
-	group.GroupName = summary.GroupName
+}
+
+func (s *webhookServiceImpl) saveGroup(ctx context.Context, group *models.LineGroup) {
 	if err := s.lineGroupRepo.Update(ctx, group); err != nil {
-		logger.WarnContext(ctx, "Failed to update group name", "group_id", group.GroupID, "error", err)
+		logger.WarnContext(ctx, "Failed to update line group", "group_id", group.GroupID, "error", err)
 	}
 }

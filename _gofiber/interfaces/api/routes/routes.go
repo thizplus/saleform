@@ -25,6 +25,7 @@ type Handlers struct {
 	AdminContact   *handlers.AdminContactHandler
 	AdminCustomer  *handlers.AdminCustomerHandler
 	AdminBill      *handlers.AdminBillHandler
+	AdminExpress   *handlers.AdminExpressHandler
 	AdminExport    *handlers.AdminExportHandler
 	AdminCheckIn        *handlers.AdminCheckInHandler
 	AdminDailySummary   *handlers.AdminDailySummaryHandler
@@ -78,6 +79,8 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	admin.Get("/reps", h.AdminRep.ListReps)
 	admin.Patch("/reps/:id", middleware.AdminOnlyMiddleware(), h.AdminRep.UpdateRep)
 	admin.Get("/groups", h.AdminRep.ListGroups)
+	admin.Post("/groups/refresh", middleware.AdminOnlyMiddleware(), h.AdminRep.RefreshGroups)
+	admin.Put("/groups/:id/settings", middleware.AdminOnlyMiddleware(), h.AdminRep.ConfigureGroup)
 	admin.Patch("/groups/:id", middleware.AdminOnlyMiddleware(), h.AdminRep.UpdateGroup)
 	admin.Delete("/groups/:id", middleware.AdminOnlyMiddleware(), h.AdminRep.DeleteGroup)
 	admin.Get("/options", h.AdminOptions.GetOptions)
@@ -108,6 +111,11 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	admin.Get("/customers/stats", h.AdminCustomer.GetStats)
 	admin.Post("/customers/import", h.AdminCustomer.ImportXLSX)
 	admin.Patch("/customers/:id", h.AdminCustomer.UpdateCustomer)
+
+	// Express sources
+	admin.Get("/express", h.AdminExpress.List)
+	admin.Post("/express", middleware.AdminOnlyMiddleware(), h.AdminExpress.Create)
+	admin.Patch("/express/:id", middleware.AdminOnlyMiddleware(), h.AdminExpress.Update)
 
 	// Bill summary
 	admin.Get("/bill-summary", h.AdminBill.ListByMonth)

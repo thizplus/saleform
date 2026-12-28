@@ -9,6 +9,8 @@ import { PerformancePage } from '@/features/performance'
 import { AreasPage } from '@/features/areas'
 import { LostPage } from '@/features/lost'
 import { RepsPage } from '@/features/reps'
+import { GroupsPage } from '@/features/groups'
+import { ExpressPage } from '@/features/express'
 import { OptionsPage } from '@/features/options'
 import { UsersPage } from '@/features/users'
 import { ContactsPage } from '@/features/contacts'
@@ -45,6 +47,8 @@ export function AppRoutes() {
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/reps" element={<RepsPage />} />
         <Route path="/options" element={<OptionsPage />} />
+        <Route path="/groups" element={<GroupsPage />} />
+        <Route path="/express" element={<ExpressPage />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/check-ins" element={<CheckInsPage />} />
         <Route path="/daily-summary" element={<BillSummaryPage />} />
