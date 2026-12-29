@@ -9,6 +9,7 @@ import {
   TabsTrigger,
 } from '@/components/ui/tabs'
 import { useFollowUps } from '../hooks'
+import { GroupSelect } from '@/features/groups/components/GroupSelect'
 import type { SiteBrief } from '@/features/sites/service'
 
 interface GroupedByRep {
@@ -38,16 +39,19 @@ export function FollowUpsPage() {
   return (
     <div className="space-y-4">
       <Tabs defaultValue="today">
-        <TabsList>
-          <TabsTrigger value="today">
-            <CalendarClock className="size-4 mr-1.5" />
-            วันนี้ {(todaySites?.length ?? 0) > 0 && <Badge variant="secondary" className="ml-1.5 text-[10px] px-1.5 py-0">{todaySites!.length}</Badge>}
-          </TabsTrigger>
-          <TabsTrigger value="overdue">
-            <AlertTriangle className="size-4 mr-1.5" />
-            เลยกำหนด {(overdueSites?.length ?? 0) > 0 && <Badge variant="destructive" className="ml-1.5 text-[10px] px-1.5 py-0">{overdueSites!.length}</Badge>}
-          </TabsTrigger>
-        </TabsList>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TabsList>
+            <TabsTrigger value="today">
+              <CalendarClock className="size-4 mr-1.5" />
+              วันนี้ {(todaySites?.length ?? 0) > 0 && <Badge variant="secondary" className="ml-1.5 text-[10px] px-1.5 py-0">{todaySites!.length}</Badge>}
+            </TabsTrigger>
+            <TabsTrigger value="overdue">
+              <AlertTriangle className="size-4 mr-1.5" />
+              เลยกำหนด {(overdueSites?.length ?? 0) > 0 && <Badge variant="destructive" className="ml-1.5 text-[10px] px-1.5 py-0">{overdueSites!.length}</Badge>}
+            </TabsTrigger>
+          </TabsList>
+          <GroupSelect />
+        </div>
 
         <TabsContent value="today" className="mt-4">
           {loadingToday ? (

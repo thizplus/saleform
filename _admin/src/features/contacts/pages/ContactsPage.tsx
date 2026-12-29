@@ -21,6 +21,7 @@ import {
 import { PageHeader, Empty } from '@/components/shared'
 import { formatPhone, formatThaiDate } from '@/lib/format-th'
 import { useGroupReps } from '@/features/analytics'
+import { GroupSelect } from '@/features/groups/components/GroupSelect'
 import { Button } from '@/components/ui/button'
 import { useAuthStore } from '@/stores/auth'
 import { useContacts, useSetContactHidden } from '../hooks'
@@ -93,6 +94,12 @@ export function ContactsPage() {
     setHideOpen(true)
   }
 
+  const repItems = [
+    { value: 'all', label: 'ทุกเซลล์' },
+    ...(reps ?? []).filter((r) => r.status === 'active' && r.role !== 'admin' && !r.isAdmin)
+      .map((r) => ({ value: r.id, label: r.nickname || r.displayName })),
+  ]
+
   return (
     <>
       <PageHeader title="ผู้ติดต่อ" description="รายชื่อผู้ติดต่อทั้งหมดที่เซลล์กรอกจากใบงาน" />
@@ -107,15 +114,13 @@ export function ContactsPage() {
             className="pl-8"
           />
         </div>
-        <Select value={params.repId || 'all'} onValueChange={handleRepFilter}>
-          <SelectTrigger className="w-48">
+        <GroupSelect onChange={() => setParams((p) => ({ ...p, repId: undefined, page: 1 }))} />
+        <Select items={repItems} value={params.repId || 'all'} onValueChange={handleRepFilter}>
+          <SelectTrigger className="w-48 data-[size=default]:h-9">
             <SelectValue placeholder="ทุกเซลล์" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">ทุกเซลล์</SelectItem>
-            {(reps ?? []).filter((r) => r.status === 'active' && r.role !== 'admin' && !r.isAdmin).map((r) => (
-              <SelectItem key={r.id} value={r.id}>{r.nickname || r.displayName}</SelectItem>
-            ))}
+            {repItems.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
           </SelectContent>
         </Select>
         {isAdmin && (

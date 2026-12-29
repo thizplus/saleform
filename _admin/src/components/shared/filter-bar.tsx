@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { GroupSelect } from '@/features/groups/components/GroupSelect'
+import { useGroupFilter } from '@/stores/group-filter'
 import { PRESETS, useFilters } from '@/lib/filters'
 import { addDays, today } from '@/lib/date-utils'
 import { thRange } from '@/lib/fmt'
@@ -132,14 +134,16 @@ export function FilterBar({
   showRep?: boolean; showArea?: boolean
 }) {
   const f = useFilters()
-  const dirty = f.repId || f.amphoe || f.presetId !== '30d'
+  const { groupId, setGroupId } = useGroupFilter()
+  const dirty = groupId || f.repId || f.amphoe || f.presetId !== '30d'
   return (
     <>
+      <GroupSelect />
       {showRep && <RepSelect items={reps} value={f.repId} onChange={f.setRepId} />}
       {showArea && <AmphoeSelect items={amphoes} value={f.amphoe} onChange={f.setAmphoe} />}
       <DateRangePicker />
       {dirty && (
-        <Button variant="ghost" size="icon" className="size-9" onClick={f.reset} aria-label="ล้างตัวกรอง">
+        <Button variant="ghost" size="icon" className="size-9" onClick={() => { f.reset(); setGroupId(null) }} aria-label="ล้างตัวกรอง">
           <RotateCcw className="size-4" />
         </Button>
       )}

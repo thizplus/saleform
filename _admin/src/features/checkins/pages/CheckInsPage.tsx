@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { PageHeader, KpiCard, RepAvatar, Empty } from '@/components/shared'
 import { n, thDate, time as fmtTime } from '@/lib/fmt'
 import { useCheckInsByDate, useTeamSummary } from '../hooks'
+import { GroupSelect } from '@/features/groups/components/GroupSelect'
 import { useGroupReps } from '@/features/analytics'
 
 const TABS = [
@@ -38,7 +39,9 @@ export function CheckInsPage() {
 
   return (
     <>
-      <PageHeader title="เช็คอิน" description="เช็คอินประจำวันก่อนเริ่มงาน — ทะเบียน, ไมล์, เซลฟี่" />
+      <PageHeader title="เช็คอิน" description="เช็คอินประจำวันก่อนเริ่มงาน — ทะเบียน, ไมล์, เซลฟี่">
+        <GroupSelect />
+      </PageHeader>
 
       <div className="flex gap-1 border-b">
         {TABS.map((t) => {

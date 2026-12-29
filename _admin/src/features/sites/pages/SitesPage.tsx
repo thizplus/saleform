@@ -34,6 +34,8 @@ import {
 import { useSiteList, siteKeys } from '../hooks'
 import { siteService } from '../service'
 import { useGroupReps, useReps } from '@/features/analytics/hooks'
+import { useGroupName } from '@/features/groups'
+import { GroupSelect } from '@/features/groups/components/GroupSelect'
 import { useOptions } from '@/features/options'
 import { useAuthStore } from '@/stores/auth'
 import type { SiteBrief, SiteListParams } from '../service'
@@ -51,6 +53,16 @@ const STATUS_STYLES: Record<string, string> = {
   lost: 'status-danger',
   cancelled: 'status-neutral',
 }
+
+function GroupNameCell({ id }: { id: string | null }) {
+  return <span className="text-xs text-muted-foreground">{useGroupName()(id) ?? '-'}</span>
+}
+
+const ROLE_ITEMS = [
+  { value: 'all', label: 'ทุกประเภท' },
+  { value: 'sales', label: 'เซลล์' },
+  { value: 'surveyor', label: 'สำรวจ' },
+]
 
 const columnHelper = createColumnHelper<SiteBrief>()
 
@@ -93,6 +105,11 @@ const columns = [
         </span>
       )
     },
+    size: 120,
+  }),
+  columnHelper.accessor('lineGroupId', {
+    header: 'กลุ่ม',
+    cell: (info) => <GroupNameCell id={info.getValue()} />,
     size: 120,
   }),
   columnHelper.accessor('amphoe', {
@@ -229,6 +246,12 @@ export function SitesPage() {
     setParams((p) => ({ ...p, repRole: role === 'all' ? undefined : role, page: 1 }))
   }
 
+  const stageItems = [
+    { value: 'all', label: 'ทุกขั้นตอน' },
+    { value: 'new', label: 'ใหม่ (ยังไม่ระบุ)' },
+    ...(options?.stages ?? []).map((s) => ({ value: s, label: s })),
+  ]
+
   const currentPage = params.page || 1
   const totalPages = data ? Math.ceil(data.total / (data.limit || 50)) : 0
   const sc = data?.statusCounts
@@ -286,12 +309,21 @@ export function SitesPage() {
           </div>
         </FilterField>
 
+        <GroupSelect
+          label="กลุ่ม"
+          onChange={() => {
+            // เซลล์ เลขหน้า และงานที่ติ๊กไว้เป็นของกลุ่มเดิม
+            setParams((p) => ({ ...p, repId: undefined, page: 1 }))
+            setSelected(new Set())
+          }}
+        />
+
         <FilterField label="เซลล์">
           <Select
             value={params.repId || 'all'}
             onValueChange={handleRepChange}
           >
-            <SelectTrigger className="w-44 h-9">
+            <SelectTrigger className="w-44 data-[size=default]:h-9">
               {repDisplayName}
             </SelectTrigger>
             <SelectContent>
@@ -308,18 +340,15 @@ export function SitesPage() {
         {options?.stages && options.stages.length > 0 && (
           <FilterField label="ขั้นตอน">
             <Select
+              items={stageItems}
               value={params.stage || 'all'}
               onValueChange={handleStageChange}
             >
-              <SelectTrigger className="w-40 h-9">
+              <SelectTrigger className="w-40 data-[size=default]:h-9">
                 <SelectValue placeholder="ทุกขั้นตอน" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">ทุกขั้นตอน</SelectItem>
-                <SelectItem value="new">ใหม่ (ยังไม่ระบุ)</SelectItem>
-                {options.stages.map((s) => (
-                  <SelectItem key={s} value={s}>{s}</SelectItem>
-                ))}
+                {stageItems.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
               </SelectContent>
             </Select>
           </FilterField>
@@ -327,16 +356,15 @@ export function SitesPage() {
 
         <FilterField label="ประเภท">
           <Select
+            items={ROLE_ITEMS}
             value={params.repRole || 'all'}
             onValueChange={handleRepRoleChange}
           >
-            <SelectTrigger className="w-36 h-9">
+            <SelectTrigger className="w-36 data-[size=default]:h-9">
               <SelectValue placeholder="ทุกประเภท" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">ทุกประเภท</SelectItem>
-              <SelectItem value="sales">เซลล์</SelectItem>
-              <SelectItem value="surveyor">สำรวจ</SelectItem>
+              {ROLE_ITEMS.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
             </SelectContent>
           </Select>
         </FilterField>
@@ -445,7 +473,9 @@ export function SitesPage() {
             <DialogTitle>มอบงาน</DialogTitle>
             <DialogDescription>เลือกเซลล์ที่จะรับงาน {selected.size} งาน</DialogDescription>
           </DialogHeader>
-          <Select value={assignRepId} onValueChange={setAssignRepId}>
+          <Select
+            items={(reps ?? []).map((r) => ({ value: r.id, label: r.nickname || r.displayName }))}
+            value={assignRepId} onValueChange={setAssignRepId}>
             <SelectTrigger>
               <SelectValue placeholder="เลือกเซลล์..." />
             </SelectTrigger>

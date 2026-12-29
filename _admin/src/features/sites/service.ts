@@ -18,6 +18,7 @@ export interface SiteBrief {
   ownerName: string
   ownerId: string
   ownerRole: string
+  lineGroupId: string | null
   reportCount: number
   lastNote: string
   createdAt: string
@@ -97,6 +98,7 @@ export interface SiteDetail {
   nextFollowUpDate: string | null
   ownerName: string
   ownerId: string
+  lineGroupId: string | null
   canEdit: boolean
   mapsUrl: string
   createdAt: string

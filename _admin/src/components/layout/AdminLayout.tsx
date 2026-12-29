@@ -2,9 +2,8 @@ import * as React from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { Separator } from '@/components/ui/separator'
-import { useGroupId } from '@/stores/group-filter'
+import { useDropMissingGroup } from '@/features/groups/hooks'
 import { AppSidebar } from './AppSidebar'
-import { GroupSwitcher } from './GroupSwitcher'
 
 const PAGE_TITLES: Record<string, string> = {
   '': 'ภาพรวม',
@@ -28,7 +27,7 @@ export function AdminLayout() {
   const { pathname } = useLocation()
   const seg = pathname.split('/')[1] ?? ''
   const title = PAGE_TITLES[seg] ?? ''
-  const groupId = useGroupId()
+  useDropMissingGroup()
 
   React.useEffect(() => { window.scrollTo(0, 0) }, [pathname])
 
@@ -44,11 +43,9 @@ export function AdminLayout() {
             <span className="text-muted-foreground">/</span>
             <span className="truncate font-bold">{title}</span>
           </nav>
-          <GroupSwitcher />
         </header>
         <div className="mx-auto w-full max-w-[1400px] min-w-0 space-y-6 p-4 md:p-6">
-          {/* เปลี่ยนกลุ่มแล้วเริ่มหน้าใหม่ ไม่ค้างรายการที่เลือกไว้ของกลุ่มเดิม */}
-          <Outlet key={groupId ?? 'all'} />
+          <Outlet />
         </div>
       </SidebarInset>
     </SidebarProvider>

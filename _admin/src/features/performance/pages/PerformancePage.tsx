@@ -32,9 +32,9 @@ export function PerformancePage() {
   const amphoeItems = React.useMemo(() => [...new Set((areas ?? []).map((a) => a.amphoe))], [areas])
   const sorted = React.useMemo(() => [...(repRows ?? [])].sort((a, b) => b.visits - a.visits), [repRows])
 
-  // เลือกเซลล์คนแรกเป็น default
+  // เลือกเซลล์คนแรกเป็น default (หรือเมื่อเปลี่ยนกลุ่มแล้วคนเดิมไม่อยู่ในรายการ)
   React.useEffect(() => {
-    if (!selectedRepId && sorted.length > 0) setSelectedRepId(sorted[0].repId)
+    if (sorted.length > 0 && !sorted.some((r) => r.repId === selectedRepId)) setSelectedRepId(sorted[0].repId)
   }, [sorted, selectedRepId])
 
   const selectedRep = sorted.find((r) => r.repId === selectedRepId)
@@ -108,7 +108,7 @@ export function PerformancePage() {
           title={selectedRep?.nickname || '—'}
           description={selectedRep?.area || ''}
           action={
-            <Select value={selectedRepId || ''} onValueChange={setSelectedRepId}>
+            <Select items={sorted.map((r) => ({ value: r.repId, label: r.nickname }))} value={selectedRepId || ''} onValueChange={setSelectedRepId}>
               <SelectTrigger className="w-40 h-8"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {sorted.map((r) => <SelectItem key={r.repId} value={r.repId}>{r.nickname}</SelectItem>)}

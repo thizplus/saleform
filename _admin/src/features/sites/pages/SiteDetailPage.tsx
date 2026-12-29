@@ -42,6 +42,7 @@ import {
 } from '@/components/ui/dialog'
 import { useSiteDetail, siteKeys } from '../hooks'
 import { siteService } from '../service'
+import { useGroupName } from '@/features/groups'
 import { useOptions } from '@/features/options'
 import { useReps } from '@/features/analytics/hooks'
 import { useAuthStore } from '@/stores/auth'
@@ -69,6 +70,7 @@ export function SiteDetailPage() {
   const { data: site, isLoading } = useSiteDetail(code || '')
   const { data: options } = useOptions()
   const { data: reps } = useReps()
+  const groupNameOf = useGroupName()
   const { user } = useAuthStore()
   const isAdmin = user?.role === 'admin'
   const [editOpen, setEditOpen] = useState(false)
@@ -173,6 +175,8 @@ export function SiteDetailPage() {
                 </PopoverContent>
               </Popover>
             )}
+            <span className="mx-1.5">·</span>
+            กลุ่ม: {groupNameOf(site.lineGroupId) ?? '-'}
             <span className="mx-1.5">·</span>
             สร้าง {formatThaiDate(site.createdAt)}
           </p>

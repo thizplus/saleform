@@ -1,6 +1,10 @@
 package dto
 
-import "time"
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
 
 // Create Site (new report)
 type CreateSiteRequest struct {
@@ -139,6 +143,7 @@ type SiteBrief struct {
 	OwnerName        string     `json:"ownerName"`
 	OwnerID          string     `json:"ownerId"`
 	OwnerRole        string     `json:"ownerRole"`
+	LineGroupID      *uuid.UUID `json:"lineGroupId"`
 	ReportCount      int        `json:"reportCount"`
 	LastNote         string     `json:"lastNote,omitempty"`
 	CreatedAt        time.Time  `json:"createdAt"`
@@ -166,6 +171,7 @@ type SiteDetailResponse struct {
 	NextFollowUpDate  *string  `json:"nextFollowUpDate"`
 	OwnerName        string     `json:"ownerName"`
 	OwnerID          string     `json:"ownerId"`
+	LineGroupID      *uuid.UUID `json:"lineGroupId"`
 	CanEdit          bool       `json:"canEdit"`
 	MapsURL          string     `json:"mapsUrl"`
 	CreatedAt        time.Time  `json:"createdAt"`
