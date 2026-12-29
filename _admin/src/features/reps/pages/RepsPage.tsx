@@ -3,6 +3,7 @@ import { cn } from 'cn'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Empty, PageHeader } from '@/components/shared'
 import { useReps, useByRep } from '@/features/analytics'
+import { useLineGroups } from '@/features/groups'
 import { useGroupId } from '@/stores/group-filter'
 import type { RepStatus } from '@/lib/types'
 import { RepCard } from '../components/RepCard'
@@ -18,6 +19,7 @@ export function RepsPage() {
   const { data: allReps, isLoading } = useReps()
   const groupId = useGroupId()
   const { data: repAnalytics } = useByRep()
+  const { data: groups } = useLineGroups()
 
   const analyticsMap = React.useMemo(() => {
     const m = new Map<string, (typeof repAnalytics extends (infer T)[] | undefined ? T : never)>()
@@ -32,6 +34,12 @@ export function RepsPage() {
   )
 
   const list = React.useMemo(() => reps.filter(r => r.status === tab), [reps, tab])
+
+  function groupNameOf(id?: string | null) {
+    if (!groups) return undefined
+    const group = groups.find((g) => g.id === id)
+    return group ? group.groupName || 'ไม่มีชื่อกลุ่ม' : null
+  }
 
   if (isLoading) {
     return (
@@ -67,7 +75,7 @@ export function RepsPage() {
       ) : (
         <div className="border rounded-lg">
           {list.map((r, i) => (
-            <RepCard key={r.id} rep={r} index={i} analytics={analyticsMap.get(r.id)} />
+            <RepCard key={r.id} rep={r} index={i} analytics={analyticsMap.get(r.id)} groupName={groupNameOf(r.lineGroupId)} />
           ))}
         </div>
       )}

@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Check, MoreHorizontal, Pencil, Shield, UserX, X } from 'lucide-react'
+import { Check, MessagesSquare, MoreHorizontal, Pencil, Shield, UserX, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -15,10 +15,12 @@ interface Props {
   rep: RepBrief
   index: number
   analytics?: RepAnalytics
+  /** ชื่อกลุ่ม LINE, null = ยังไม่มีกลุ่ม, undefined = ยังโหลดไม่เสร็จ */
+  groupName?: string | null
 }
 
 /** แถวเซลล์ — list item layout */
-export function RepCard({ rep, index, analytics }: Props) {
+export function RepCard({ rep, index, analytics, groupName }: Props) {
   const navigate = useNavigate()
   const updateRep = useUpdateRep()
 
@@ -72,6 +74,20 @@ export function RepCard({ rep, index, analytics }: Props) {
               <span className="shrink-0 inline-flex items-center gap-0.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
                 <Shield className="size-2.5" />แอดมิน
               </span>
+            )}
+            {groupName && (
+              <span className="inline-flex min-w-0 items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                <MessagesSquare className="size-2.5 shrink-0" /><span className="truncate">{groupName}</span>
+              </span>
+            )}
+            {groupName === null && rep.status === 'active' && (
+              <button
+                type="button"
+                onClick={openEdit}
+                className="shrink-0 rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive hover:bg-destructive/20"
+              >
+                ยังไม่มีกลุ่ม
+              </button>
             )}
           </div>
           <div className="text-xs text-muted-foreground truncate">
