@@ -113,6 +113,8 @@ export interface RepBrief {
   isAdmin: boolean
   /** id ของกลุ่ม LINE (null = ยังไม่จัดกลุ่ม) */
   lineGroupId: string | null
+  /** ปัญหาที่พบตอนเทียบกับ LINE: อยู่หลายกลุ่ม / ไม่อยู่กลุ่มไหน (ว่าง = ปกติ) */
+  lineGroupStatus?: '' | 'multiple' | 'none'
   createdAt: string
 }
 

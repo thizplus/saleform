@@ -49,6 +49,16 @@ func (r *siteRepository) Update(ctx context.Context, site *models.Site) error {
 	return postgres.GetDB(ctx, r.db).Save(site).Error
 }
 
+func (r *siteRepository) MoveToOwnerGroup(ctx context.Context, repIDs []uuid.UUID) error {
+	if len(repIDs) == 0 {
+		return nil
+	}
+	return postgres.GetDB(ctx, r.db).Exec(`UPDATE sites s SET line_group_id = r.line_group_id
+		FROM sales_reps r
+		WHERE r.id = s.owner_rep_id AND r.id IN ? AND r.line_group_id IS NOT NULL
+		AND s.line_group_id IS DISTINCT FROM r.line_group_id`, repIDs).Error
+}
+
 func (r *siteRepository) List(ctx context.Context, filter repositories.SiteFilter) ([]models.Site, int64, error) {
 	db := postgres.GetDB(ctx, r.db).Model(&models.Site{})
 	loc, _ := time.LoadLocation("Asia/Bangkok")

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useGroupFilter } from '@/stores/group-filter'
 import { groupService, type GroupSettings } from './service'
 
@@ -35,9 +35,16 @@ export function useConfigureGroup() {
     mutationFn: ({ id, data }: { id: string; data: GroupSettings }) => groupService.configure(id, data),
     onSettled: () => {
       qc.invalidateQueries({ queryKey: GROUPS_KEY })
-      qc.invalidateQueries({ queryKey: ['analytics', 'reps'] })
+      refreshAfterMove(qc)
     },
   })
+}
+
+/** เซลล์ย้ายกลุ่ม ใบงานย้ายตาม ตัวเลขแยกกลุ่มจึงเปลี่ยนทุกหน้า */
+function refreshAfterMove(qc: QueryClient) {
+  for (const key of ['analytics', 'admin-sites', 'contacts', 'admin-followups', 'check-ins', 'sidebar-badge']) {
+    qc.invalidateQueries({ queryKey: [key] })
+  }
 }
 
 export function useDeleteGroup() {
@@ -52,6 +59,9 @@ export function useRefreshGroups() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: groupService.refresh,
-    onSettled: () => qc.invalidateQueries({ queryKey: GROUPS_KEY }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: GROUPS_KEY })
+      refreshAfterMove(qc)
+    },
   })
 }

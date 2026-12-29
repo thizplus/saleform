@@ -11,6 +11,9 @@ var ErrLineQuotaExceeded = errors.New("LINE monthly message quota exceeded")
 // ErrLineGroupNotFound ไม่มีกลุ่มนี้ หรือบอทไม่ได้อยู่ในกลุ่มแล้ว
 var ErrLineGroupNotFound = errors.New("LINE group not found or bot is not a member")
 
+// ErrLineMemberNotFound ผู้ใช้ไม่ได้อยู่ในกลุ่มนี้
+var ErrLineMemberNotFound = errors.New("LINE user is not a member of the group")
+
 // LineAuthVerifier verifies LIFF ID tokens
 type LineAuthVerifier interface {
 	VerifyIDToken(ctx context.Context, idToken string, channelID string) (*LineIDTokenClaims, error)

@@ -8,7 +8,8 @@ export function useUpdateRep() {
     mutationFn: ({ id, data }: { id: string; data: UpdateRepPayload }) =>
       repService.updateRep(id, data),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['analytics', 'reps'] })
+      // ใบงานย้ายกลุ่มตามเซลล์
+      for (const key of ['analytics', 'admin-sites', 'admin-followups', 'contacts']) qc.invalidateQueries({ queryKey: [key] })
       qc.invalidateQueries({ queryKey: ['line-groups'] })
     },
   })

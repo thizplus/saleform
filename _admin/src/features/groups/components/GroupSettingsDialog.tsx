@@ -88,7 +88,7 @@ export function GroupSettingsDialog({ open, onOpenChange, group, groups }: Props
         <DialogHeader>
           <DialogTitle>ตั้งค่ากลุ่ม — {group?.groupName || 'ไม่มีชื่อกลุ่ม'}</DialogTitle>
           <DialogDescription>
-            เซลล์ 1 คนอยู่ได้กลุ่มเดียว งานและเช็คอินเก่ายังอยู่กับกลุ่มเดิม
+            เซลล์ 1 คนอยู่ได้กลุ่มเดียว ใบงานย้ายตามเซลล์ ส่วนเช็คอินและยอดบิลเก่าอยู่กลุ่มเดิม
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-1.5">

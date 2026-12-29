@@ -19,6 +19,7 @@ const refreshGroupsTimeout = 25 * time.Second
 type groupServiceImpl struct {
 	groupRepo     repositories.LineGroupRepository
 	repRepo       repositories.SalesRepRepository
+	siteRepo      repositories.SiteRepository
 	expressRepo   repositories.ExpressSourceRepository
 	txManager     ports.TxManager
 	lineMessenger ports.LineMessenger
@@ -27,6 +28,7 @@ type groupServiceImpl struct {
 func NewGroupService(
 	groupRepo repositories.LineGroupRepository,
 	repRepo repositories.SalesRepRepository,
+	siteRepo repositories.SiteRepository,
 	expressRepo repositories.ExpressSourceRepository,
 	txManager ports.TxManager,
 	lineMessenger ports.LineMessenger,
@@ -34,6 +36,7 @@ func NewGroupService(
 	return &groupServiceImpl{
 		groupRepo:     groupRepo,
 		repRepo:       repRepo,
+		siteRepo:      siteRepo,
 		expressRepo:   expressRepo,
 		txManager:     txManager,
 		lineMessenger: lineMessenger,
@@ -135,7 +138,10 @@ func (s *groupServiceImpl) Configure(ctx context.Context, id uuid.UUID, req *dto
 		if err := s.groupRepo.Update(txCtx, group); err != nil {
 			return err
 		}
-		return s.repRepo.SetLineGroupMembers(txCtx, id, repIDs)
+		if err := s.repRepo.SetLineGroupMembers(txCtx, id, repIDs); err != nil {
+			return err
+		}
+		return s.siteRepo.MoveToOwnerGroup(txCtx, repIDs)
 	})
 }
 
@@ -160,7 +166,7 @@ func setGroupNotification(group *models.LineGroup, enabled *bool, summaryTime *s
 	return nil
 }
 
-// Refresh ดึงชื่อกลุ่มและจำนวนสมาชิกล่าสุดจาก LINE และเช็คว่าบอทยังอยู่ในกลุ่มไหม
+// Refresh ดึงชื่อกลุ่มและจำนวนสมาชิกล่าสุดจาก LINE เช็คว่าบอทยังอยู่ในกลุ่มไหม และย้ายเซลล์ให้ตรงกับ LINE
 func (s *groupServiceImpl) Refresh(ctx context.Context) (*dto.RefreshGroupsResponse, error) {
 	if s.lineMessenger == nil {
 		return nil, errors.New("ยังไม่ได้ตั้งค่า LINE")
@@ -190,6 +196,11 @@ func (s *groupServiceImpl) Refresh(ctx context.Context) (*dto.RefreshGroupsRespo
 			result.Updated++
 		}
 	}
+	members, err := s.SyncMembers(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	result.Members = *members
 	return result, nil
 }
 
@@ -223,7 +234,7 @@ func (s *groupServiceImpl) repCountByGroup(ctx context.Context) (map[uuid.UUID]i
 	}
 	counts := make(map[uuid.UUID]int)
 	for _, r := range reps {
-		if r.LineGroupID != nil && !r.IsAdmin && r.Role != "admin" {
+		if r.LineGroupID != nil && !r.IsAdminUser() {
 			counts[*r.LineGroupID]++
 		}
 	}

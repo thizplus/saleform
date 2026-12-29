@@ -72,6 +72,11 @@ func (r *salesRepRepository) SetLineGroupMembers(ctx context.Context, groupID uu
 	})
 }
 
+func (r *salesRepRepository) UpdateLineGroup(ctx context.Context, repID uuid.UUID, groupID *uuid.UUID, status string) error {
+	return postgres.GetDB(ctx, r.db).Model(&models.SalesRep{}).Where("id = ?", repID).
+		Updates(map[string]any{"line_group_id": groupID, "line_group_status": status}).Error
+}
+
 func (r *salesRepRepository) ListActive(ctx context.Context) ([]models.SalesRep, error) {
 	var reps []models.SalesRep
 	err := postgres.GetDB(ctx, r.db).Where("status = 'active'").Order("display_name ASC").Find(&reps).Error

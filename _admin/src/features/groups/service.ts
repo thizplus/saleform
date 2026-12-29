@@ -26,6 +26,14 @@ export interface GroupSettings {
   summaryTime: string
 }
 
+export interface RefreshResult {
+  updated: number
+  left: number
+  failed: number
+  /** เซลล์ที่ย้ายกลุ่มตาม LINE */
+  members: { moved: { name: string; groupName: string }[]; failed: number }
+}
+
 export const groupService = {
   async list() {
     const res = await apiClient.get<{ data: LineGroup[] }>(ADMIN_ROUTES.GROUPS)
@@ -38,7 +46,7 @@ export const groupService = {
     await apiClient.delete(ADMIN_ROUTES.GROUP_BY_ID(id))
   },
   async refresh() {
-    const res = await apiClient.post<{ data: { updated: number; left: number; failed: number } }>(ADMIN_ROUTES.GROUPS_REFRESH)
+    const res = await apiClient.post<{ data: RefreshResult }>(ADMIN_ROUTES.GROUPS_REFRESH)
     return res.data.data
   },
 }

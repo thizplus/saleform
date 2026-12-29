@@ -33,7 +33,7 @@ type Site struct {
 	// Owner
 	OwnerRepID      uuid.UUID `gorm:"type:uuid;index;not null"`
 	GroupID         string    `gorm:"index"` // LINE group where site was created
-	LineGroupID     *uuid.UUID `gorm:"type:uuid;index"` // กลุ่มของเจ้าของงาน — เปลี่ยนเมื่อโอนงาน
+	LineGroupID     *uuid.UUID `gorm:"type:uuid;index"` // กลุ่มของเจ้าของงาน — เปลี่ยนเมื่อโอนงานหรือเจ้าของย้ายกลุ่ม
 	// Aggregates
 	ReportCount     int       `gorm:"not null;default:0"`
 	LastReportAt    *time.Time

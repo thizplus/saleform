@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"line-sales-api/domain/dto"
+	"line-sales-api/domain/ports"
 	"line-sales-api/domain/repositories"
 
 	"github.com/google/uuid"
@@ -13,10 +14,17 @@ import (
 type repServiceImpl struct {
 	repRepo   repositories.SalesRepRepository
 	groupRepo repositories.LineGroupRepository
+	siteRepo  repositories.SiteRepository
+	txManager ports.TxManager
 }
 
-func NewRepService(repRepo repositories.SalesRepRepository, groupRepo repositories.LineGroupRepository) *repServiceImpl {
-	return &repServiceImpl{repRepo: repRepo, groupRepo: groupRepo}
+func NewRepService(
+	repRepo repositories.SalesRepRepository,
+	groupRepo repositories.LineGroupRepository,
+	siteRepo repositories.SiteRepository,
+	txManager ports.TxManager,
+) *repServiceImpl {
+	return &repServiceImpl{repRepo: repRepo, groupRepo: groupRepo, siteRepo: siteRepo, txManager: txManager}
 }
 
 func (s *repServiceImpl) List(ctx context.Context) ([]dto.RepResponse, error) {
@@ -48,6 +56,7 @@ func (s *repServiceImpl) List(ctx context.Context) ([]dto.RepResponse, error) {
 			Status:       r.Status,
 			IsAdmin:      r.IsAdmin,
 			LineGroupID:  lineGroupID,
+			LineGroupStatus: r.LineGroupStatus,
 			CreatedAt:    r.CreatedAt,
 		})
 	}
@@ -94,5 +103,13 @@ func (s *repServiceImpl) Update(ctx context.Context, id uuid.UUID, req *dto.Upda
 		}
 	}
 
-	return s.repRepo.Update(ctx, rep)
+	if req.LineGroupID == nil {
+		return s.repRepo.Update(ctx, rep)
+	}
+	return s.txManager.WithTx(ctx, func(txCtx context.Context) error {
+		if err := s.repRepo.Update(txCtx, rep); err != nil {
+			return err
+		}
+		return s.siteRepo.MoveToOwnerGroup(txCtx, []uuid.UUID{rep.ID})
+	})
 }

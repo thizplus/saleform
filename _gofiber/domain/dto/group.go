@@ -33,4 +33,16 @@ type RefreshGroupsResponse struct {
 	Updated int `json:"updated"`
 	Left    int `json:"left"`
 	Failed  int `json:"failed"`
+	Members SyncMembersResult `json:"members"`
+}
+
+// SyncMembersResult ผลการเทียบกลุ่มของเซลล์กับ LINE
+type SyncMembersResult struct {
+	Moved  []MovedRep `json:"moved"`
+	Failed int        `json:"failed"` // เช็คกับ LINE ไม่สำเร็จ (คน)
+}
+
+type MovedRep struct {
+	Name      string `json:"name"`
+	GroupName string `json:"groupName"`
 }

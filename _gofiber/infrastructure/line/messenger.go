@@ -58,6 +58,9 @@ func (m *Messenger) GetGroupMemberProfile(ctx context.Context, groupID string, u
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, ports.ErrLineMemberNotFound
+	}
 	if resp.StatusCode != http.StatusOK {
 		data, _ := io.ReadAll(resp.Body)
 		return nil, fmt.Errorf("LINE API error %d: %s", resp.StatusCode, string(data))

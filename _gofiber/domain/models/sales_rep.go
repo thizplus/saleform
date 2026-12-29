@@ -14,4 +14,16 @@ type SalesRep struct {
 	Status       string `gorm:"not null;default:'active'"` // active, inactive, pending
 	IsAdmin      bool   `gorm:"not null;default:false"`    // LIFF admin mode
 	LineGroupID  *uuid.UUID `gorm:"type:uuid;index"` // กลุ่มของเซลล์ (nil = ยังไม่จัดกลุ่ม) อยู่ได้กลุ่มเดียว
+	// LineGroupStatus ปัญหาที่พบตอนเทียบกับ LINE (ว่าง = ปกติ)
+	LineGroupStatus string `gorm:"not null;default:''"`
+}
+
+const (
+	LineGroupStatusMultiple = "multiple" // อยู่ใน LINE มากกว่า 1 กลุ่ม ไม่รู้ว่ากลุ่มไหนคือกลุ่มจริง
+	LineGroupStatusNone     = "none"     // ไม่อยู่ในกลุ่ม LINE ที่ตั้งค่าไว้เลย
+)
+
+// IsAdminUser แอดมินที่ใช้ LIFF ไม่ใช่เซลล์ จึงไม่ต้องอยู่กลุ่มไหน
+func (r *SalesRep) IsAdminUser() bool {
+	return r.IsAdmin || r.Role == "admin"
 }

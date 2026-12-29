@@ -15,6 +15,8 @@ type SiteRepository interface {
 	GetByCode(ctx context.Context, code string) (*models.Site, error)
 	GetByPhone(ctx context.Context, phone string) ([]models.Site, error)
 	Update(ctx context.Context, site *models.Site) error
+	// MoveToOwnerGroup ย้ายงานของเซลล์ไปกลุ่มปัจจุบันของเซลล์ (เซลล์ที่ไม่มีกลุ่ม งานอยู่กลุ่มเดิม)
+	MoveToOwnerGroup(ctx context.Context, repIDs []uuid.UUID) error
 	List(ctx context.Context, filter SiteFilter) ([]models.Site, int64, error)
 	FindNearby(ctx context.Context, lat, lng float64, radiusMeters float64) ([]models.Site, error)
 	FindByNameSimilar(ctx context.Context, name string, threshold float64) ([]models.Site, error)

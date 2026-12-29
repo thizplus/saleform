@@ -34,6 +34,12 @@ type RawEvent struct {
 	Source     EventSource     `json:"source"`
 	Message    json.RawMessage `json:"message"`
 	Unsend     *UnsendContent  `json:"unsend"`
+	Joined     *MemberList     `json:"joined"` // memberJoined
+	Left       *MemberList     `json:"left"`   // memberLeft
+}
+
+type MemberList struct {
+	Members []EventSource `json:"members"`
 }
 
 type EventSource struct {
@@ -63,6 +69,30 @@ type ImageSetInfo struct {
 
 type UnsendContent struct {
 	MessageID string `json:"messageId"`
+}
+
+// ParseChangedMembers LINE user ID ของคนที่เข้าหรือออกจากกลุ่ม (ไม่ซ้ำ)
+func ParseChangedMembers(body []byte) []string {
+	var wb WebhookBody
+	if err := json.Unmarshal(body, &wb); err != nil {
+		return nil
+	}
+	seen := make(map[string]bool)
+	var userIDs []string
+	for _, event := range wb.Events {
+		for _, list := range []*MemberList{event.Joined, event.Left} {
+			if list == nil {
+				continue
+			}
+			for _, m := range list.Members {
+				if m.UserID != "" && !seen[m.UserID] {
+					seen[m.UserID] = true
+					userIDs = append(userIDs, m.UserID)
+				}
+			}
+		}
+	}
+	return userIDs
 }
 
 // ParseEvents converts raw webhook body into LineEvent models

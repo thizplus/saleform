@@ -83,7 +83,8 @@ func NewContainer(cfg *config.Config) *Container {
 	}
 
 	// Services
-	c.WebhookService = serviceimpl.NewWebhookService(cfg.LINE, repos.lineEvent, repos.lineGroup, repos.salesRep, lineMessenger)
+	groupService := serviceimpl.NewGroupService(repos.lineGroup, repos.salesRep, repos.site, repos.expressSource, txManager, lineMessenger)
+	c.WebhookService = serviceimpl.NewWebhookService(cfg.LINE, repos.lineEvent, repos.lineGroup, repos.salesRep, groupService, lineMessenger)
 	c.AuthService = serviceimpl.NewAuthService(cfg.JWT, cfg.LINE, repos.salesRep, repos.adminUser, repos.site)
 	c.SiteService = serviceimpl.NewSiteService(repos.site, repos.siteReport, repos.contact, repos.mediaFile, repos.siteCodeCounter, repos.salesRep, repos.lineEvent, txManager, cfg.R2.PublicURL, cfg.LINE.LiffID, lineMessenger)
 
@@ -91,8 +92,7 @@ func NewContainer(cfg *config.Config) *Container {
 		c.UploadService = serviceimpl.NewUploadService(c.Storage, repos.mediaFile)
 	}
 
-	repService := serviceimpl.NewRepService(repos.salesRep, repos.lineGroup)
-	groupService := serviceimpl.NewGroupService(repos.lineGroup, repos.salesRep, repos.expressSource, txManager, lineMessenger)
+	repService := serviceimpl.NewRepService(repos.salesRep, repos.lineGroup, repos.site, txManager)
 	optionsService := serviceimpl.NewOptionsService(repos.appConfig)
 
 	// LIFF Handlers

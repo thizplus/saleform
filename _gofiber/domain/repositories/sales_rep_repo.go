@@ -17,5 +17,6 @@ type SalesRepRepository interface {
 	List(ctx context.Context) ([]models.SalesRep, error)
 	// SetLineGroupMembers กำหนดเซลล์ทั้งหมดของกลุ่ม: คนในรายการย้ายเข้า คนที่ไม่อยู่ในรายการออก
 	SetLineGroupMembers(ctx context.Context, groupID uuid.UUID, repIDs []uuid.UUID) error
+	UpdateLineGroup(ctx context.Context, repID uuid.UUID, groupID *uuid.UUID, status string) error
 	ListActive(ctx context.Context) ([]models.SalesRep, error)
 }

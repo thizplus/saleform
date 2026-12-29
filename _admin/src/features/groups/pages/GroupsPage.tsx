@@ -40,13 +40,18 @@ export function GroupsPage() {
 
   const ungrouped = (reps ?? []).filter((r) => r.status === 'active' && !r.lineGroupId && !isAdminRep(r))
 
+  const nameOf = (r: { nickname: string; displayName: string }) => r.nickname || r.displayName
+  const issues = (reps ?? []).filter((r) => r.status === 'active' && r.lineGroupStatus && !isAdminRep(r))
+
   function handleRefresh() {
     refresh.mutate(undefined, {
       onSuccess: (r) => {
         const parts = [`อัปเดต ${r.updated} กลุ่ม`]
         if (r.left) parts.push(`บอทออกแล้ว ${r.left} กลุ่ม`)
         if (r.failed) parts.push(`ดึงไม่สำเร็จ ${r.failed} กลุ่ม`)
-        if (r.failed) toast.warning(parts.join(' · '))
+        for (const m of r.members.moved) parts.push(`ย้าย ${m.name} ไป ${m.groupName}`)
+        if (r.members.failed) parts.push(`เช็คกลุ่มของเซลล์ไม่สำเร็จ ${r.members.failed} คน`)
+        if (r.failed || r.members.failed) toast.warning(parts.join(' · '))
         else toast.success(parts.join(' · '))
       },
       onError: (err) => toast.error(apiErrorMessage(err, 'ดึงข้อมูลจาก LINE ไม่สำเร็จ')),
@@ -66,7 +71,7 @@ export function GroupsPage() {
 
   return (
     <>
-      <PageHeader title="กลุ่ม LINE" description="เชิญบอทเข้ากลุ่ม LINE แล้วกลุ่มจะขึ้นที่นี่เอง จากนั้นตั้งค่า Express เซลล์ และการแจ้งเตือนของแต่ละกลุ่ม">
+      <PageHeader title="กลุ่ม LINE" description="เชิญบอทเข้ากลุ่ม LINE แล้วกลุ่มจะขึ้นที่นี่เอง เมื่อตั้งค่า Express แล้ว เซลล์ที่ย้ายกลุ่มใน LINE จะย้ายที่นี่ให้อัตโนมัติ">
         <Button variant="outline" onClick={handleRefresh} disabled={refresh.isPending}>
           <RefreshCw className={refresh.isPending ? 'size-4 animate-spin' : 'size-4'} />
           อัปเดตจาก LINE
@@ -77,6 +82,23 @@ export function GroupsPage() {
         <p className="rounded-lg border bg-muted/50 px-4 py-3 text-sm">
           ยังไม่มีกลุ่ม {ungrouped.length} คน: {ungrouped.map((r) => r.nickname || r.displayName).join(', ')}
         </p>
+      )}
+
+      {issues.length > 0 && (
+        <div className="space-y-1 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm">
+          {issues.map((r) => {
+            const current = groups?.find((g) => g.id === r.lineGroupId)?.groupName
+            return (
+              <p key={r.id}>
+                <b>{nameOf(r)}</b>{' '}
+                {r.lineGroupStatus === 'multiple'
+                  ? 'อยู่ในกลุ่ม LINE มากกว่า 1 กลุ่ม — ให้ออกจากกลุ่มที่ไม่ใช้'
+                  : 'ไม่อยู่ในกลุ่ม LINE ไหนเลย — เชิญเข้ากลุ่มที่ถูกต้อง'}
+                <span className="text-muted-foreground"> (ตอนนี้นับเป็น {current ?? 'ยังไม่มีกลุ่ม'})</span>
+              </p>
+            )
+          })}
+        </div>
       )}
 
       {isLoading ? (

@@ -8,6 +8,7 @@ import (
 	"line-sales-api/domain/models"
 	"line-sales-api/domain/ports"
 	"line-sales-api/domain/repositories"
+	"line-sales-api/domain/services"
 	"line-sales-api/domain/webhook"
 	"line-sales-api/pkg/config"
 	"line-sales-api/pkg/logger"
@@ -20,6 +21,7 @@ type webhookServiceImpl struct {
 	lineEventRepo repositories.LineEventRepository
 	lineGroupRepo repositories.LineGroupRepository
 	salesRepRepo  repositories.SalesRepRepository
+	groupService  services.GroupService
 	lineMessenger ports.LineMessenger
 }
 
@@ -28,6 +30,7 @@ func NewWebhookService(
 	lineEventRepo repositories.LineEventRepository,
 	lineGroupRepo repositories.LineGroupRepository,
 	salesRepRepo repositories.SalesRepRepository,
+	groupService services.GroupService,
 	lineMessenger ports.LineMessenger,
 ) *webhookServiceImpl {
 	return &webhookServiceImpl{
@@ -35,6 +38,7 @@ func NewWebhookService(
 		lineEventRepo: lineEventRepo,
 		lineGroupRepo: lineGroupRepo,
 		salesRepRepo:  salesRepRepo,
+		groupService:  groupService,
 		lineMessenger: lineMessenger,
 	}
 }
@@ -76,7 +80,33 @@ func (s *webhookServiceImpl) HandleEvent(ctx context.Context, body []byte, signa
 		}
 	}
 
+	// ไม่ให้ LINE รอ: ต้องตอบ webhook เร็ว
+	if userIDs := webhook.ParseChangedMembers(body); len(userIDs) > 0 {
+		go s.syncMembers(context.WithoutCancel(ctx), userIDs)
+	}
+
 	return nil
+}
+
+const (
+	// memberSyncDelay รอให้ LINE อัปเดตรายชื่อสมาชิกก่อนถามกลับ
+	memberSyncDelay   = 3 * time.Second
+	memberSyncTimeout = time.Minute
+)
+
+// syncMembers มีคนเข้าหรือออกจากกลุ่ม → ย้ายกลุ่มของเซลล์คนนั้นตาม LINE
+func (s *webhookServiceImpl) syncMembers(ctx context.Context, userIDs []string) {
+	defer func() {
+		if r := recover(); r != nil {
+			logger.ErrorContext(ctx, "Panic while syncing group members", "error", r)
+		}
+	}()
+	time.Sleep(memberSyncDelay)
+	ctx, cancel := context.WithTimeout(ctx, memberSyncTimeout)
+	defer cancel()
+	if _, err := s.groupService.SyncMembers(ctx, userIDs); err != nil {
+		logger.ErrorContext(ctx, "Failed to sync group members", "error", err)
+	}
 }
 
 // groupRefreshInterval ดึงชื่อกลุ่มและจำนวนสมาชิกใหม่อย่างมากวันละครั้งต่อกลุ่ม

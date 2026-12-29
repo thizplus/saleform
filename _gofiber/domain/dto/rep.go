@@ -14,6 +14,7 @@ type RepResponse struct {
 	Status       string    `json:"status"`
 	IsAdmin      bool      `json:"isAdmin"`
 	LineGroupID  *string   `json:"lineGroupId"`
+	LineGroupStatus string `json:"lineGroupStatus"` // multiple, none, ว่าง = ปกติ
 	CreatedAt    time.Time `json:"createdAt"`
 }
 
