@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"strconv"
 	"strings"
 	"time"
@@ -12,10 +11,8 @@ import (
 	"line-sales-api/domain/dto"
 	"line-sales-api/domain/models"
 	"line-sales-api/domain/repositories"
-	"line-sales-api/pkg/logger"
 
 	"github.com/google/uuid"
-	"github.com/xuri/excelize/v2"
 )
 
 type customerServiceImpl struct {
@@ -25,125 +22,6 @@ type customerServiceImpl struct {
 
 func NewCustomerService(customerRepo repositories.CustomerRepository, expressRepo repositories.ExpressSourceRepository) *customerServiceImpl {
 	return &customerServiceImpl{customerRepo: customerRepo, expressRepo: expressRepo}
-}
-
-func (s *customerServiceImpl) ImportXLSX(ctx context.Context, reader io.Reader, expressSourceID string) (*dto.CustomerImportResponse, error) {
-	f, err := excelize.OpenReader(reader)
-	if err != nil {
-		return nil, fmt.Errorf("ไม่สามารถอ่านไฟล์ XLSX ได้: %w", err)
-	}
-	defer f.Close()
-
-	sheet := f.GetSheetName(0)
-	rows, err := f.GetRows(sheet)
-	if err != nil {
-		return nil, fmt.Errorf("ไม่สามารถอ่าน sheet ได้: %w", err)
-	}
-
-	if len(rows) < 2 {
-		return nil, fmt.Errorf("ไฟล์ไม่มีข้อมูล (พบแค่ %d แถว)", len(rows))
-	}
-
-	express, err := resolveExpress(ctx, s.expressRepo, expressSourceID)
-	if err != nil {
-		return nil, err
-	}
-
-	var customers []models.Customer
-	for _, row := range rows[1:] {
-		if len(row) < 3 {
-			continue
-		}
-		code := strings.TrimSpace(row[0])
-		if code == "" {
-			continue
-		}
-		name := ""
-		if len(row) > 1 {
-			name = strings.TrimSpace(row[1])
-		}
-
-		// สร้าง phones array จาก column C (primary) + D (split ด้วย /)
-		var phones []models.CustomerPhone
-
-		// Column C — เบอร์หลัก
-		if len(row) > 2 {
-			phone, phoneName := parsePhoneWithName(row[2])
-			if phone != "" {
-				phones = append(phones, models.CustomerPhone{Phone: phone, Name: phoneName, IsPrimary: true})
-			}
-		}
-
-		// Column D — เบอร์สำรอง (อาจมีหลายเบอร์ แยกด้วย /)
-		if len(row) > 3 {
-			secondaryPhones := parseMultiPhones(row[3])
-			for _, sp := range secondaryPhones {
-				phones = append(phones, models.CustomerPhone{Phone: sp.phone, Name: sp.name, IsPrimary: false})
-			}
-		}
-
-		phonesJSON, _ := json.Marshal(phones)
-
-		repCode := ""
-		if len(row) > 4 {
-			repCode = strings.TrimSpace(row[4])
-		}
-
-		// Column F — วันที่เปิดบิลครั้งแรก (format dd.mm.yy พ.ศ.)
-		var firstSeenAt *time.Time
-		if len(row) > 5 {
-			if t := parseDotDate(row[5]); !t.IsZero() {
-				firstSeenAt = &t
-			}
-		}
-
-		note := ""
-		if len(row) > 6 {
-			note = strings.TrimSpace(row[6])
-		}
-
-		customers = append(customers, models.Customer{
-			BaseModel:   models.BaseModel{ID: uuid.New()},
-			Code:        code,
-			Name:        name,
-			Phones:      string(phonesJSON),
-			RepCode:     repCode,
-			FirstSeenAt: firstSeenAt,
-			ExpressSourceID: &express.ID,
-			Note:        note,
-		})
-	}
-
-	if len(customers) == 0 {
-		return nil, fmt.Errorf("ไม่พบข้อมูลลูกค้าในไฟล์")
-	}
-
-	// Deduplicate by code
-	seen := make(map[string]int, len(customers))
-	deduped := make([]models.Customer, 0, len(customers))
-	for _, c := range customers {
-		if idx, ok := seen[c.Code]; ok {
-			deduped[idx] = c
-		} else {
-			seen[c.Code] = len(deduped)
-			deduped = append(deduped, c)
-		}
-	}
-	customers = deduped
-
-	logger.InfoContext(ctx, "Importing customers", "count", len(customers))
-	created, updated, err := s.customerRepo.BulkUpsert(ctx, customers)
-	if err != nil {
-		logger.ErrorContext(ctx, "Failed to import customers", "error", err)
-		return nil, fmt.Errorf("import ผิดพลาด: %w", err)
-	}
-
-	logger.InfoContext(ctx, "Customer import complete", "created", created, "updated", updated)
-	return &dto.CustomerImportResponse{
-		Created: created,
-		Updated: updated,
-		Total:   len(customers),
-	}, nil
 }
 
 func (s *customerServiceImpl) List(ctx context.Context, filter *dto.CustomerListFilter) (*dto.CustomerListResponse, error) {

@@ -18,6 +18,30 @@ func NewAdminCustomerHandler(cs services.CustomerService) *AdminCustomerHandler 
 	return &AdminCustomerHandler{customerService: cs}
 }
 
+// PlanImport POST /admin/customers/import/plan — ตรวจไฟล์ก่อนนำเข้า
+func (h *AdminCustomerHandler) PlanImport(c *fiber.Ctx) error {
+	ctx := c.UserContext()
+
+	file, err := c.FormFile("file")
+	if err != nil {
+		return utils.BadRequestResponse(c, "กรุณาแนบไฟล์ XLSX")
+	}
+
+	f, err := file.Open()
+	if err != nil {
+		return utils.BadRequestResponse(c, "ไม่สามารถเปิดไฟล์ได้")
+	}
+	defer f.Close()
+
+	plan, err := h.customerService.PlanImport(ctx, f, c.FormValue("expressSourceId"))
+	if err != nil {
+		logger.ErrorContext(ctx, "Failed to plan customer import", "error", err)
+		return utils.BadRequestResponse(c, err.Error())
+	}
+
+	return utils.SuccessResponse(c, plan)
+}
+
 func (h *AdminCustomerHandler) ImportXLSX(c *fiber.Ctx) error {
 	ctx := c.UserContext()
 

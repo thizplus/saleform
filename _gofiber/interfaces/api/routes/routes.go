@@ -109,6 +109,7 @@ func Setup(app *fiber.App, cfg *config.Config, h Handlers) {
 	admin.Get("/customers", h.AdminCustomer.ListCustomers)
 	admin.Get("/customers/stats", h.AdminCustomer.GetStats)
 	admin.Get("/customers/rep-codes", h.AdminCustomer.RepCodes)
+	admin.Post("/customers/import/plan", h.AdminCustomer.PlanImport)
 	admin.Post("/customers/import", h.AdminCustomer.ImportXLSX)
 	admin.Patch("/customers/:id", h.AdminCustomer.UpdateCustomer)
 

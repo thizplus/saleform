@@ -110,6 +110,13 @@ func (r *customerRepository) List(ctx context.Context, filter repositories.Custo
 	return customers, total, err
 }
 
+func (r *customerRepository) ListByCodes(ctx context.Context, codes []string) ([]models.Customer, error) {
+	var customers []models.Customer
+	err := postgres.GetDB(ctx, r.db).Select("express_source_id, code, name, phones").
+		Where("code IN ?", codes).Find(&customers).Error
+	return customers, err
+}
+
 func (r *customerRepository) GetByID(ctx context.Context, id uuid.UUID) (*models.Customer, error) {
 	var customer models.Customer
 	err := postgres.GetDB(ctx, r.db).First(&customer, id).Error

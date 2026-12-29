@@ -27,7 +27,8 @@ import { formatPhone, formatThaiDate } from '@/lib/format-th'
 import { useExpressSources } from '@/features/express'
 import { apiErrorMessage } from '@/lib/api-error'
 import { useCustomers, useCustomerRepCodes, useCustomerStats, useIncompleteCount, customerKeys } from '../hooks'
-import { customerService, type CustomerItem, type CustomerPhone, type CustomerListParams } from '../service'
+import { ImportConfirmDialog } from '../components/ImportConfirmDialog'
+import { customerService, type ImportPlan, type CustomerItem, type CustomerPhone, type CustomerListParams } from '../service'
 
 const TABS = [
   { id: 'all', label: 'ทั้งหมด' },
@@ -74,13 +75,12 @@ export function CustomersPage() {
   const customers = data?.data ?? []
   const meta = data?.meta
 
-  const importMutation = useMutation({
-    mutationFn: (file: File) => customerService.importXLSX(file, expressId!),
-    onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: customerKeys.all })
-      toast.success(`นำเข้าสำเร็จ — ใหม่ ${result.created} / อัปเดต ${result.updated}`)
-    },
-    onError: (err) => toast.error(apiErrorMessage(err, 'นำเข้าไม่สำเร็จ')),
+  // ตรวจไฟล์ก่อน แล้วให้ยืนยันในหน้าต่างถัดไป
+  const [pendingImport, setPendingImport] = useState<{ file: File; plan: ImportPlan } | null>(null)
+  const planMutation = useMutation({
+    mutationFn: (file: File) => customerService.planImport(file, expressId!),
+    onSuccess: (plan, file) => setPendingImport({ file, plan }),
+    onError: (err) => toast.error(apiErrorMessage(err, 'อ่านไฟล์ไม่สำเร็จ')),
   })
 
   const { data: repCodes } = useCustomerRepCodes(expressId)
@@ -133,9 +133,9 @@ export function CustomersPage() {
         </Select>
         <div>
           <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) importMutation.mutate(f); e.target.value = '' }} />
-          <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={importMutation.isPending || !expressId}>
-            {importMutation.isPending ? 'กำลังนำเข้า...' : <><Upload className="size-4 mr-1.5" /> นำเข้า XLSX{expressItems.length > 1 && express && ` เข้า ${express.name}`}</>}
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) planMutation.mutate(f); e.target.value = '' }} />
+          <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={planMutation.isPending || !expressId}>
+            {planMutation.isPending ? 'กำลังตรวจไฟล์...' : <><Upload className="size-4 mr-1.5" /> นำเข้า XLSX{expressItems.length > 1 && express && ` เข้า ${express.name}`}</>}
           </Button>
         </div>
       </div>
@@ -203,6 +203,18 @@ export function CustomersPage() {
           <SimplePagination page={meta.page} totalPages={Math.ceil(meta.total / meta.limit)}
             onPageChange={(p) => setParams((prev) => ({ ...prev, page: p }))} />
         </div>
+      )}
+
+      {pendingImport && (
+        <ImportConfirmDialog
+          file={pendingImport.file}
+          plan={pendingImport.plan}
+          onClose={() => setPendingImport(null)}
+          onImported={() => {
+            setPendingImport(null)
+            queryClient.invalidateQueries({ queryKey: customerKeys.all })
+          }}
+        />
       )}
 
       {/* Edit Dialog */}

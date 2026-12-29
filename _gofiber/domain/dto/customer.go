@@ -39,6 +39,27 @@ type CustomerImportResponse struct {
 	Total   int `json:"total"`
 }
 
+// CustomerImportPlan ผลตรวจไฟล์ลูกค้าก่อนนำเข้า
+type CustomerImportPlan struct {
+	ExpressSourceID string `json:"expressSourceId"`
+	ExpressName     string `json:"expressName"`
+	Total           int    `json:"total"`
+	Created         int    `json:"created"`
+	Updated         int    `json:"updated"`      // รหัสที่มีอยู่แล้ว
+	Renamed         int    `json:"renamed"`      // รหัสเดิมแต่ชื่อเปลี่ยน
+	PhoneChanged    int    `json:"phoneChanged"` // รหัสเดิมแต่เบอร์เปลี่ยน
+	// Changes ตัวอย่างชื่อที่จะเปลี่ยน (ไม่ครบทุกราย)
+	Changes []CustomerNameChange `json:"changes"`
+	// Warnings มีเมื่อไฟล์น่าจะเป็นของ Express อื่น
+	Warnings []string `json:"warnings"`
+}
+
+type CustomerNameChange struct {
+	Code    string `json:"code"`
+	OldName string `json:"oldName"`
+	NewName string `json:"newName"`
+}
+
 type UpdateCustomerRequest struct {
 	Name    *string                 `json:"name"`
 	Phones  *[]models.CustomerPhone `json:"phones"`

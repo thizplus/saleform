@@ -34,6 +34,21 @@ export interface ImportResult {
   total: number
 }
 
+/** ผลตรวจไฟล์ก่อนนำเข้า */
+export interface ImportPlan {
+  expressSourceId: string
+  expressName: string
+  total: number
+  created: number
+  updated: number
+  renamed: number
+  phoneChanged: number
+  /** ตัวอย่างชื่อที่จะเปลี่ยน (ไม่ครบทุกราย) */
+  changes: { code: string; oldName: string; newName: string }[]
+  /** มีเมื่อไฟล์น่าจะเป็นของ Express อื่น */
+  warnings: string[]
+}
+
 export const customerService = {
   async list(params?: CustomerListParams) {
     const res = await apiClient.get<{ data: CustomerItem[]; meta: { total: number; page: number; limit: number } }>(
@@ -41,6 +56,16 @@ export const customerService = {
       { params },
     )
     return res.data
+  },
+
+  async planImport(file: File, expressSourceId: string): Promise<ImportPlan> {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('expressSourceId', expressSourceId)
+    const res = await apiClient.post<{ data: ImportPlan }>(ADMIN_ROUTES.CUSTOMERS_IMPORT_PLAN, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    return res.data.data
   },
 
   async importXLSX(file: File, expressSourceId: string): Promise<ImportResult> {

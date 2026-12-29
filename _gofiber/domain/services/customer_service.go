@@ -10,6 +10,8 @@ import (
 )
 
 type CustomerService interface {
+	// PlanImport ตรวจไฟล์ก่อนนำเข้า โดยยังไม่บันทึก
+	PlanImport(ctx context.Context, reader io.Reader, expressSourceID string) (*dto.CustomerImportPlan, error)
 	ImportXLSX(ctx context.Context, reader io.Reader, expressSourceID string) (*dto.CustomerImportResponse, error)
 	List(ctx context.Context, filter *dto.CustomerListFilter) (*dto.CustomerListResponse, error)
 	Update(ctx context.Context, id uuid.UUID, req *dto.UpdateCustomerRequest) error
