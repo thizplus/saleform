@@ -48,8 +48,10 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
   }, [open, rep])
 
   const isApprove = mode === 'approve'
+  // แอดมินไม่ต้องอยู่กลุ่ม
+  const inGroup = !isAdmin
   // เซลล์ใหม่ต้องเลือกกลุ่มก่อนอนุมัติ (ถ้ามีกลุ่มให้เลือก)
-  const needsGroup = isApprove && !lineGroupId && groups?.length !== 0
+  const needsGroup = isApprove && inGroup && !lineGroupId && groups?.length !== 0
   const canSubmit = nickname.trim() && area.trim() && !needsGroup && !updateRep.isPending
   const groupItems = [
     { value: '', label: 'ยังไม่มีกลุ่ม' },
@@ -59,9 +61,10 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
   function handleSubmit() {
     if (!canSubmit) return
 
+    const group = inGroup ? lineGroupId : ''
     const data = isApprove
-      ? { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role, status: 'active', isAdmin, lineGroupId }
-      : { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role, isAdmin, lineGroupId }
+      ? { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role, status: 'active', isAdmin, lineGroupId: group }
+      : { nickname: nickname.trim(), employeeCode: employeeCode.trim(), area: area.trim(), role, isAdmin, lineGroupId: group }
 
     updateRep.mutate(
       { id: rep.id, data },
@@ -127,19 +130,21 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
           </div>
 
           {/* กลุ่ม LINE */}
-          <div className="space-y-1.5">
-            <Label>กลุ่ม LINE{isApprove && ' *'}</Label>
-            <Select items={groupItems} value={lineGroupId} onValueChange={(v) => setLineGroupId(v ?? '')}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {groupItems.map((g) => (
-                  <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {inGroup && (
+            <div className="space-y-1.5">
+              <Label>กลุ่ม LINE{isApprove && ' *'}</Label>
+              <Select items={groupItems} value={lineGroupId} onValueChange={(v) => setLineGroupId(v ?? '')}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {groupItems.map((g) => (
+                    <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           {/* Role */}
           <div className="space-y-1.5">

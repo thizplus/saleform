@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { useReps } from '@/features/analytics'
 import { useExpressSources } from '@/features/express'
 import { apiErrorMessage } from '@/lib/api-error'
+import { isAdminRep } from '@/lib/rep'
 import { useConfigureGroup } from '../hooks'
 import type { LineGroup } from '../service'
 
@@ -39,7 +40,7 @@ export function GroupSettingsDialog({ open, onOpenChange, group, groups }: Props
   const groupId = group?.id
   React.useEffect(() => {
     if (open && groupId) {
-      setSelected((reps ?? []).filter((r) => r.lineGroupId === groupId).map((r) => r.id))
+      setSelected((reps ?? []).filter((r) => r.lineGroupId === groupId && !isAdminRep(r)).map((r) => r.id))
     }
   }, [open, groupId, reps])
 
@@ -63,7 +64,7 @@ export function GroupSettingsDialog({ open, onOpenChange, group, groups }: Props
     .map((s) => ({ value: s.id, label: s.name }))
 
   // คนที่ปิดใช้งานแสดงเฉพาะที่ยังอยู่ในกลุ่มนี้ จะได้เอาออกได้
-  const list = (reps ?? []).filter((r) => r.status === 'active' || r.lineGroupId === groupId)
+  const list = (reps ?? []).filter((r) => !isAdminRep(r) && (r.status === 'active' || r.lineGroupId === groupId))
   const groupName = (id: string) => groups.find((g) => g.id === id)?.groupName || 'กลุ่มอื่น'
 
   function toggle(id: string) {
@@ -104,7 +105,10 @@ export function GroupSettingsDialog({ open, onOpenChange, group, groups }: Props
           </Select>
         </div>
 
-        <Label>เซลล์ในกลุ่ม ({selected.length} คน)</Label>
+        <div className="space-y-1">
+          <Label>เซลล์ในกลุ่ม ({selected.length} คน)</Label>
+          <p className="text-xs text-muted-foreground">ติ๊ก = ย้ายเข้ากลุ่มนี้และออกจากกลุ่มเดิม · ไม่ติ๊ก = ไม่อยู่ในกลุ่มนี้</p>
+        </div>
         <div className="max-h-72 divide-y overflow-y-auto rounded-lg border">
           {list.length === 0 && <p className="p-4 text-center text-sm text-muted-foreground">ยังไม่มีเซลล์</p>}
           {list.map((r) => {
@@ -126,6 +130,9 @@ export function GroupSettingsDialog({ open, onOpenChange, group, groups }: Props
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {selected.includes(r.id) ? 'ย้ายจาก ' : 'อยู่ '}{other}
                   </span>
+                )}
+                {r.lineGroupId === groupId && !selected.includes(r.id) && (
+                  <span className="shrink-0 text-xs text-destructive">เอาออก (จะไม่มีกลุ่ม)</span>
                 )}
               </label>
             )

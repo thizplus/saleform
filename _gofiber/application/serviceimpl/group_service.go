@@ -215,6 +215,7 @@ func refreshLineGroup(ctx context.Context, messenger ports.LineMessenger, group 
 	return nil
 }
 
+// repCountByGroup ไม่นับแอดมิน — แอดมินไม่ต้องอยู่กลุ่มไหน
 func (s *groupServiceImpl) repCountByGroup(ctx context.Context) (map[uuid.UUID]int, error) {
 	reps, err := s.repRepo.List(ctx)
 	if err != nil {
@@ -222,7 +223,7 @@ func (s *groupServiceImpl) repCountByGroup(ctx context.Context) (map[uuid.UUID]i
 	}
 	counts := make(map[uuid.UUID]int)
 	for _, r := range reps {
-		if r.LineGroupID != nil {
+		if r.LineGroupID != nil && !r.IsAdmin && r.Role != "admin" {
 			counts[*r.LineGroupID]++
 		}
 	}

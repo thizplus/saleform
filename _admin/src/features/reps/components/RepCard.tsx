@@ -8,6 +8,7 @@ import {
 import { RepAvatar } from '@/components/shared'
 import { pct } from '@/lib/fmt'
 import type { RepBrief, RepAnalytics } from '@/features/analytics'
+import { isAdminRep } from '@/lib/rep'
 import { RepEditDialog } from './RepEditDialog'
 import { useUpdateRep } from '../hooks'
 
@@ -75,12 +76,12 @@ export function RepCard({ rep, index, analytics, groupName }: Props) {
                 <Shield className="size-2.5" />แอดมิน
               </span>
             )}
-            {groupName && (
+            {groupName && !isAdminRep(rep) && (
               <span className="inline-flex min-w-0 items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                 <MessagesSquare className="size-2.5 shrink-0" /><span className="truncate">{groupName}</span>
               </span>
             )}
-            {groupName === null && rep.status === 'active' && (
+            {groupName === null && rep.status === 'active' && !isAdminRep(rep) && (
               <button
                 type="button"
                 onClick={openEdit}

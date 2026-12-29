@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Empty, PageHeader } from '@/components/shared'
 import { useReps } from '@/features/analytics'
 import { useExpressSources } from '@/features/express'
+import { isAdminRep } from '@/lib/rep'
 import { apiErrorMessage } from '@/lib/api-error'
 import { GroupSettingsDialog } from '../components/GroupSettingsDialog'
 import { useDeleteGroup, useLineGroups, useRefreshGroups } from '../hooks'
@@ -37,7 +38,7 @@ export function GroupsPage() {
   const [settingsOpen, setSettingsOpen] = React.useState(false)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
 
-  const ungrouped = (reps ?? []).filter((r) => r.status === 'active' && !r.lineGroupId)
+  const ungrouped = (reps ?? []).filter((r) => r.status === 'active' && !r.lineGroupId && !isAdminRep(r))
 
   function handleRefresh() {
     refresh.mutate(undefined, {
@@ -90,7 +91,7 @@ export function GroupsPage() {
         <div className="divide-y rounded-lg border">
           {groups.map((g) => {
             const express = sources?.find((s) => s.id === g.expressSourceId)
-            const members = (reps ?? []).filter((r) => r.lineGroupId === g.id)
+            const members = (reps ?? []).filter((r) => r.lineGroupId === g.id && !isAdminRep(r))
             return (
               <div key={g.id} className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1 space-y-1.5">
