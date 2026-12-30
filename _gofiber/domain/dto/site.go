@@ -196,6 +196,7 @@ type ReportBrief struct {
 	Stage            string    `json:"stage"`
 	Status           string    `json:"status"`
 	RepName      string    `json:"repName"`
+	RecordedBy   string    `json:"recordedBy,omitempty"` // แอดมินที่กรอกแทน
 	ReportDate   time.Time `json:"reportDate"`
 	Photos       []PhotoBrief `json:"photos"`
 }

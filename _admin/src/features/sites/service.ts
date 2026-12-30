@@ -73,6 +73,8 @@ export interface ReportBrief {
   stage: string
   status: string
   repName: string
+  /** แอดมินที่กรอกแทนเจ้าของงานผ่าน LIFF */
+  recordedBy?: string
   reportDate: string
   photos: PhotoBrief[]
 }

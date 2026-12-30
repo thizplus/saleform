@@ -435,7 +435,7 @@ function TimelineItem({ report, isLast, allPhotos, onPhotoClick, onEdit }: {
         <div className="flex items-center justify-between">
           <p className="text-xs font-medium">
             <span className="num">{formatThaiDate(report.reportDate)}</span>
-            <span className="text-muted-foreground ml-1.5">· {report.repName}</span>
+            <span className="text-muted-foreground ml-1.5">· {report.repName}{report.recordedBy && ` (บันทึกโดย ${report.recordedBy})`}</span>
           </p>
           {onEdit && (
             <button onClick={onEdit} className="text-xs text-primary hover:underline">

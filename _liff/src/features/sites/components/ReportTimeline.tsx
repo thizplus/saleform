@@ -42,6 +42,9 @@ function TimelineItem({ report, isLast, onPhotoClick }: { report: ReportBrief; i
           )}
         </div>
         <p className="text-sm font-bold mt-0.5">{report.repName}</p>
+        {report.recordedBy && (
+          <p className="text-xs text-muted-foreground">บันทึกโดย {report.recordedBy}</p>
+        )}
         {report.stage && (
           <p className="text-xs text-muted-foreground">ขั้นตอน: {report.stage}</p>
         )}

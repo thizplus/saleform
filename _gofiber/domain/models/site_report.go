@@ -12,6 +12,7 @@ type SiteReport struct {
 	SiteID          uuid.UUID `gorm:"type:uuid;index;not null"`
 	RepID           uuid.UUID `gorm:"type:uuid;index;not null"`
 	LineGroupID *uuid.UUID `gorm:"type:uuid;index"` // กลุ่ม ณ วันที่บันทึก — เซลล์ย้ายกลุ่มแล้วไม่เปลี่ยน
+	RecordedByRepID    *uuid.UUID `gorm:"type:uuid"` // แอดมินที่กรอกแทนเจ้าของงานผ่าน LIFF (nil = เจ้าของกรอกเอง)
 	ReportType         string    `gorm:"not null"` // new, follow_up
 	Note               string    `gorm:"type:text"` // สินค้าที่สนใจ (new) หรือ ความคืบหน้า (follow-up)
 	ProductInterest    string    `gorm:"type:text"` // สินค้าที่สนใจ (follow-up แยกจาก note)

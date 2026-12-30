@@ -6,10 +6,10 @@ import {
   MapPin,
   Pencil,
   Image as ImageIcon,
-  Eye,
+  ClipboardPen,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { AppBar, StatusBadge } from '@/components/shared'
+import { AppBar, BottomBar, StatusBadge } from '@/components/shared'
 import { PhotoLightbox } from '@/components/shared/PhotoLightbox'
 import { formatThaiDate, formatPhone, formatRelativeDay } from '@/lib/format-th'
 import { useSiteDetail } from '@/features/sites/hooks'
@@ -18,7 +18,7 @@ import { ReportTimeline } from '@/features/sites/components/ReportTimeline'
 import { ContactList } from '@/features/sites/components/ContactList'
 import type { PhotoBrief } from '@/features/sites/types'
 
-/** Admin — รายละเอียดหน้างาน (เห็นทุกงาน, แก้ไขได้เสมอ) */
+/** Admin — รายละเอียดหน้างาน (เห็นทุกงาน, อัปเดตและแก้ไขได้) */
 export function AdminSiteDetailPage() {
   const { code } = useParams<{ code: string }>()
   const navigate = useNavigate()
@@ -70,11 +70,6 @@ export function AdminSiteDetailPage() {
       <AppBar
         title={`#${site.siteCode}`}
         onBack={() => window.history.length > 1 ? navigate(-1) : navigate('/')}
-        right={
-          <span className="text-xs text-muted-foreground flex items-center gap-1">
-            <Eye className="size-3" /> ดูอย่างเดียว
-          </span>
-        }
       />
 
       {/* แผนที่ — พื้นลาย + หมุด */}
@@ -164,12 +159,16 @@ export function AdminSiteDetailPage() {
 
       <PhotoLightbox photos={allPhotos} initialIndex={lightboxIndex} open={lightboxOpen} onClose={() => setLightboxOpen(false)} />
 
-      {/* Bottom — secondary button */}
-      <div className="fixed bottom-0 inset-x-0 z-40 bg-card border-t border-border shadow-[0_-6px_16px_rgba(0,0,0,0.05)] px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))]">
-        <Button variant="outline" onClick={() => navigate(`/sites/${site.siteCode}/edit`)} size="lg" className="w-full">
+      <BottomBar>
+        <Button variant="outline" onClick={() => navigate(`/sites/${site.siteCode}/edit`)} size="lg" className="flex-1">
           <Pencil className="size-4 mr-1.5" /> แก้ไขข้อมูล
         </Button>
-      </div>
+        {site.status === 'following' && (
+          <Button onClick={() => navigate(`/sites/${site.siteCode}/update`)} size="lg" className="flex-1">
+            <ClipboardPen className="size-4 mr-1.5" /> อัปเดตงานนี้
+          </Button>
+        )}
+      </BottomBar>
     </div>
   )
 }

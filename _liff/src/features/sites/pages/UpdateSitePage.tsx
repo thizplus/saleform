@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { CircleCheck, CircleX, CalendarClock, ChevronDown, Clock, FileText } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,7 +15,8 @@ import { PhotoPicker } from '@/features/report-new/components/PhotoPicker'
 import { ContactListEditor } from '@/features/report-new/components/ContactListEditor'
 import { FollowUpDateChips } from '@/features/report-new/components/FollowUpDateChips'
 import { useOptions, useUploadPhotos } from '@/features/report-new/hooks'
-import { useSiteDetail } from '@/features/sites/hooks'
+import { siteKeys, useSiteDetail } from '@/features/sites/hooks'
+import { useAuthStore } from '@/stores/auth'
 import { followUpService } from '@/features/sites/components/followUpService'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
 import type { ContactInput } from '@/features/report-new/types'
@@ -30,7 +32,7 @@ const STATUS_OPTIONS: { value: FollowUpStatus; label: string; icon: typeof Circl
 const QUICK_NOTES = ['โทรตามแล้ว', 'เข้าหน้างาน', 'ส่งใบเสนอราคาแล้ว', 'ลูกค้ายังเทียบราคา', 'ช่างไม่อยู่', 'รอเจ้าของตัดสินใจ']
 const QUICK_PRODUCTS = ['เหล็กเส้น', 'เหล็กกล่อง', 'H-beam', 'เหล็กตัวซี', 'ไวร์เมช', 'เมทัลชีท']
 
-/** L9 — อัปเดตงาน (Follow-up) */
+/** L9 — อัปเดตงาน (Follow-up) — แอดมินใช้หน้าเดียวกัน แต่เลือกได้ว่าจะส่งการ์ดเข้ากลุ่มไหม */
 export function UpdateSitePage() {
   const { code } = useParams<{ code: string }>()
   const navigate = useNavigate()
@@ -38,6 +40,10 @@ export function UpdateSitePage() {
   const { data: site } = useSiteDetail(code || '')
   const { data: options } = useOptions()
   const uploadMutation = useUploadPhotos()
+  const queryClient = useQueryClient()
+  const isAdmin = useAuthStore((s) => s.profile?.isAdmin) ?? false
+  const chatType = getLiffContext()?.type
+  const inGroupChat = chatType === 'group' || chatType === 'room'
 
   const prefill = (location.state as { prefillNote?: string; prefillPhotos?: { file: File; preview: string }[] }) || {}
 
@@ -56,6 +62,7 @@ export function UpdateSitePage() {
   const [competitor, setCompetitor] = useState('')
   const [contacts, setContacts] = useState<ContactInput[]>([])
   const [contactsLoaded, setContactsLoaded] = useState(false)
+  const [sendToGroup, setSendToGroup] = useState(!isAdmin)
   const [submitting, setSubmitting] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [progressSheetOpen, setProgressSheetOpen] = useState(false)
@@ -108,8 +115,18 @@ export function UpdateSitePage() {
         photoIds, groupId, contacts: validContacts.length > 0 ? validContacts : undefined,
       })
 
+      queryClient.invalidateQueries({ queryKey: siteKeys.all })
+
       let sent = result.messageSent
-      if (!sent && result.chatMessages?.length) { sent = await sendChatMessages(result.chatMessages) }
+      if (!sent && sendToGroup && result.chatMessages?.length) { sent = await sendChatMessages(result.chatMessages) }
+      if (isAdmin) {
+        if (sendToGroup && !sent) toast.warning('บันทึกแล้ว แต่ส่งเข้ากลุ่มไม่ได้')
+        else toast.success(sent ? 'บันทึกและส่งเข้ากลุ่มแล้ว' : 'บันทึกเรียบร้อยแล้ว')
+        // กลับหน้างานเดิม เพื่อไปงานถัดไปต่อได้เลย
+        if (window.history.state?.idx > 0) navigate(-1)
+        else navigate(`/sites/${code}`, { replace: true })
+        return
+      }
       if (sent) toast.success('ส่งเข้ากลุ่มแล้ว')
       navigate(`/success?code=${code}&name=${encodeURIComponent(site?.customerName || '')}&sent=${sent}`)
     } catch (err) {
@@ -149,7 +166,7 @@ export function UpdateSitePage() {
                     <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <span className="num font-medium">{formatThaiDate(r.reportDate)}</span>
                       <span>·</span>
-                      <span>{r.repName}</span>
+                      <span>{r.repName}{r.recordedBy && ` (บันทึกโดย ${r.recordedBy})`}</span>
                       <span className={`px-1.5 py-0.5 rounded-[6px] text-[10px] font-bold text-white ${
                         r.reportType === 'new' ? 'bg-primary' :
                         r.status === 'won' ? 'bg-success' :
@@ -347,6 +364,18 @@ export function UpdateSitePage() {
             </Section>
           </>
         )}
+
+        {isAdmin && inGroupChat && (
+          <Section title="ส่งการ์ดเข้ากลุ่ม LINE">
+            <div className="flex gap-2">
+              <ChoiceChip selected={!sendToGroup} onClick={() => setSendToGroup(false)}>ไม่ส่ง</ChoiceChip>
+              <ChoiceChip selected={sendToGroup} onClick={() => setSendToGroup(true)}>ส่ง</ChoiceChip>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              การ์ดจะเข้ากลุ่มที่เปิดหน้านี้{site?.ownerName && ` · งานนี้เป็นของ ${site.ownerName}`}
+            </p>
+          </Section>
+        )}
       </div>
 
       {/* Bottom Sheets */}
@@ -416,7 +445,7 @@ export function UpdateSitePage() {
       {/* Sticky submit */}
       <BottomBar>
         <Button onClick={handleSubmit} disabled={submitting || !canSubmit} size="lg" className="w-full">
-          {submitting ? 'กำลังบันทึก...' : 'บันทึกและส่งเข้ากลุ่ม'}
+          {submitting ? 'กำลังบันทึก...' : sendToGroup ? 'บันทึกและส่งเข้ากลุ่ม' : 'บันทึก'}
         </Button>
       </BottomBar>
     </div>

@@ -150,19 +150,19 @@ func (h *LIFFSiteHandler) CreateFollowUp(c *fiber.Ctx) error {
 		return utils.ValidationErrorResponse(c, utils.GetValidationErrors(err))
 	}
 
+	repID := getRepID(c)
+	if repID == nil {
+		return utils.UnauthorizedResponse(c, "Invalid user")
+	}
+
 	// Admin ใช้ service แบบ admin (ไม่เช็ค ownership)
 	if isAdminRole(c) {
-		resp, err := h.siteService.AdminFollowUp(ctx, code, &req)
+		resp, err := h.siteService.AdminFollowUp(ctx, *repID, code, &req)
 		if err != nil {
 			logger.WarnContext(ctx, "Admin follow-up failed", "error", err, "site_code", code)
 			return utils.BadRequestResponse(c, err.Error())
 		}
 		return utils.CreatedResponse(c, resp)
-	}
-
-	repID := getRepID(c)
-	if repID == nil {
-		return utils.UnauthorizedResponse(c, "Invalid user")
 	}
 
 	resp, err := h.siteService.AddFollowUp(ctx, *repID, code, &req)

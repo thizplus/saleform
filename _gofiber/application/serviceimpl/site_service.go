@@ -477,10 +477,6 @@ func (s *siteServiceImpl) GetByCode(ctx context.Context, code string, viewerRepI
 	// Build report briefs
 	reportBriefs := make([]dto.ReportBrief, 0, len(reports))
 	for _, r := range reports {
-		repName := ""
-		if rep, err := s.salesRepRepo.GetByID(ctx, r.RepID); err == nil {
-			repName = repDisplayName(rep)
-		}
 		photos := make([]dto.PhotoBrief, 0, len(r.Photos))
 		for _, p := range r.Photos {
 			photos = append(photos, dto.PhotoBrief{
@@ -499,7 +495,8 @@ func (s *siteServiceImpl) GetByCode(ctx context.Context, code string, viewerRepI
 			JobDetail:    r.JobDetail,
 			Stage:        r.Stage,
 			Status:       r.Status,
-			RepName:      repName,
+			RepName:      s.repName(ctx, &r.RepID),
+			RecordedBy:   s.repName(ctx, r.RecordedByRepID),
 			ReportDate:   r.ReportDate,
 			Photos:       photos,
 		})
@@ -692,6 +689,16 @@ func (s *siteServiceImpl) AddFollowUp(ctx context.Context, repID uuid.UUID, code
 	if site.OwnerRepID != repID {
 		return nil, errors.New("not site owner")
 	}
+	return s.saveFollowUp(ctx, site, repID, req)
+}
+
+// saveFollowUp บันทึกการติดตามในนามเจ้าของงาน — recorderID คือคนที่กรอกจริง (เจ้าของเองหรือแอดมิน)
+func (s *siteServiceImpl) saveFollowUp(ctx context.Context, site *models.Site, recorderID uuid.UUID, req *dto.CreateFollowUpRequest) (*dto.CreateFollowUpResponse, error) {
+	repID := site.OwnerRepID
+	var recordedBy *uuid.UUID
+	if recorderID != repID {
+		recordedBy = &recorderID
+	}
 
 	// Validate conditional fields
 	if req.Status == "lost" && req.LostReason == "" {
@@ -716,6 +723,7 @@ func (s *siteServiceImpl) AddFollowUp(ctx context.Context, repID uuid.UUID, code
 		SiteID:           site.ID,
 		LineGroupID:      s.repLineGroupID(ctx, repID),
 		RepID:            repID,
+		RecordedByRepID:  recordedBy,
 		ReportType:       "follow_up",
 		Note:             req.Note,
 		ProductInterest:  req.ProductInterest,
@@ -766,7 +774,7 @@ func (s *siteServiceImpl) AddFollowUp(ctx context.Context, repID uuid.UUID, code
 	site.ReportCount++
 	site.LastReportAt = &now
 
-	err = s.txManager.WithTx(ctx, func(txCtx context.Context) error {
+	err := s.txManager.WithTx(ctx, func(txCtx context.Context) error {
 		if err := s.reportRepo.Create(txCtx, report); err != nil {
 			return err
 		}
@@ -781,7 +789,7 @@ func (s *siteServiceImpl) AddFollowUp(ctx context.Context, repID uuid.UUID, code
 				}
 			}
 			if len(photoUUIDs) > 0 {
-				if err := s.mediaRepo.UpdateReportIDByOwner(txCtx, photoUUIDs, reportID, repID); err != nil {
+				if err := s.mediaRepo.UpdateReportIDByOwner(txCtx, photoUUIDs, reportID, recorderID); err != nil {
 					return err
 				}
 			}
@@ -805,20 +813,21 @@ func (s *siteServiceImpl) AddFollowUp(ctx context.Context, repID uuid.UUID, code
 		return nil
 	})
 	if err != nil {
-		logger.ErrorContext(ctx, "Failed to create follow-up", "error", err, "site_code", code)
+		logger.ErrorContext(ctx, "Failed to create follow-up", "error", err, "site_code", site.SiteCode)
 		return nil, errors.New("failed to create follow-up")
 	}
 
-	rep, _ := s.salesRepRepo.GetByID(ctx, repID)
-	repName := ""
-	if rep != nil {
-		repName = repDisplayName(rep)
+	repName := s.repName(ctx, &repID)
+	recorderName := s.repName(ctx, recordedBy)
+	cardName := repName
+	if recorderName != "" {
+		cardName = fmt.Sprintf("%s (บันทึกโดย %s)", repName, recorderName)
 	}
 
 	// Build messages (ข้อความ + รูป)
 	photoURLs := s.getPhotoURLs(ctx, reportID)
 	followUpContacts, _ := s.contactRepo.GetBySiteID(ctx, site.ID)
-	lineMessages := BuildFollowUpMessages(site, report, repName, followUpContacts, photoURLs, s.liffID)
+	lineMessages := BuildFollowUpMessages(site, report, cardName, followUpContacts, photoURLs, s.liffID)
 
 	// ส่งผ่าน liff.sendMessages() (ฟรี) — return chatMessages ให้ frontend ส่งเอง
 
@@ -858,6 +867,7 @@ func (s *siteServiceImpl) AddFollowUp(ctx context.Context, repID uuid.UUID, code
 			Stage:        report.Stage,
 			Status:       report.Status,
 			RepName:      repName,
+			RecordedBy:   recorderName,
 			ReportDate:   report.ReportDate,
 		},
 		MessageSent:  false,
@@ -957,15 +967,26 @@ func (s *siteServiceImpl) AdminLIFFUpdate(ctx context.Context, code string, req 
 	return nil
 }
 
-// AdminFollowUp — Admin เพิ่ม follow-up ผ่าน LIFF โดยไม่เช็ค ownership
-func (s *siteServiceImpl) AdminFollowUp(ctx context.Context, code string, req *dto.CreateFollowUpRequest) (*dto.CreateFollowUpResponse, error) {
+// AdminFollowUp — Admin เพิ่ม follow-up ผ่าน LIFF โดยไม่เช็ค ownership (นับเป็นการติดตามของเจ้าของงาน)
+func (s *siteServiceImpl) AdminFollowUp(ctx context.Context, adminRepID uuid.UUID, code string, req *dto.CreateFollowUpRequest) (*dto.CreateFollowUpResponse, error) {
 	site, err := s.siteRepo.GetByCode(ctx, code)
 	if err != nil {
 		return nil, errors.New("site not found")
 	}
 
-	// ใช้เจ้าของงานเป็น repID สำหรับ follow-up
-	return s.AddFollowUp(ctx, site.OwnerRepID, code, req)
+	return s.saveFollowUp(ctx, site, adminRepID, req)
+}
+
+// repName ชื่อที่แสดงของเซลล์/แอดมิน (nil หรือไม่พบ = ว่าง)
+func (s *siteServiceImpl) repName(ctx context.Context, id *uuid.UUID) string {
+	if id == nil {
+		return ""
+	}
+	rep, err := s.salesRepRepo.GetByID(ctx, *id)
+	if err != nil || rep == nil {
+		return ""
+	}
+	return repDisplayName(rep)
 }
 
 func (s *siteServiceImpl) Update(ctx context.Context, code string, req *dto.UpdateSiteRequest) error {

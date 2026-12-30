@@ -19,7 +19,7 @@ type SiteService interface {
 	LIFFUpdate(ctx context.Context, repID uuid.UUID, code string, req *dto.LIFFUpdateSiteRequest) error
 	// Admin ใช้ LIFF — ไม่เช็ค ownership
 	AdminLIFFUpdate(ctx context.Context, code string, req *dto.LIFFUpdateSiteRequest) error
-	AdminFollowUp(ctx context.Context, code string, req *dto.CreateFollowUpRequest) (*dto.CreateFollowUpResponse, error)
+	AdminFollowUp(ctx context.Context, adminRepID uuid.UUID, code string, req *dto.CreateFollowUpRequest) (*dto.CreateFollowUpResponse, error)
 	// Admin Dashboard
 	Update(ctx context.Context, code string, req *dto.UpdateSiteRequest) error
 	AdminAddNote(ctx context.Context, code string, req *dto.AdminAddNoteRequest) error

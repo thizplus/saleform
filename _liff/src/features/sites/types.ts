@@ -66,6 +66,8 @@ export interface ReportBrief {
   stage: string
   status: string
   repName: string
+  /** แอดมินที่กรอกแทนเจ้าของงาน */
+  recordedBy?: string
   reportDate: string
   photos: PhotoBrief[]
 }
