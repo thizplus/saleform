@@ -575,7 +575,7 @@ function EditDialog({ site, options, open, onOpenChange, onSave, isPending }: {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[85dvh] overflow-auto">
         <DialogHeader>
           <DialogTitle>แก้ไขข้อมูลงาน</DialogTitle>
           <DialogDescription className="sr-only">แก้ไขข้อมูลหน้างาน</DialogDescription>
@@ -764,7 +764,7 @@ function EditReportDialog({ report, options, open, onOpenChange, onSave, isPendi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[85dvh] overflow-auto">
         <DialogHeader>
           <DialogTitle>แก้ไขบันทึก</DialogTitle>
           <DialogDescription>

@@ -16,6 +16,11 @@ import { useLineGroups } from '@/features/groups'
 import { apiErrorMessage } from '@/lib/api-error'
 import { useUpdateRep, useAmphoeOptions } from '../hooks'
 
+const ROLE_ITEMS = [
+  { value: 'sales', label: 'เซลล์' },
+  { value: 'surveyor', label: 'สำรวจ (Surveyor)' },
+]
+
 interface Props {
   open: boolean
   onOpenChange: (v: boolean) => void
@@ -149,13 +154,14 @@ export function RepEditDialog({ open, onOpenChange, rep, mode }: Props) {
           {/* Role */}
           <div className="space-y-1.5">
             <Label>บทบาท</Label>
-            <Select value={role} onValueChange={setRole}>
+            <Select items={ROLE_ITEMS} value={role} onValueChange={setRole}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="sales">เซลล์</SelectItem>
-                <SelectItem value="surveyor">สำรวจ (Surveyor)</SelectItem>
+                {ROLE_ITEMS.map((r) => (
+                  <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
